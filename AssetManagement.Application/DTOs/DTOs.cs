@@ -1,0 +1,51 @@
+using System;
+
+namespace AssetManagement.Application.DTOs
+{
+    public class LoginRequestDto
+    {
+        public string Email { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+    }
+
+    public class LoginResponseDto
+    {
+        public int Id { get; set; }
+        public string Email { get; set; } = string.Empty;
+        public string AccessToken { get; set; } = string.Empty;
+        public string RefreshToken { get; set; } = string.Empty;
+        public string Role { get; set; } = string.Empty;
+    }
+    
+    public class RefreshTokenRequestDto
+    {
+        public string AccessToken { get; set; } = string.Empty;
+        public string RefreshToken { get; set; } = string.Empty;
+    }
+
+    public class AssetDto
+    {
+        public int Id { get; set; }
+        public string AssetCode { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+        public string Condition { get; set; } = string.Empty;
+        public string CategoryName { get; set; } = string.Empty;
+        public string BranchName { get; set; } = string.Empty;
+        public decimal PurchaseCost { get; set; }
+    }
+    
+    public class CreateAssetDto
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public int CategoryId { get; set; }
+        public int VendorId { get; set; }
+        public int BranchId { get; set; }
+        public string SerialNumber { get; set; } = string.Empty;
+        public string ModelNumber { get; set; } = string.Empty;
+        public decimal PurchaseCost { get; set; }
+        public DateTime PurchaseDate { get; set; }
+    }
+}
+
