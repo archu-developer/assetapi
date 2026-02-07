@@ -29,9 +29,16 @@ namespace AssetManagement.Infrastructure.Repositories
             return await _context.Set<T>().ToListAsync();
         }
 
-        public async Task<IReadOnlyList<T>> GetAsync(Expression<Func<T, bool>> predicate)
+        public async Task<IReadOnlyList<T>> GetAsync(Expression<Func<T, bool>> predicate, bool ignoreQueryFilters = false)
         {
-            return await _context.Set<T>().Where(predicate).ToListAsync();
+            var query = _context.Set<T>().AsQueryable();
+
+            if (ignoreQueryFilters)
+            {
+                query = query.IgnoreQueryFilters();
+            }
+
+            return await query.Where(predicate).ToListAsync();
         }
 
         public async Task<T> AddAsync(T entity)

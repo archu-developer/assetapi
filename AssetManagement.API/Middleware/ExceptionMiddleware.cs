@@ -27,6 +27,11 @@ namespace AssetManagement.API.Middleware
             catch (Exception ex)
             {
                 _logger.LogError(ex, ex.Message);
+                Console.WriteLine($"[ERROR] Exception caught: {ex}");
+                try {
+                    await System.IO.File.AppendAllTextAsync("error_log.txt", $"{DateTime.Now}: {ex.ToString()} \n----------------------------------\n");
+                } catch {}
+
                 context.Response.ContentType = "application/json";
                 context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
 

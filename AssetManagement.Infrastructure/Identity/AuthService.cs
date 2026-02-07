@@ -26,22 +26,37 @@ namespace AssetManagement.Infrastructure.Identity
 
         public async Task<LoginResponseDto?> LoginAsync(LoginRequestDto request)
         {
-            var user = (await _unitOfWork.Repository<User>().GetAsync(u => u.Email == request.Email))
+            Console.WriteLine($"[DEBUG] LoginAsync called for {request.Email}");
+            var user = (await _unitOfWork.Repository<User>().GetAsync(u => u.Email == request.Email, true))
                        .FirstOrDefault();
 
-            if (user == null || !VerifyPassword(request.Password, user.PasswordHash))
-                return null;
+            if (user == null) 
+            {
+               Console.WriteLine("[DEBUG] User not found");
+               return null;
+            }
 
+            if (!VerifyPassword(request.Password, user.PasswordHash))
+            {
+               Console.WriteLine("[DEBUG] Invalid password");
+               return null;
+            }
+
+            Console.WriteLine("[DEBUG] User found and verified. Getting role...");
             // Load Role Implementation (simplistic, in real app use .Include)
             // Ideally we should use Specification pattern or specific repo method for Includes
             var role = await _unitOfWork.Repository<Role>().GetByIdAsync(user.RoleId);
+            Console.WriteLine($"[DEBUG] Role found: {role?.Name}");
             
+            Console.WriteLine("[DEBUG] Generating tokens...");
             var accessToken = GenerateAccessToken(user, role?.Name ?? "Employee");
             var refreshToken = GenerateRefreshToken();
 
+            Console.WriteLine("[DEBUG] Tokens generated. Updating user...");
             user.RefreshToken = refreshToken;
             user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(7);
             await _unitOfWork.CompleteAsync();
+            Console.WriteLine("[DEBUG] User updated. Returning response.");
 
             return new LoginResponseDto
             {
@@ -58,7 +73,7 @@ namespace AssetManagement.Infrastructure.Identity
             var principal = GetPrincipalFromExpiredToken(request.AccessToken);
             var email = principal.Identity?.Name;
 
-            var user = (await _unitOfWork.Repository<User>().GetAsync(u => u.Email == email))
+            var user = (await _unitOfWork.Repository<User>().GetAsync(u => u.Email == email, true))
                        .FirstOrDefault();
 
             if (user == null || user.RefreshToken != request.RefreshToken || user.RefreshTokenExpiryTime <= DateTime.UtcNow)
