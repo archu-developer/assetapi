@@ -47,5 +47,25 @@ namespace AssetManagement.Application.DTOs
         public decimal PurchaseCost { get; set; }
         public DateTime PurchaseDate { get; set; }
     }
+
+    public class AssetValuationDto
+    {
+        public int AssetId { get; set; }
+        public string AssetCode { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public decimal OriginalCost { get; set; }
+        public decimal CurrentValue { get; set; }
+        public decimal AccumulatedDepreciation { get; set; }
+        public decimal DepreciationRate { get; set; }
+        public string Method { get; set; } = string.Empty;
+    }
+
+    public class FinancialDashboardDto
+    {
+        public decimal TotalAssetValue { get; set; }
+        public decimal TotalInvestment { get; set; }
+        public decimal YTDDepreciation { get; set; }
+        public List<AssetValuationDto> TopAssets { get; set; } = new();
+    }
 }
 
