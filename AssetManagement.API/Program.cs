@@ -56,6 +56,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseMiddleware<ExceptionMiddleware>();
+app.UseMiddleware<LifecycleMiddleware>();
 
 app.UseCors("CorsPolicy");
 

@@ -5,11 +5,10 @@ namespace AssetManagement.Domain.Entities
     public abstract class BaseEntity
     {
         public int Id { get; set; }
-        public DateTime CreatedDate { get; set; } = DateTime.UtcNow;
-        public DateTime? UpdatedDate { get; set; }
-        public int CreatedBy { get; set; } // UserId
-        public int? UpdatedBy { get; set; }
-        public bool IsActive { get; set; } = true;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public string? CreatedBy { get; set; }
+        public DateTime? LastModifiedAt { get; set; }
+        public string? LastModifiedBy { get; set; }
+        public bool IsDeleted { get; set; } = false;
     }
 }
-

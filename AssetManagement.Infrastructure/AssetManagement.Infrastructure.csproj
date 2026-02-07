@@ -23,4 +23,7 @@
     <AssemblyName>AssetManagement.Infrastructure</AssemblyName>
   </PropertyGroup>
 
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
 </Project>
