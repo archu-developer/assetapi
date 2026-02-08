@@ -1,28 +1,45 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 
 namespace AssetManagement.Domain.Entities
 {
     public enum AssetStatus
     {
         Available,
-        Allocated,
-        UnderMaintenance,
-        Disposed,
-        WrittenOff
+        Reserved,
+        Dispatched,
+        Deployed,
+        UnderRepair,
+        Returned,
+        Refurbishing,
+        Scrapped
     }
 
     public enum AssetCondition
     {
-        Excellent,
+        New,
         Good,
-        Fair,
-        Poor,
-        Damaged
+        Usable,
+        RepairNeeded,
+        Scrap
     }
+
+    public enum AssetUsageType
+    {
+        Dedicated,
+        Shared,
+        Pool,
+        Guest
+    }
+
 
     public class Asset : BaseEntity
     {
+        // Concurrency Guard
+        [Timestamp]
+        public byte[] RowVersion { get; set; } = null!;
+
         // Tenant Isolation
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
@@ -46,8 +63,34 @@ namespace AssetManagement.Domain.Entities
         public int? DepartmentId { get; set; }
         public Department? Department { get; set; }
 
+        public int? CostCenterId { get; set; }
+        public CostCenter? CostCenter { get; set; }
+
+        public int? AssetOwnerId { get; set; } // Financial Responsibility
+        public User? AssetOwner { get; set; }
+
+        public int? AssetCustodianId { get; set; } // Physical Possession
+        public Employee? AssetCustodian { get; set; }
+
+        public int? TechnicalOwnerId { get; set; } // Maintenance Responsibility
+        public User? TechnicalOwner { get; set; }
+
+        public string? Location { get; set; } // Building/Floor
+        public string? SubLocation { get; set; } // Room/Cabin/Desktop
+        public AssetUsageType UsageType { get; set; } = AssetUsageType.Dedicated;
+
         public int? CurrentEmployeeId { get; set; }
         public Employee? CurrentEmployee { get; set; }
+
+        // Leasing & Client Deployment
+        public int? CurrentClientId { get; set; }
+        public Client? CurrentClient { get; set; }
+
+        public int? CurrentContractId { get; set; }
+        public ServiceAgreement? CurrentContract { get; set; }
+
+        public int? CurrentSiteId { get; set; }
+        public ClientSite? CurrentSite { get; set; }
 
         public AssetStatus Status { get; set; } = AssetStatus.Available;
         public AssetCondition Condition { get; set; } = AssetCondition.Good;
@@ -74,6 +117,9 @@ namespace AssetManagement.Domain.Entities
         // Compliance & Audit
         public DateTime? LastAuditDate { get; set; }
         public DateTime? NextAuditDate { get; set; }
+
+        public int? InsurancePolicyId { get; set; }
+        public InsurancePolicy? InsurancePolicy { get; set; }
 
         // Navigations
         public ICollection<AssetEvent> LifecycleEvents { get; set; } = new List<AssetEvent>();

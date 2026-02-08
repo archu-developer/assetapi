@@ -23,7 +23,9 @@ namespace AssetManagement.Infrastructure
             services.AddScoped<IProcurementService, Application.Services.ProcurementService>();
             services.AddScoped<IMovementService, Application.Services.MovementService>();
             services.AddScoped<IComplianceService, Application.Services.ComplianceService>();
-            services.AddScoped<IFinancialService, Infrastructure.Services.FinancialService>();
+            services.AddScoped<IFinancialService, Application.Services.FinancialService>();
+            services.AddScoped<IIntelligenceService, Application.Services.IntelligenceService>();
+            services.AddScoped<ILeasingService, Application.Services.LeasingService>();
             services.AddHttpContextAccessor();
         }
     }

@@ -22,7 +22,27 @@ namespace AssetManagement.Domain.Entities
         public Company Company { get; set; } = null!;
         
         // Navigations
+        public ICollection<District> Districts { get; set; } = new List<District>();
+    }
+
+    public class District : BaseEntity
+    {
+        public string Name { get; set; } = string.Empty;
+        public int RegionId { get; set; }
+        public Region Region { get; set; } = null!;
+        
         public ICollection<Branch> Branches { get; set; } = new List<Branch>();
+    }
+
+    public class CostCenter : BaseEntity
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Code { get; set; } = string.Empty;
+        public int CompanyId { get; set; }
+        public Company Company { get; set; } = null!;
+        
+        public ICollection<Asset> Assets { get; set; } = new List<Asset>();
+        public ICollection<Employee> Employees { get; set; } = new List<Employee>();
     }
 
     public class Department : BaseEntity
@@ -46,6 +66,9 @@ namespace AssetManagement.Domain.Entities
         
         public int DepartmentId { get; set; }
         public Department Department { get; set; } = null!;
+
+        public int? CostCenterId { get; set; }
+        public CostCenter? CostCenter { get; set; }
         
         // Navigations
         public ICollection<Asset> AssignedAssets { get; set; } = new List<Asset>();

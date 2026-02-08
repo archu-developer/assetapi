@@ -2,16 +2,43 @@ using System;
 
 namespace AssetManagement.Domain.Entities
 {
+    public class MaintenanceTicket : BaseEntity
+    {
+        public int AssetId { get; set; }
+        public Asset Asset { get; set; } = null!;
+        
+        public string TicketNumber { get; set; } = string.Empty;
+        public string IssueDescription { get; set; } = string.Empty;
+        public string Severity { get; set; } = "Medium"; // Low, Medium, High, Critical
+        public string Status { get; set; } = "Open"; // Open, Assigned, InProgress, Resolved, Closed
+        
+        public int? ReportedById { get; set; }
+        public User? ReportedBy { get; set; }
+        
+        public DateTime ReportedDate { get; set; }
+        public DateTime? ResolvedDate { get; set; }
+        
+        public bool IsBreakdown { get; set; }
+        public double DowntimeHours { get; set; }
+        
+        public ICollection<MaintenanceRecord> ServiceRecords { get; set; } = new List<MaintenanceRecord>();
+    }
+
     public class MaintenanceRecord : BaseEntity
     {
         public int AssetId { get; set; }
         public Asset Asset { get; set; } = null!;
         
+        public int? TicketId { get; set; }
+        public MaintenanceTicket? Ticket { get; set; }
+        
         public DateTime MaintenanceDate { get; set; }
-        public string Type { get; set; } = string.Empty; // Preventive, Corrective
+        public string Type { get; set; } = string.Empty; // Preventive, Corrective, Repair
         public string Description { get; set; } = string.Empty;
         public decimal Cost { get; set; }
         public string ServiceProvider { get; set; } = string.Empty;
+        
+        public string? SparePartsUsed { get; set; } // Simplified for now
         
         public DateTime NextMaintenanceDate { get; set; }
         public string Status { get; set; } = "Completed"; // Scheduled, InProgress, Completed

@@ -16,9 +16,11 @@ namespace AssetManagement.Infrastructure.Data
         // Tenants & Hierarchy
         public DbSet<Company> Companies { get; set; }
         public DbSet<Region> Regions { get; set; }
+        public DbSet<District> Districts { get; set; }
         public DbSet<Branch> Branches { get; set; }
         public DbSet<Department> Departments { get; set; }
         public DbSet<Employee> Employees { get; set; }
+        public DbSet<CostCenter> CostCenters { get; set; }
 
         // Core & Lifecycle
         public DbSet<User> Users { get; set; }
@@ -29,22 +31,62 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<AssetEvent> AssetEvents { get; set; }
         public DbSet<ProcurementRequest> ProcurementRequests { get; set; }
         public DbSet<ApprovalStage> ApprovalStages { get; set; }
+        public DbSet<MaintenanceTicket> MaintenanceTickets { get; set; }
         public DbSet<MaintenanceRecord> MaintenanceRecords { get; set; }
+        public DbSet<AuditCycle> AuditCycles { get; set; }
+        public DbSet<AuditVerification> AuditVerifications { get; set; }
+        public DbSet<DepreciationSchedule> DepreciationSchedules { get; set; }
+        public DbSet<DisposalRecord> DisposalRecords { get; set; }
+        public DbSet<ApprovalRule> ApprovalRules { get; set; }
+        public DbSet<MovementRequest> MovementRequests { get; set; }
+        public DbSet<InsurancePolicy> InsurancePolicies { get; set; }
+        public DbSet<AssetAlert> AssetAlerts { get; set; }
+        public DbSet<HandoverDocument> HandoverDocuments { get; set; }
+
+        // Leasing & Client Management
+        public DbSet<Client> Clients { get; set; }
+        public DbSet<ClientSite> ClientSites { get; set; }
+        public DbSet<ServiceAgreement> ServiceAgreements { get; set; }
+        public DbSet<AgreementLine> AgreementLines { get; set; }
+        public DbSet<AgreementRateRevision> AgreementRateRevisions { get; set; }
+        public DbSet<AgreementClosure> AgreementClosures { get; set; }
+        public DbSet<LeaseAllocation> LeaseAllocations { get; set; }
+        public DbSet<BillingSuspension> BillingSuspensions { get; set; }
+        public DbSet<ServiceTicket> ServiceTickets { get; set; }
+        public DbSet<AssetSwapRecord> AssetSwapRecords { get; set; }
+        public DbSet<RefurbishmentRecord> RefurbishmentRecords { get; set; }
+        public DbSet<LeaseInvoice> LeaseInvoices { get; set; }
+        public DbSet<InvoiceLineItem> InvoiceLineItems { get; set; }
+
+        public DbSet<AssetResponsibilityRecord> AssetResponsibilityRecords { get; set; }
+        public DbSet<AssetReservation> AssetReservations { get; set; }
+        public DbSet<AssetDispatch> AssetDispatches { get; set; }
+        public DbSet<FinancialPeriod> FinancialPeriods { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
             
             // Global Query Filters (Tenant Isolation & Soft Delete)
-            // Use EF.Property or direct access in lambda to ensure dynamic evaluation per query
             modelBuilder.Entity<Asset>().HasQueryFilter(a => a.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !a.IsDeleted);
             modelBuilder.Entity<Branch>().HasQueryFilter(b => b.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !b.IsDeleted);
             modelBuilder.Entity<User>().HasQueryFilter(u => u.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !u.IsDeleted);
             modelBuilder.Entity<Region>().HasQueryFilter(r => r.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !r.IsDeleted);
+            modelBuilder.Entity<District>().HasQueryFilter(d => d.Region.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !d.IsDeleted);
+            modelBuilder.Entity<CostCenter>().HasQueryFilter(c => c.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !c.IsDeleted);
             modelBuilder.Entity<Department>().HasQueryFilter(d => d.Branch.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !d.IsDeleted);
             modelBuilder.Entity<Employee>().HasQueryFilter(e => e.Department.Branch.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !e.IsDeleted);
             modelBuilder.Entity<AssetEvent>().HasQueryFilter(e => e.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !e.IsDeleted);
             modelBuilder.Entity<ProcurementRequest>().HasQueryFilter(p => p.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !p.IsDeleted);
+            modelBuilder.Entity<MaintenanceTicket>().HasQueryFilter(m => m.Asset.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !m.IsDeleted);
+            modelBuilder.Entity<AuditCycle>().HasQueryFilter(a => a.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !a.IsDeleted);
+            modelBuilder.Entity<DepreciationSchedule>().HasQueryFilter(d => d.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !d.IsDeleted);
+            modelBuilder.Entity<DisposalRecord>().HasQueryFilter(d => d.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !d.IsDeleted);
+            modelBuilder.Entity<ApprovalRule>().HasQueryFilter(a => a.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !a.IsDeleted);
+
+            // Leasing Query Filters
+            modelBuilder.Entity<Client>().HasQueryFilter(c => c.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !c.IsDeleted);
+            modelBuilder.Entity<ServiceAgreement>().HasQueryFilter(s => s.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !s.IsDeleted);
 
             // Hierarchical Mappings
             modelBuilder.Entity<Region>()
@@ -52,10 +94,15 @@ namespace AssetManagement.Infrastructure.Data
                 .WithMany(c => c.Regions)
                 .HasForeignKey(r => r.CompanyId);
 
+            modelBuilder.Entity<District>()
+                .HasOne(d => d.Region)
+                .WithMany(r => r.Districts)
+                .HasForeignKey(d => d.RegionId);
+
             modelBuilder.Entity<Branch>()
-                .HasOne(b => b.Region)
-                .WithMany(r => r.Branches)
-                .HasForeignKey(b => b.RegionId)
+                .HasOne(b => b.District)
+                .WithMany(d => d.Branches)
+                .HasForeignKey(b => b.DistrictId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Department>()
@@ -68,6 +115,11 @@ namespace AssetManagement.Infrastructure.Data
                 .WithMany(d => d.Employees)
                 .HasForeignKey(e => e.DepartmentId);
 
+            modelBuilder.Entity<CostCenter>()
+                .HasOne(c => c.Company)
+                .WithMany()
+                .HasForeignKey(c => c.CompanyId);
+
             // Asset Relationships
             modelBuilder.Entity<Asset>()
                 .HasOne(a => a.Company)
@@ -75,9 +127,55 @@ namespace AssetManagement.Infrastructure.Data
                 .HasForeignKey(a => a.CompanyId);
 
             modelBuilder.Entity<Asset>()
+                .HasIndex(a => new { a.CompanyId, a.SerialNumber })
+                .IsUnique();
+
+            modelBuilder.Entity<Asset>()
+                .HasOne(a => a.AssetOwner)
+                .WithMany()
+                .HasForeignKey(a => a.AssetOwnerId)
+                .IsRequired(false);
+
+            modelBuilder.Entity<Asset>()
+                .HasOne(a => a.AssetCustodian)
+                .WithMany()
+                .HasForeignKey(a => a.AssetCustodianId)
+                .IsRequired(false);
+
+            modelBuilder.Entity<Asset>()
+                .HasOne(a => a.TechnicalOwner)
+                .WithMany()
+                .HasForeignKey(a => a.TechnicalOwnerId)
+                .IsRequired(false);
+
+            modelBuilder.Entity<Asset>()
+                .HasOne(a => a.CostCenter)
+                .WithMany(cc => cc.Assets)
+                .HasForeignKey(a => a.CostCenterId)
+                .IsRequired(false);
+
+            modelBuilder.Entity<Asset>()
                 .HasOne(a => a.CurrentEmployee)
                 .WithMany(e => e.AssignedAssets)
                 .HasForeignKey(a => a.CurrentEmployeeId)
+                .IsRequired(false);
+
+            modelBuilder.Entity<Asset>()
+                .HasOne(a => a.CurrentClient)
+                .WithMany()
+                .HasForeignKey(a => a.CurrentClientId)
+                .IsRequired(false);
+
+            modelBuilder.Entity<Asset>()
+                .HasOne(a => a.CurrentContract)
+                .WithMany()
+                .HasForeignKey(a => a.CurrentContractId)
+                .IsRequired(false);
+
+            modelBuilder.Entity<Asset>()
+                .HasOne(a => a.CurrentSite)
+                .WithMany(s => s.DeployedAssets)
+                .HasForeignKey(a => a.CurrentSiteId)
                 .IsRequired(false);
 
             // Audit & History
@@ -91,6 +189,196 @@ namespace AssetManagement.Infrastructure.Data
                 .HasMany(p => p.ApprovalStages)
                 .WithOne(s => s.ProcurementRequest)
                 .HasForeignKey(s => s.ProcurementRequestId);
+
+            // Maintenance
+            modelBuilder.Entity<MaintenanceTicket>()
+                .HasOne(t => t.Asset)
+                .WithMany()
+                .HasForeignKey(t => t.AssetId);
+
+            modelBuilder.Entity<MaintenanceRecord>()
+                .HasOne(r => r.Ticket)
+                .WithMany(t => t.ServiceRecords)
+                .HasForeignKey(r => r.TicketId)
+                .IsRequired(false);
+
+            // Physical Audit
+            modelBuilder.Entity<AuditCycle>()
+                .HasOne(c => c.Company)
+                .WithMany()
+                .HasForeignKey(c => c.CompanyId);
+
+            modelBuilder.Entity<AuditVerification>()
+                .HasOne(v => v.AuditCycle)
+                .WithMany(c => c.Verifications)
+                .HasForeignKey(v => v.AuditCycleId);
+
+            modelBuilder.Entity<AuditVerification>()
+                .HasOne(v => v.Asset)
+                .WithMany()
+                .HasForeignKey(v => v.AssetId);
+
+            // Financial & Disposal
+            modelBuilder.Entity<DepreciationSchedule>()
+                .HasOne(d => d.Asset)
+                .WithMany()
+                .HasForeignKey(d => d.AssetId);
+
+            modelBuilder.Entity<DisposalRecord>()
+                .HasOne(d => d.Asset)
+                .WithMany()
+                .HasForeignKey(d => d.AssetId);
+
+            modelBuilder.Entity<DisposalRecord>()
+                .HasOne(d => d.AuthorizedBy)
+                .WithMany()
+                .HasForeignKey(d => d.AuthorizedById);
+
+            // Procurement Rules
+            modelBuilder.Entity<ApprovalRule>()
+                .HasOne(r => r.Category)
+                .WithMany()
+                .HasForeignKey(r => r.CategoryId)
+                .IsRequired(false);
+
+            modelBuilder.Entity<ApprovalRule>()
+                .HasOne(r => r.RequiredRole)
+                .WithMany()
+                .HasForeignKey(r => r.RequiredRoleId);
+
+            // Movement
+            modelBuilder.Entity<MovementRequest>().HasQueryFilter(m => m.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !m.IsDeleted);
+            modelBuilder.Entity<MovementRequest>()
+                .HasOne(m => m.Asset)
+                .WithMany()
+                .HasForeignKey(m => m.AssetId);
+
+            // Governance
+            modelBuilder.Entity<InsurancePolicy>().HasQueryFilter(p => p.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !p.IsDeleted);
+            modelBuilder.Entity<AssetAlert>().HasQueryFilter(a => a.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !a.IsDeleted);
+            modelBuilder.Entity<HandoverDocument>().HasQueryFilter(h => h.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !h.IsDeleted);
+
+            modelBuilder.Entity<Asset>()
+                .HasOne(a => a.InsurancePolicy)
+                .WithMany(p => p.InsuredAssets)
+                .HasForeignKey(a => a.InsurancePolicyId);
+
+            // Leasing & Contracts
+            modelBuilder.Entity<Client>()
+                .HasOne(c => c.Company)
+                .WithMany()
+                .HasForeignKey(c => c.CompanyId);
+
+            modelBuilder.Entity<ClientSite>()
+                .HasOne(s => s.Client)
+                .WithMany(c => c.Sites)
+                .HasForeignKey(s => s.ClientId);
+
+            modelBuilder.Entity<ServiceAgreement>()
+                .HasOne(s => s.Company)
+                .WithMany()
+                .HasForeignKey(s => s.CompanyId);
+
+            modelBuilder.Entity<ServiceAgreement>()
+                .HasOne(s => s.Client)
+                .WithMany(c => c.Agreements)
+                .HasForeignKey(s => s.ClientId);
+
+            // ContractLineItem replaced by AgreementLine
+
+            modelBuilder.Entity<LeaseAllocation>()
+                .HasOne(l => l.Asset)
+                .WithMany()
+                .HasForeignKey(l => l.AssetId);
+
+            // Hardening Configurations
+            modelBuilder.Entity<AssetResponsibilityRecord>()
+                .HasIndex(r => new { r.AssetId, r.IsCurrent })
+                .IsUnique()
+                .HasFilter("[IsCurrent] = 1"); // SQL Server Syntax for partial index
+
+            modelBuilder.Entity<AgreementLine>()
+                .HasOne(l => l.ServiceAgreement)
+                .WithMany(s => s.LineItems)
+                .HasForeignKey(l => l.ServiceAgreementId);
+
+            modelBuilder.Entity<AssetReservation>()
+                .HasOne(r => r.ServiceAgreement)
+                .WithMany()
+                .HasForeignKey(r => r.ServiceAgreementId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<AssetDispatch>()
+                .HasOne(d => d.Reservation)
+                .WithMany()
+                .HasForeignKey(d => d.ReservationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Service & Maintenance
+            modelBuilder.Entity<ServiceTicket>()
+                .HasOne(t => t.Company)
+                .WithMany()
+                .HasForeignKey(t => t.CompanyId);
+
+            modelBuilder.Entity<ServiceTicket>()
+                .HasOne(t => t.Client)
+                .WithMany()
+                .HasForeignKey(t => t.ClientId);
+
+            modelBuilder.Entity<ServiceTicket>()
+                .HasOne(t => t.ServiceAgreement)
+                .WithMany()
+                .HasForeignKey(t => t.ServiceAgreementId);
+
+            modelBuilder.Entity<ServiceTicket>()
+                .HasOne(t => t.Asset)
+                .WithMany()
+                .HasForeignKey(t => t.AssetId);
+
+            modelBuilder.Entity<ServiceTicket>()
+                .HasOne(t => t.TemporaryAsset)
+                .WithMany()
+                .HasForeignKey(t => t.TemporaryAssetId)
+                .IsRequired(false);
+
+            modelBuilder.Entity<AssetSwapRecord>()
+                .HasOne(s => s.Ticket)
+                .WithMany()
+                .HasForeignKey(s => s.ServiceTicketId);
+
+            modelBuilder.Entity<AssetSwapRecord>()
+                .HasOne(s => s.OriginalAsset)
+                .WithMany()
+                .HasForeignKey(s => s.OriginalAssetId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<AssetSwapRecord>()
+                .HasOne(s => s.ReplacementAsset)
+                .WithMany()
+                .HasForeignKey(s => s.ReplacementAssetId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Refurbishment
+            modelBuilder.Entity<RefurbishmentRecord>()
+                .HasOne(r => r.Asset)
+                .WithMany()
+                .HasForeignKey(r => r.AssetId);
+
+            // Billing
+            modelBuilder.Entity<LeaseInvoice>()
+                .HasOne(i => i.Company)
+                .WithMany()
+                .HasForeignKey(i => i.CompanyId);
+
+            modelBuilder.Entity<LeaseInvoice>()
+                .HasOne(i => i.ServiceAgreement)
+                .WithMany()
+                .HasForeignKey(i => i.ServiceAgreementId);
+
+            modelBuilder.Entity<InvoiceLineItem>()
+                .HasOne(l => l.Invoice)
+                .WithMany(i => i.LineItems)
+                .HasForeignKey(l => l.LeaseInvoiceId);
 
             // Seed Master Data
             modelBuilder.Entity<Role>().HasData(
@@ -108,8 +396,17 @@ namespace AssetManagement.Infrastructure.Data
                 new Region { Id = 1, Name = "North America", CompanyId = 1 }
             );
 
+            modelBuilder.Entity<District>().HasData(
+                new District { Id = 1, Name = "New York Metro", RegionId = 1 }
+            );
+
             modelBuilder.Entity<Branch>().HasData(
-                new Branch { Id = 1, Name = "NY Main Node", Code = "NY-01", RegionId = 1, CompanyId = 1, Location = "New York" }
+                new Branch { Id = 1, Name = "NY Main Node", Code = "NY-01", DistrictId = 1, CompanyId = 1, Location = "New York" }
+            );
+
+            modelBuilder.Entity<CostCenter>().HasData(
+                new CostCenter { Id = 1, Name = "IT Infrastructure", Code = "CC-IT-01", CompanyId = 1 },
+                new CostCenter { Id = 2, Name = "HR & Admin", Code = "CC-HR-01", CompanyId = 1 }
             );
 
             modelBuilder.Entity<AssetCategory>().HasData(
