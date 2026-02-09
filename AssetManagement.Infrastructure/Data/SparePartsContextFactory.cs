@@ -6,21 +6,18 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace AssetManagement.Infrastructure
 {
-    public class AssetContextFactory : IDesignTimeDbContextFactory<AssetContext>
+    public class SparePartsContextFactory : IDesignTimeDbContextFactory<SparePartsContext>
     {
-        public AssetContext CreateDbContext(string[] args)
+        public SparePartsContext CreateDbContext(string[] args)
         {
-            System.Console.WriteLine("DEBUG: Using AssetContextFactory");
-            var optionsBuilder = new DbContextOptionsBuilder<AssetContext>();
-            optionsBuilder.UseSqlite("Data Source=asset_v2.db");
+            System.Console.WriteLine("DEBUG: Using SparePartsContextFactory");
+            var optionsBuilder = new DbContextOptionsBuilder<SparePartsContext>();
+            optionsBuilder.UseSqlite("Data Source=spareparts_v1.db");
             
-            // CRITICAL: Suppress the warning that blocks migration
             optionsBuilder.ConfigureWarnings(w => w.Ignore(CoreEventId.DetachedLazyLoadingWarning));
             optionsBuilder.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.DetachedLazyLoadingWarning));
-            // Try explicit string just in case
-            // optionsBuilder.ConfigureWarnings(w => w.Ignore("Microsoft.EntityFrameworkCore.Infrastructure.DetachedLazyLoadingWarning"));
 
-            return new AssetContext(optionsBuilder.Options, new DesignTimeTenantService());
+            return new SparePartsContext(optionsBuilder.Options, new DesignTimeTenantService());
         }
     }
 

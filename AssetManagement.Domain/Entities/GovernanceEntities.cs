@@ -15,7 +15,7 @@ namespace AssetManagement.Domain.Entities
         public DateTime ExpiryDate { get; set; }
         public bool IsActive { get; set; } = true;
 
-        public ICollection<Asset> InsuredAssets { get; set; } = new List<Asset>();
+        public ICollection<BranchStock> CoveredStocks { get; set; } = new List<BranchStock>();
     }
 
     public class AssetAlert : BaseEntity
@@ -23,10 +23,13 @@ namespace AssetManagement.Domain.Entities
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
 
-        public int AssetId { get; set; }
-        public Asset Asset { get; set; } = null!;
+        public int PartMasterId { get; set; }
+        public PartMaster PartMaster { get; set; } = null!;
 
-        public string AlertType { get; set; } = string.Empty; // WARRANTY, COMPLIANCE, MOVEMENT, HOARDING, REPLACEMENT
+        public int? BranchId { get; set; } // Can be specific to a branch alert
+        public Branch? Branch { get; set; }
+
+        public string AlertType { get; set; } = string.Empty; // LOW_STOCK, DEAD_STOCK, STALE_TRANSIT, WARRANTY
         public string Title { get; set; } = string.Empty;
         public string Message { get; set; } = string.Empty;
         public string Severity { get; set; } = "Low"; // Low, Medium, High, Critical
@@ -39,8 +42,10 @@ namespace AssetManagement.Domain.Entities
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
 
-        public int AssetId { get; set; }
-        public Asset Asset { get; set; } = null!;
+        public int PartMasterId { get; set; }
+        public PartMaster PartMaster { get; set; } = null!;
+
+        public int Quantity { get; set; }
 
         public int EmployeeId { get; set; }
         public Employee Employee { get; set; } = null!;

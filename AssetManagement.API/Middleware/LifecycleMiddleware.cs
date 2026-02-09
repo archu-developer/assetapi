@@ -15,7 +15,7 @@ namespace AssetManagement.API.Middleware
             _next = next;
         }
 
-        public async Task InvokeAsync(HttpContext context, AssetContext dbContext, ITenantService tenantService)
+        public async Task InvokeAsync(HttpContext context, SparePartsContext dbContext, ITenantService tenantService)
         {
             // Capture request details
             var method = context.Request.Method;
@@ -27,23 +27,22 @@ namespace AssetManagement.API.Middleware
             // After execution, if it was a data-changing operation and successful
             if ((method == "POST" || method == "PUT" || method == "DELETE") && context.Response.StatusCode < 400)
             {
-                // Simple logic to extract AssetId from path if available (e.g. /api/assets/5)
+                // Simple logic to extract SparePartId from path if available (e.g. /api/spareparts/5)
                 var segments = path?.Split('/');
-                if (segments != null && segments.Length > 3 && segments[2].ToLower() == "assets" && int.TryParse(segments[3], out var assetId))
+                if (segments != null && segments.Length > 3 && segments[2].ToLower() == "spareparts" && int.TryParse(segments[3], out var sparePartId))
                 {
-                    var @event = new AssetEvent
+                    var @event = new SparePartEvent
                     {
-                        AssetId = assetId,
+                        PartMasterId = sparePartId,
                         ActionType = method == "POST" ? "CREATED" : method == "PUT" ? "UPDATED" : "DELETED",
                         Description = $"System auto-log for {method} request to {path}",
                         PerformedBy = tenantService.GetUserId() ?? "SYSTEM",
                         DeviceInfo = context.Request.Headers["User-Agent"].ToString(),
                         IPAddress = context.Connection.RemoteIpAddress?.ToString() ?? "0.0.0.0",
-                        CreatedAt = DateTime.UtcNow,
                         CompanyId = tenantService.GetCompanyId() ?? 0
                     };
 
-                    dbContext.AssetEvents.Add(@event);
+                    dbContext.SparePartEvents.Add(@event);
                     await dbContext.SaveChangesAsync();
                 }
             }

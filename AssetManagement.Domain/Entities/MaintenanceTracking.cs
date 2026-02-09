@@ -4,8 +4,8 @@ namespace AssetManagement.Domain.Entities
 {
     public class MaintenanceTicket : BaseEntity
     {
-        public int AssetId { get; set; }
-        public Asset Asset { get; set; } = null!;
+        public int PartMasterId { get; set; }
+        public PartMaster PartMaster { get; set; } = null!;
         
         public string TicketNumber { get; set; } = string.Empty;
         public string IssueDescription { get; set; } = string.Empty;
@@ -26,8 +26,8 @@ namespace AssetManagement.Domain.Entities
 
     public class MaintenanceRecord : BaseEntity
     {
-        public int AssetId { get; set; }
-        public Asset Asset { get; set; } = null!;
+        public int PartMasterId { get; set; }
+        public PartMaster PartMaster { get; set; } = null!;
         
         public int? TicketId { get; set; }
         public MaintenanceTicket? Ticket { get; set; }
@@ -60,8 +60,8 @@ namespace AssetManagement.Domain.Entities
 
     public class Disposal : BaseEntity
     {
-        public int AssetId { get; set; }
-        public Asset Asset { get; set; } = null!;
+        public int PartMasterId { get; set; }
+        public PartMaster PartMaster { get; set; } = null!;
         
         public DateTime DisposalDate { get; set; }
         public string Method { get; set; } = string.Empty; // Sale, Scrap, Donation
@@ -71,8 +71,8 @@ namespace AssetManagement.Domain.Entities
 
     public class DepreciationRecord : BaseEntity
     {
-        public int AssetId { get; set; }
-        public Asset Asset { get; set; } = null!;
+        public int PartMasterId { get; set; }
+        public PartMaster PartMaster { get; set; } = null!;
         
         public int Year { get; set; }
         public decimal OpeningValue { get; set; }
@@ -104,4 +104,3 @@ namespace AssetManagement.Domain.Entities
         public DateTime ActionDate { get; set; }
     }
 }
-

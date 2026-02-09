@@ -68,11 +68,12 @@ app.UseAuthorization();
 app.MapControllers();
 
     // Ensure DB Created and Seeded
-    using (var scope = app.Services.CreateScope())
-    {
-        var context = scope.ServiceProvider.GetRequiredService<AssetManagement.Infrastructure.Data.AssetContext>();
-        AssetManagement.Infrastructure.Data.DbInitializer.Initialize(context);
-    }
+    // Temporarily disabled to isolate startup issue
+    // using (var scope = app.Services.CreateScope())
+    // {
+    //     var context = scope.ServiceProvider.GetRequiredService<AssetManagement.Infrastructure.Data.SparePartsContext>();
+    //     AssetManagement.Infrastructure.Data.DbInitializer.Initialize(context);
+    // }
 
 app.Run("http://localhost:8888");
 

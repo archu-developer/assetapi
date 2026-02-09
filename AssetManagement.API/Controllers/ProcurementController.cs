@@ -3,12 +3,14 @@ using AssetManagement.Domain.Entities;
 using AssetManagement.Domain.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace AssetManagement.API.Controllers
 {
     [Authorize]
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("api/procurement")]
     public class ProcurementController : ControllerBase
     {
         private readonly IProcurementService _procurementService;
@@ -44,9 +46,9 @@ namespace AssetManagement.API.Controllers
         [HttpPost("{id}/grn")]
         public async Task<IActionResult> RecordGRN(int id, [FromBody] GRNRequest request)
         {
-            var success = await _procurementService.RecordGRNAsync(id, request.GRNNumber, request.SerialNumbers);
+            var success = await _procurementService.RecordGRNAsync(id, request.GRNNumber);
             if (!success) return BadRequest("Unable to record GRN. Ensure request is APPROVED.");
-            return Ok(new { Message = "Assets generated successfully from GRN." });
+            return Ok(new { Message = "Inventory updated successfully from GRN." });
         }
     }
 
@@ -58,6 +60,5 @@ namespace AssetManagement.API.Controllers
     public class GRNRequest
     {
         public string GRNNumber { get; set; } = string.Empty;
-        public List<string> SerialNumbers { get; set; } = new List<string>();
     }
 }
