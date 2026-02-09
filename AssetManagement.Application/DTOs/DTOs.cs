@@ -89,6 +89,12 @@ namespace AssetManagement.Application.DTOs
         public string Name { get; set; } = string.Empty;
         public string Code { get; set; } = string.Empty;
         public string Location { get; set; } = string.Empty;
-        public int DistrictId { get; set; }
+        public string DistrictId { get; set; } = string.Empty; // Changed to string to accept district name
+        public string? ContactPerson { get; set; }
+        public string? PhoneNumber { get; set; }
+        public string? Email { get; set; }
+        public string? SecondaryContact { get; set; }
+        public string? OrganizationType { get; set; }
+        public string? Notes { get; set; }
     }
 }
