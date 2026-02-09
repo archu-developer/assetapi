@@ -84,6 +84,15 @@ namespace AssetManagement.API.Controllers
             return NoContent();
         }
 
+        [HttpGet("{id}/history")]
+        public async Task<IActionResult> GetHistory(int id)
+        {
+            var events = await _unitOfWork.Repository<AssetEvent>()
+                .GetAsync(e => e.AssetId == id);
+            
+            return Ok(events.OrderByDescending(e => e.CreatedAt));
+        }
+
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {

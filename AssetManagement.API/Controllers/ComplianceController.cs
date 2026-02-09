@@ -1,4 +1,5 @@
 using AssetManagement.Application.Interfaces;
+using AssetManagement.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -39,6 +40,38 @@ namespace AssetManagement.API.Controllers
             var assets = await _complianceService.GetNonCompliantAssetsAsync();
             return Ok(assets);
         }
+
+        [HttpGet("cycles")]
+        public async Task<IActionResult> GetActiveCycles()
+        {
+            var cycles = await _complianceService.GetActiveAuditCyclesAsync();
+            return Ok(cycles);
+        }
+
+        [HttpPost("cycles")]
+        public async Task<IActionResult> CreateCycle([FromBody] CreateAuditCycleRequest request)
+        {
+            var cycle = await _complianceService.CreateAuditCycleAsync(request.Name, request.BranchId, request.StartDate, request.EndDate);
+            return Ok(cycle);
+        }
+
+        [HttpPost("verifications")]
+        public async Task<IActionResult> RecordAuditVerification([FromBody] AuditVerification verification)
+        {
+            // Set auditor id to 1 (current user mock)
+            verification.AuditorId = 1;
+            var result = await _complianceService.RecordAuditVerificationAsync(verification);
+            if (!result) return BadRequest("Invalid Verification Parameters");
+            return Ok(new { Message = "Audit Verification Indexed" });
+        }
+    }
+
+    public class CreateAuditCycleRequest
+    {
+        public string Name { get; set; } = string.Empty;
+        public int? BranchId { get; set; }
+        public DateTime StartDate { get; set; }
+        public DateTime EndDate { get; set; }
     }
 
     public class AuditScheduleRequest

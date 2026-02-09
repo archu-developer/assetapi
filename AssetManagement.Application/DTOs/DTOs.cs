@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AssetManagement.Application.DTOs
 {
@@ -66,6 +67,25 @@ namespace AssetManagement.Application.DTOs
         public decimal TotalInvestment { get; set; }
         public decimal YTDDepreciation { get; set; }
         public List<AssetValuationDto> TopAssets { get; set; } = new();
+    }
+
+    public class CreateRegionDto
+    {
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public class CreateDistrictDto
+    {
+        public string Name { get; set; } = string.Empty;
+        public int? RegionId { get; set; }
+    }
+
+    public class CreateBranchDto
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Code { get; set; } = string.Empty;
+        public string Location { get; set; } = string.Empty;
+        public int DistrictId { get; set; }
     }
 }
 
