@@ -11,8 +11,8 @@ namespace AssetManagement.Domain.Entities
         // Hierarchy
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
-        public int RegionId { get; set; }
-        public Region Region { get; set; } = null!;
+        public int DistrictId { get; set; }
+        public District District { get; set; } = null!;
         
         // Navigations
         public ICollection<Department> Departments { get; set; } = new List<Department>();

@@ -1,6 +1,9 @@
 using AssetManagement.Application.Interfaces;
+using AssetManagement.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace AssetManagement.API.Controllers
 {
@@ -16,19 +19,42 @@ namespace AssetManagement.API.Controllers
             _movementService = movementService;
         }
 
-        [HttpPost("transfer")]
-        public async Task<IActionResult> TransferAsset([FromBody] TransferRequest request)
+        [HttpPost("request")]
+        public async Task<IActionResult> RequestTransfer([FromBody] MovementRequest request)
         {
-            var asset = await _movementService.TransferAssetAsync(
-                request.AssetId, 
-                request.TargetBranchId, 
-                request.TargetDeptId, 
-                request.TargetEmployeeId, 
-                request.Reason);
+            var created = await _movementService.RequestTransferAsync(request);
+            return Ok(created);
+        }
 
-            if (asset == null) return NotFound();
+        [HttpPost("{id}/approve")]
+        public async Task<IActionResult> ApproveTransfer(int id)
+        {
+            var updated = await _movementService.ApproveTransferAsync(id, 1);
+            if (updated == null) return NotFound();
+            return Ok(updated);
+        }
 
-            return Ok(asset);
+        [HttpPost("{id}/dispatch")]
+        public async Task<IActionResult> DispatchAsset(int id)
+        {
+            var updated = await _movementService.DispatchAssetAsync(id);
+            if (updated == null) return NotFound();
+            return Ok(updated);
+        }
+
+        [HttpPost("{id}/acknowledge")]
+        public async Task<IActionResult> AcknowledgeReceipt(int id)
+        {
+            var updated = await _movementService.AcknowledgeReceiptAsync(id, 1);
+            if (updated == null) return NotFound();
+            return Ok(updated);
+        }
+
+        [HttpGet("pending")]
+        public async Task<IActionResult> GetPending()
+        {
+            var pending = await _movementService.GetPendingMovementsAsync();
+            return Ok(pending);
         }
 
         [HttpGet("history/{assetId}")]
@@ -37,14 +63,5 @@ namespace AssetManagement.API.Controllers
             var history = await _movementService.GetMovementHistoryAsync(assetId);
             return Ok(history);
         }
-    }
-
-    public class TransferRequest
-    {
-        public int AssetId { get; set; }
-        public int? TargetBranchId { get; set; }
-        public int? TargetDeptId { get; set; }
-        public int? TargetEmployeeId { get; set; }
-        public string Reason { get; set; } = string.Empty;
     }
 }

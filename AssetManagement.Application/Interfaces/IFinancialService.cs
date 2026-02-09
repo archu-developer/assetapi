@@ -1,13 +1,16 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using AssetManagement.Application.DTOs;
+using AssetManagement.Domain.Entities;
 
 namespace AssetManagement.Application.Interfaces
 {
     public interface IFinancialService
     {
-        Task<FinancialDashboardDto> GetFinancialDashboardAsync();
-        Task<AssetValuationDto?> GetAssetValuationAsync(int assetId);
-        Task<IEnumerable<AssetValuationDto>> GetDepreciationReportAsync();
+        Task<decimal> GetNetBookValueAsync(int assetId);
+        Task<IEnumerable<DepreciationSchedule>> GenerateDepreciationScheduleAsync(int assetId);
+        Task<bool> RecordDisposalAsync(int assetId, DisposalMethod method, decimal saleValue, string comments, int authorizedBy);
+        Task<IEnumerable<DepreciationSchedule>> GetPendingDepreciationBookingsAsync();
+        Task<bool> BookDepreciationAsync(int scheduleId);
+        Task<object> GetFinancialSummaryAsync();
     }
 }
