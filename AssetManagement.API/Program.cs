@@ -74,10 +74,22 @@ app.UseAuthorization();
 app.MapControllers();
 
     // Ensure DB Created and Seeded
+    // Temporarily disabled to isolate startup issue
     using (var scope = app.Services.CreateScope())
     {
-        var context = scope.ServiceProvider.GetRequiredService<AssetManagement.Infrastructure.Data.AssetContext>();
-        AssetManagement.Infrastructure.Data.DbInitializer.Initialize(context);
+        var services = scope.ServiceProvider;
+        try 
+        {
+            var context = services.GetRequiredService<AssetManagement.Infrastructure.Data.SparePartsContext>();
+            AssetManagement.Infrastructure.Data.DbInitializer.Initialize(context);
+        }
+        catch (Exception ex)
+        {
+            var logger = services.GetRequiredService<ILogger<Program>>();
+            logger.LogError(ex, "An error occurred while seeding the database.");
+            // Also log to console for visibility
+            Console.WriteLine($"[ERROR] Database Seeding Failed: {ex.Message}");
+        }
     }
 
 app.Run("http://localhost:8888");

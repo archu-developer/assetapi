@@ -13,7 +13,7 @@ namespace AssetManagement.Infrastructure
     {
         public static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
         {
-            services.AddDbContext<AssetContext>(options =>
+            services.AddDbContext<SparePartsContext>(options =>
                 options.UseSqlite(configuration.GetConnectionString("DefaultConnection"))
                        .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.DetachedLazyLoadingWarning)));
             
@@ -22,11 +22,11 @@ namespace AssetManagement.Infrastructure
             services.AddScoped<Application.Interfaces.IAuthService, Infrastructure.Identity.AuthService>();
             services.AddScoped<ITenantService, TenantService>();
             services.AddScoped<IProcurementService, Application.Services.ProcurementService>();
-            services.AddScoped<IMovementService, Application.Services.MovementService>();
-            services.AddScoped<IComplianceService, Application.Services.ComplianceService>();
+            services.AddScoped<IPartMovementService, Application.Services.PartMovementService>();
+            services.AddScoped<IInventoryAuditService, Application.Services.InventoryAuditService>();
             services.AddScoped<IFinancialService, Application.Services.FinancialService>();
-            services.AddScoped<IIntelligenceService, Application.Services.IntelligenceService>();
-            services.AddScoped<ILeasingService, Application.Services.LeasingService>();
+            services.AddScoped<IIntelligenceService, Application.Services.InventoryIntelligenceService>();
+            services.AddScoped<ISalesAndServiceService, Application.Services.SalesAndServiceService>();
             services.AddHttpContextAccessor();
         }
     }

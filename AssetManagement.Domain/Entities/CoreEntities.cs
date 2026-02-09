@@ -8,6 +8,16 @@ namespace AssetManagement.Domain.Entities
         public string Code { get; set; } = string.Empty;
         public string Location { get; set; } = string.Empty;
         
+        // Contact Information
+        public string? ContactPerson { get; set; }
+        public string? PhoneNumber { get; set; }
+        public string? Email { get; set; }
+        public string? SecondaryContact { get; set; }
+        
+        // Organization Details
+        public string? OrganizationType { get; set; }
+        public string? Notes { get; set; }
+        
         // Hierarchy
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
@@ -17,7 +27,8 @@ namespace AssetManagement.Domain.Entities
         // Navigations
         public ICollection<Department> Departments { get; set; } = new List<Department>();
         public ICollection<User> Users { get; set; } = new List<User>();
-        public ICollection<Asset> Assets { get; set; } = new List<Asset>();
+        public ICollection<BranchStock> Stocks { get; set; } = new List<BranchStock>();
+        public ICollection<StockTransaction> Transactions { get; set; } = new List<StockTransaction>();
     }
 
     public class Role : BaseEntity
@@ -68,10 +79,10 @@ namespace AssetManagement.Domain.Entities
         public string Email { get; set; } = string.Empty;
         public string Address { get; set; } = string.Empty;
         
-        public ICollection<Asset> Assets { get; set; } = new List<Asset>();
+        public ICollection<PartMaster> PartMasterCatalog { get; set; } = new List<PartMaster>();
     }
 
-    public class AssetCategory : BaseEntity
+    public class PartCategory : BaseEntity
     {
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
@@ -80,7 +91,7 @@ namespace AssetManagement.Domain.Entities
         public string Description { get; set; } = string.Empty;
         public string PrefixCode { get; set; } = string.Empty;
         
-        public ICollection<Asset> Assets { get; set; } = new List<Asset>();
+        public ICollection<PartMaster> PartMasterCatalog { get; set; } = new List<PartMaster>();
     }
 }
 

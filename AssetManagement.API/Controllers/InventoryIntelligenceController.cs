@@ -7,12 +7,12 @@ namespace AssetManagement.API.Controllers
 {
     [Authorize]
     [ApiController]
-    [Route("api/[controller]")]
-    public class IntelligenceController : ControllerBase
+    [Route("api/inventory-intelligence")]
+    public class InventoryIntelligenceController : ControllerBase
     {
         private readonly IIntelligenceService _intelligenceService;
 
-        public IntelligenceController(IIntelligenceService intelligenceService)
+        public InventoryIntelligenceController(IIntelligenceService intelligenceService)
         {
             _intelligenceService = intelligenceService;
         }
@@ -20,10 +20,10 @@ namespace AssetManagement.API.Controllers
         [HttpPost("run-scanners")]
         public async Task<IActionResult> RunScanners()
         {
-            await _intelligenceService.RunWarrantyWatchAsync();
-            await _intelligenceService.RunHoardingDetectionAsync();
+            await _intelligenceService.RunWarrantyWatchAsync(); // This handles Low Stock now
+            await _intelligenceService.RunHoardingDetectionAsync(); // This handles Dead Stock
             await _intelligenceService.RunStaleMovementDetectionAsync();
-            return Ok(new { Message = "Intelligence scanners executed successfully." });
+            return Ok(new { Message = "Inventory intelligence scanners executed." });
         }
 
         [HttpGet("alerts")]
@@ -40,10 +40,10 @@ namespace AssetManagement.API.Controllers
             return Ok();
         }
 
-        [HttpGet("recommendation/{assetId}")]
-        public async Task<IActionResult> GetRecommendation(int assetId)
+        [HttpGet("recommendation/{sparePartId}")]
+        public async Task<IActionResult> GetRecommendation(int sparePartId)
         {
-            var recommendation = await _intelligenceService.GetReplacementRecommendationAsync(assetId);
+            var recommendation = await _intelligenceService.GetReplacementRecommendationAsync(sparePartId);
             return Ok(new { Recommendation = recommendation });
         }
     }

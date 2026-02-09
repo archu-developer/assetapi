@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -114,12 +115,24 @@ namespace AssetManagement.Infrastructure.Identity
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));
             var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-            var claims = new[]
+            var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.Name, user.Email),
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                new Claim(ClaimTypes.Role, role)
+                new Claim(ClaimTypes.Role, role),
+                new Claim("CompanyId", user.CompanyId.ToString())
             };
+            
+            // Add Scope claims if they exist on user
+            if (!string.IsNullOrEmpty(user.Scope))
+            {
+                claims.Add(new Claim("Scope", user.Scope));
+            }
+            
+            if (user.ScopeTargetId.HasValue)
+            {
+                claims.Add(new Claim("ScopeTargetId", user.ScopeTargetId.Value.ToString()));
+            }
 
             var token = new JwtSecurityToken(
                 _configuration["Jwt:Issuer"],

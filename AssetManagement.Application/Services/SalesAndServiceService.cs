@@ -1,0 +1,357 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using AssetManagement.Application.Interfaces;
+using AssetManagement.Domain.Entities;
+using AssetManagement.Domain.Interfaces;
+
+namespace AssetManagement.Application.Services
+{
+    public class SalesAndServiceService : ISalesAndServiceService
+    {
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly ITenantService _tenantService;
+
+        public SalesAndServiceService(IUnitOfWork unitOfWork, ITenantService tenantService)
+        {
+            _unitOfWork = unitOfWork;
+            _tenantService = tenantService;
+        }
+
+        public async Task<Customer> CreateCustomerAsync(Customer customer)
+        {
+            customer.CompanyId = _tenantService.GetCompanyId() ?? 0;
+            await _unitOfWork.Repository<Customer>().AddAsync(customer);
+            await _unitOfWork.CompleteAsync();
+            return customer;
+        }
+
+        public async Task<IEnumerable<Customer>> GetAllCustomersAsync()
+        {
+            return await _unitOfWork.Repository<Customer>().GetAllAsync();
+        }
+
+        public async Task<SalesInvoice> CreateSalesInvoiceAsync(SalesInvoice invoice)
+        {
+            invoice.CompanyId = _tenantService.GetCompanyId() ?? 0;
+            invoice.InvoiceNumber = $"INV-{DateTime.UtcNow:yyyyMMdd}-{new Random().Next(1000, 9999)}";
+            invoice.InvoiceDate = DateTime.UtcNow;
+            
+            await _unitOfWork.Repository<SalesInvoice>().AddAsync(invoice);
+            await _unitOfWork.CompleteAsync();
+            return invoice;
+        }
+
+        public async Task<SalesInvoice?> GetInvoiceByIdAsync(int id)
+        {
+            return await _unitOfWork.Repository<SalesInvoice>().GetByIdAsync(id);
+        }
+
+        public async Task<bool> ReservePartsForInvoiceAsync(int invoiceId, Dictionary<int, int> partQuantities)
+        {
+            var invoice = await _unitOfWork.Repository<SalesInvoice>().GetByIdAsync(invoiceId);
+            if (invoice == null) return false;
+
+            invoice.ReservationExpiryDate = DateTime.UtcNow.AddHours(24);
+            await _unitOfWork.Repository<SalesInvoice>().UpdateAsync(invoice);
+
+            foreach (var kvp in partQuantities)
+            {
+                int partMasterId = kvp.Key;
+                int quantityRequested = kvp.Value;
+
+                var branchStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(bs => bs.PartMasterId == partMasterId && bs.BranchId == invoice.BranchId);
+                var stock = branchStocks.FirstOrDefault();
+
+                if (stock == null || stock.AvailableQuantity < quantityRequested)
+                    return false; 
+
+                // Move from Available to Reserved
+                stock.AvailableQuantity -= quantityRequested;
+                stock.ReservedQuantity += quantityRequested;
+                
+                // Set/Update Expiry Flag on Stock for quick lookup by background job
+                if (!stock.EarliestReservationExpiry.HasValue || invoice.ReservationExpiryDate < stock.EarliestReservationExpiry)
+                    stock.EarliestReservationExpiry = invoice.ReservationExpiryDate;
+
+                await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
+            }
+
+            await _unitOfWork.CompleteAsync();
+            return true;
+        }
+
+        public async Task<bool> FinalizeInvoiceAndDecreaseStockAsync(int invoiceId)
+        {
+            var invoice = await _unitOfWork.Repository<SalesInvoice>().GetByIdAsync(invoiceId);
+            if (invoice == null || invoice.Status == InvoiceStatus.Paid) return false;
+
+            var items = await _unitOfWork.Repository<SalesInvoiceItem>().GetAsync(i => i.SalesInvoiceId == invoiceId);
+            
+            foreach (var item in items)
+            {
+                var partMaster = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(item.PartMasterId);
+                var branchStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(bs => bs.PartMasterId == item.PartMasterId && bs.BranchId == invoice.BranchId);
+                var stock = branchStocks.FirstOrDefault();
+
+                if (stock == null || stock.ReservedQuantity < item.Quantity)
+                    return false; 
+
+                // Snapshot WAC to CostAtSale for profit reporting
+                item.CostAtSale = partMaster?.WeightedAverageCost ?? 0;
+                await _unitOfWork.Repository<SalesInvoiceItem>().UpdateAsync(item);
+
+                // Finalize movement out of system
+                stock.ReservedQuantity -= item.Quantity;
+                await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
+
+                // Audit Trail
+                var transaction = new StockTransaction
+                {
+                    CompanyId = invoice.CompanyId,
+                    BranchId = invoice.BranchId,
+                    PartMasterId = item.PartMasterId,
+                    SalesInvoiceId = invoiceId,
+                    Quantity = -item.Quantity, 
+                    Type = TransactionType.SalesCustomerOutgoing,
+                    TransactionDate = DateTime.UtcNow,
+                    Remarks = $"Finalized Sale on Invoice {invoice.InvoiceNumber}. Cost snapshot: {item.CostAtSale}"
+                };
+                await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
+            }
+
+            invoice.Status = InvoiceStatus.Paid;
+            invoice.ReservationExpiryDate = null; // Clear expiry upon payment
+            await _unitOfWork.Repository<SalesInvoice>().UpdateAsync(invoice);
+            await _unitOfWork.CompleteAsync();
+            return true;
+        }
+
+        public async Task<bool> ProcessExpiredReservationsAsync()
+        {
+            var now = DateTime.UtcNow;
+            
+            // Find invoices with expired reservations and still in Draft status
+            var expiredInvoices = await _unitOfWork.Repository<SalesInvoice>().GetAsync(i => 
+                i.Status == InvoiceStatus.Draft && 
+                i.ReservationExpiryDate.HasValue && 
+                i.ReservationExpiryDate <= now);
+
+            foreach (var invoice in expiredInvoices)
+            {
+                var items = await _unitOfWork.Repository<SalesInvoiceItem>().GetAsync(i => i.SalesInvoiceId == invoice.Id);
+                
+                foreach (var item in items)
+                {
+                    var stocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.PartMasterId == item.PartMasterId && s.BranchId == invoice.BranchId);
+                    var stock = stocks.FirstOrDefault();
+                    
+                    if (stock != null && stock.ReservedQuantity >= item.Quantity)
+                    {
+                        stock.ReservedQuantity -= item.Quantity;
+                        stock.AvailableQuantity += item.Quantity;
+                        await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
+                    }
+                }
+
+                invoice.Status = InvoiceStatus.Cancelled; // Or a specific 'Expired' status if added
+                invoice.Notes += $" | Reservation expired on {now:yyyy-MM-dd HH:mm}";
+                await _unitOfWork.Repository<SalesInvoice>().UpdateAsync(invoice);
+            }
+
+            await _unitOfWork.CompleteAsync();
+            
+            // Clean up EarliestReservationExpiry flag on stocks that no longer have reservations
+            // (Simplified: real worker would recalculate or reset)
+            return true;
+        }
+
+        public async Task<IEnumerable<StockTransaction>> GetRecentTransactionsAsync()
+        {
+            return await _unitOfWork.Repository<StockTransaction>().GetAllAsync();
+        }
+
+        public async Task<ServiceJobCard> CreateJobCardAsync(ServiceJobCard jobCard)
+        {
+            jobCard.CompanyId = _tenantService.GetCompanyId() ?? 0;
+            jobCard.ReportedDate = DateTime.UtcNow;
+            jobCard.Status = JobStatus.Reported;
+            
+            await _unitOfWork.Repository<ServiceJobCard>().AddAsync(jobCard);
+            await _unitOfWork.CompleteAsync();
+            return jobCard;
+        }
+
+        public async Task<bool> ConsumePartsForJobCardAsync(int jobCardId, Dictionary<int, int> partQuantities)
+        {
+            var jobCard = await _unitOfWork.Repository<ServiceJobCard>().GetByIdAsync(jobCardId);
+            if (jobCard == null) return false;
+
+            foreach (var kvp in partQuantities)
+            {
+                int partMasterId = kvp.Key;
+                int quantityRequested = kvp.Value;
+
+                var partMaster = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(partMasterId);
+                var branchStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(bs => bs.PartMasterId == partMasterId && bs.BranchId == jobCard.BranchId);
+                var stock = branchStocks.FirstOrDefault();
+
+                if (stock == null || stock.AvailableQuantity < quantityRequested)
+                    return false;
+
+                // Snapshot WAC
+                decimal currentCost = partMaster?.WeightedAverageCost ?? 0;
+
+                stock.AvailableQuantity -= quantityRequested;
+                await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
+
+                var jobPart = new JobCardPart
+                {
+                    ServiceJobCardId = jobCardId,
+                    PartMasterId = partMasterId,
+                    Quantity = quantityRequested,
+                    UnitPrice = partMaster?.BaseSellingPrice ?? 0,
+                    CostAtUsage = currentCost
+                };
+                await _unitOfWork.Repository<JobCardPart>().AddAsync(jobPart);
+
+                var transaction = new StockTransaction
+                {
+                    CompanyId = jobCard.CompanyId,
+                    BranchId = jobCard.BranchId,
+                    PartMasterId = partMasterId,
+                    ServiceJobCardId = jobCardId,
+                    Quantity = -quantityRequested,
+                    Type = TransactionType.ServiceUsageOutgoing,
+                    TransactionDate = DateTime.UtcNow,
+                    Remarks = $"Consumed for Job Card {jobCard.Id}. Cost snapshot: {currentCost}"
+                };
+                await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
+            }
+
+            await _unitOfWork.CompleteAsync();
+            return true;
+        }
+
+        public async Task<bool> ResolveJobCardAsync(int jobCardId, string resolutionDetails)
+        {
+            var jobCard = await _unitOfWork.Repository<ServiceJobCard>().GetByIdAsync(jobCardId);
+            if (jobCard == null) return false;
+
+            jobCard.Status = JobStatus.Completed;
+            jobCard.CompletedDate = DateTime.UtcNow;
+            jobCard.WorkDone = resolutionDetails;
+            
+            await _unitOfWork.Repository<ServiceJobCard>().UpdateAsync(jobCard);
+            await _unitOfWork.CompleteAsync();
+            return true;
+        }
+
+        public async Task<bool> LogWarrantyReturnAsync(int originalInvoiceId, int partMasterId, int quantity, string reason)
+        {
+            var companyId = _tenantService.GetCompanyId() ?? 0;
+            var invoice = await _unitOfWork.Repository<SalesInvoice>().GetByIdAsync(originalInvoiceId);
+            if (invoice == null) return false;
+
+            // 1. Record Claim
+            var claim = new WarrantyClaim
+            {
+                CompanyId = companyId,
+                OriginalInvoiceId = originalInvoiceId,
+                PartMasterId = partMasterId,
+                Quantity = quantity,
+                ClaimDate = DateTime.UtcNow,
+                FailureReason = reason,
+                Status = "Pending"
+            };
+            await _unitOfWork.Repository<WarrantyClaim>().AddAsync(claim);
+
+            // 2. Increase Defective Stock
+            var branchStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(bs => bs.PartMasterId == partMasterId && bs.BranchId == invoice.BranchId);
+            var stock = branchStocks.FirstOrDefault();
+            if (stock != null)
+            {
+                stock.DefectiveQuantity += quantity;
+                await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
+            }
+
+            // 3. Audit Trail (Internal movement to defective)
+            var transaction = new StockTransaction
+            {
+                CompanyId = companyId,
+                BranchId = invoice.BranchId,
+                PartMasterId = partMasterId,
+                Quantity = quantity, 
+                Type = TransactionType.WarrantyReturnIncoming,
+                TransactionDate = DateTime.UtcNow,
+                Remarks = $"Warranty Return from Invoice {invoice.InvoiceNumber}. NO COST RECALC."
+            };
+            await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
+
+            await _unitOfWork.CompleteAsync();
+            return true;
+        }
+
+        public async Task<bool> PerformWarrantyReplacementAsync(int claimId, int replacementPartMasterId, int quantity)
+        {
+            var claim = await _unitOfWork.Repository<WarrantyClaim>().GetByIdAsync(claimId);
+            if (claim == null) return false;
+
+            var invoice = await _unitOfWork.Repository<SalesInvoice>().GetByIdAsync(claim.OriginalInvoiceId);
+            if (invoice == null) return false;
+
+            var branchStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(bs => bs.PartMasterId == replacementPartMasterId && bs.BranchId == invoice.BranchId);
+            var stock = branchStocks.FirstOrDefault();
+
+            if (stock == null || stock.AvailableQuantity < quantity)
+                return false;
+
+            // Decrease Available Stock for replacement
+            stock.AvailableQuantity -= quantity;
+            await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
+
+            // Audit Trail
+            var transaction = new StockTransaction
+            {
+                CompanyId = invoice.CompanyId,
+                BranchId = invoice.BranchId,
+                PartMasterId = replacementPartMasterId,
+                Quantity = -quantity,
+                Type = TransactionType.StockAdjustmentNegative,
+                TransactionDate = DateTime.UtcNow,
+                Remarks = $"Warranty Replacement for Claim {claimId}. NO COST RECALC."
+            };
+            await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
+
+            claim.Status = "Completed";
+            await _unitOfWork.Repository<WarrantyClaim>().UpdateAsync(claim);
+
+            await _unitOfWork.CompleteAsync();
+            return true;
+        }
+
+        public async Task<Settlement> ProcessSettlementAsync(int invoiceId, decimal amount, string paymentMethod)
+        {
+            var settlement = new Settlement
+            {
+                CompanyId = _tenantService.GetCompanyId() ?? 0,
+                SalesInvoiceId = invoiceId,
+                AmountPaid = amount,
+                PaymentMethod = paymentMethod,
+                PaymentDate = DateTime.UtcNow,
+                ReferenceNumber = $"PAY-{DateTime.UtcNow:yyyyMMdd}-{new Random().Next(1000, 9999)}"
+            };
+
+            await _unitOfWork.Repository<Settlement>().AddAsync(settlement);
+            await _unitOfWork.CompleteAsync();
+            return settlement;
+        }
+
+        public async Task<IEnumerable<Settlement>> GetCustomerSettlementsAsync(int customerId)
+        {
+            return await _unitOfWork.Repository<Settlement>()
+                .GetAsync(s => s.SalesInvoice.CustomerId == customerId);
+        }
+    }
+}

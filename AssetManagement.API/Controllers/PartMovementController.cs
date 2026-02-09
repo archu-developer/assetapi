@@ -9,18 +9,18 @@ namespace AssetManagement.API.Controllers
 {
     [Authorize]
     [ApiController]
-    [Route("api/[controller]")]
-    public class MovementController : ControllerBase
+    [Route("api/part-movements")]
+    public class PartMovementController : ControllerBase
     {
-        private readonly IMovementService _movementService;
+        private readonly IPartMovementService _movementService;
 
-        public MovementController(IMovementService movementService)
+        public PartMovementController(IPartMovementService movementService)
         {
             _movementService = movementService;
         }
 
         [HttpPost("request")]
-        public async Task<IActionResult> RequestTransfer([FromBody] MovementRequest request)
+        public async Task<IActionResult> RequestTransfer([FromBody] PartMovementRequest request)
         {
             var created = await _movementService.RequestTransferAsync(request);
             return Ok(created);
@@ -35,9 +35,9 @@ namespace AssetManagement.API.Controllers
         }
 
         [HttpPost("{id}/dispatch")]
-        public async Task<IActionResult> DispatchAsset(int id)
+        public async Task<IActionResult> DispatchParts(int id)
         {
-            var updated = await _movementService.DispatchAssetAsync(id);
+            var updated = await _movementService.DispatchPartsAsync(id);
             if (updated == null) return NotFound();
             return Ok(updated);
         }
@@ -57,10 +57,10 @@ namespace AssetManagement.API.Controllers
             return Ok(pending);
         }
 
-        [HttpGet("history/{assetId}")]
-        public async Task<IActionResult> GetHistory(int assetId)
+        [HttpGet("history/{partMasterId}")]
+        public async Task<IActionResult> GetHistory(int partMasterId)
         {
-            var history = await _movementService.GetMovementHistoryAsync(assetId);
+            var history = await _movementService.GetMovementHistoryAsync(partMasterId);
             return Ok(history);
         }
     }

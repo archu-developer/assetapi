@@ -15,7 +15,18 @@ namespace AssetManagement.Infrastructure.Identity
 
         public int? GetCompanyId()
         {
-            var claim = _httpContextAccessor.HttpContext?.User?.FindFirst("CompanyId")?.Value;
+            var user = _httpContextAccessor.HttpContext?.User;
+            if (user == null) 
+            {
+                System.Console.WriteLine("[DEBUG] HttpContext.User is null");
+                return null;
+            }
+
+            System.Console.WriteLine("[DEBUG] Claims present: " + string.Join(", ", user.Claims.Select(c => $"{c.Type}={c.Value}")));
+
+            var claim = user.FindFirst("CompanyId")?.Value;
+            System.Console.WriteLine($"[DEBUG] Found CompanyId claim: {claim}");
+            
             return int.TryParse(claim, out var id) ? id : null;
         }
 
