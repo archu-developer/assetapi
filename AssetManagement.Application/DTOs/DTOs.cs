@@ -24,49 +24,53 @@ namespace AssetManagement.Application.DTOs
         public string RefreshToken { get; set; } = string.Empty;
     }
 
-    public class AssetDto
+    public class SparePartDto
     {
         public int Id { get; set; }
-        public string AssetCode { get; set; } = string.Empty;
-        public string Name { get; set; } = string.Empty;
+        public string PartNumber { get; set; } = string.Empty;
+        public string PartName { get; set; } = string.Empty;
         public string Status { get; set; } = string.Empty;
         public string Condition { get; set; } = string.Empty;
         public string CategoryName { get; set; } = string.Empty;
         public string BranchName { get; set; } = string.Empty;
-        public decimal PurchaseCost { get; set; }
+        public decimal SellingPrice { get; set; }
+        public int QuantityInStock { get; set; }
+        public string CompatibleModel { get; set; } = string.Empty;
     }
     
-    public class CreateAssetDto
+    public class CreateSparePartDto
     {
-        public string Name { get; set; } = string.Empty;
+        public string PartName { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public int CategoryId { get; set; }
         public int VendorId { get; set; }
         public int BranchId { get; set; }
         public string SerialNumber { get; set; } = string.Empty;
-        public string ModelNumber { get; set; } = string.Empty;
+        public string CompatibleModel { get; set; } = string.Empty;
         public decimal PurchaseCost { get; set; }
+        public decimal SellingPrice { get; set; }
         public DateTime PurchaseDate { get; set; }
+        public int MinimumStockLevel { get; set; }
     }
 
-    public class AssetValuationDto
+    public class InventoryValuationDto
     {
-        public int AssetId { get; set; }
-        public string AssetCode { get; set; } = string.Empty;
-        public string Name { get; set; } = string.Empty;
-        public decimal OriginalCost { get; set; }
-        public decimal CurrentValue { get; set; }
-        public decimal AccumulatedDepreciation { get; set; }
-        public decimal DepreciationRate { get; set; }
-        public string Method { get; set; } = string.Empty;
+        public int PartId { get; set; }
+        public string PartNumber { get; set; } = string.Empty;
+        public string PartName { get; set; } = string.Empty;
+        public decimal PurchaseCost { get; set; }
+        public decimal SellingPrice { get; set; }
+        public int StockQuantity { get; set; }
+        public decimal TotalStockValue { get; set; }
+        public decimal PotentialProfit { get; set; }
     }
 
-    public class FinancialDashboardDto
+    public class InventoryFinancialsDto
     {
-        public decimal TotalAssetValue { get; set; }
+        public decimal TotalInventoryValue { get; set; }
         public decimal TotalInvestment { get; set; }
-        public decimal YTDDepreciation { get; set; }
-        public List<AssetValuationDto> TopAssets { get; set; } = new();
+        public decimal PotentialTotalProfit { get; set; }
+        public List<InventoryValuationDto> HighValueParts { get; set; } = new();
     }
 
     public class CreateRegionDto
@@ -88,4 +92,3 @@ namespace AssetManagement.Application.DTOs
         public int DistrictId { get; set; }
     }
 }
-

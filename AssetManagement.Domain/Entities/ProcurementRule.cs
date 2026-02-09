@@ -11,7 +11,7 @@ namespace AssetManagement.Domain.Entities
         public decimal MinAmount { get; set; }
         public decimal MaxAmount { get; set; }
         public int? CategoryId { get; set; }
-        public AssetCategory? Category { get; set; }
+        public PartCategory? Category { get; set; }
         
         public int RequiredRoleId { get; set; }
         public Role RequiredRole { get; set; } = null!;

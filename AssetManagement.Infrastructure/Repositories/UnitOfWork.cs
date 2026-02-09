@@ -9,10 +9,10 @@ namespace AssetManagement.Infrastructure.Repositories
 {
     public class UnitOfWork : IUnitOfWork
     {
-        private readonly AssetContext _context;
+        private readonly SparePartsContext _context;
         private Hashtable? _repositories;
 
-        public UnitOfWork(AssetContext context)
+        public UnitOfWork(SparePartsContext context)
         {
             _context = context;
         }

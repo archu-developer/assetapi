@@ -4,31 +4,22 @@ using System.ComponentModel.DataAnnotations;
 
 namespace AssetManagement.Domain.Entities
 {
-    public class AssetEvent : BaseEntity
+    // Replacement for SparePartEvent: StockTransaction used for quantity auditing. 
+    // This entity can be removed once migration is complete.
+    public class SparePartEvent : BaseEntity
     {
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
 
-        public int AssetId { get; set; }
-        public Asset Asset { get; set; } = null!;
+        public int PartMasterId { get; set; }
+        public PartMaster PartMaster { get; set; } = null!;
         
-        public string ActionType { get; set; } = string.Empty; // PROCUREMENT, ALLOCATION, MOVEMENT, MAINTENANCE, AUDIT, RETIREMENT
+        public string ActionType { get; set; } = string.Empty; 
         public string Description { get; set; } = string.Empty;
         
-        public string? SourceLocation { get; set; }
-        public string? TargetLocation { get; set; }
-        
-        public string? SourceUser { get; set; }
-        public string? TargetUser { get; set; }
-        
         public string PerformedBy { get; set; } = string.Empty;
-        public string? ApprovedBy { get; set; }
-        
         public string DeviceInfo { get; set; } = string.Empty;
         public string IPAddress { get; set; } = string.Empty;
-        
-        public string? AttachmentUrl { get; set; }
-        public string MetadataJson { get; set; } = "{}"; // Store before/after state snapshots
     }
 
     public class ProcurementRequest : BaseEntity
@@ -39,6 +30,9 @@ namespace AssetManagement.Domain.Entities
         [Timestamp]
         public byte[] RowVersion { get; set; } = null!;
 
+        public int? PartMasterId { get; set; }
+        public PartMaster? PartMaster { get; set; }
+
         public string RequestNumber { get; set; } = string.Empty;
         public string ItemDescription { get; set; } = string.Empty;
         public int Quantity { get; set; }
@@ -46,6 +40,9 @@ namespace AssetManagement.Domain.Entities
         
         public int DepartmentId { get; set; }
         public Department Department { get; set; } = null!;
+
+        public int? VendorId { get; set; }
+        public Vendor? Vendor { get; set; }
         
         public int RequestedById { get; set; }
         public User RequestedBy { get; set; } = null!;
@@ -72,7 +69,7 @@ namespace AssetManagement.Domain.Entities
         public DateTime? DecisionDate { get; set; }
     }
 
-    public class MovementRequest : BaseEntity
+    public class PartMovementRequest : BaseEntity
     {
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
@@ -80,8 +77,10 @@ namespace AssetManagement.Domain.Entities
         [Timestamp]
         public byte[] RowVersion { get; set; } = null!;
 
-        public int AssetId { get; set; }
-        public Asset Asset { get; set; } = null!;
+        public int PartMasterId { get; set; }
+        public PartMaster PartMaster { get; set; } = null!;
+
+        public int Quantity { get; set; }
 
         public int SourceBranchId { get; set; }
         public int TargetBranchId { get; set; }

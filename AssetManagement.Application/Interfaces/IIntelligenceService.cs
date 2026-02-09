@@ -9,7 +9,7 @@ namespace AssetManagement.Application.Interfaces
         Task RunWarrantyWatchAsync();
         Task RunHoardingDetectionAsync();
         Task RunStaleMovementDetectionAsync();
-        Task<string> GetReplacementRecommendationAsync(int assetId);
+        Task<string> GetReplacementRecommendationAsync(int sparePartId);
         Task<IEnumerable<AssetAlert>> GetActiveAlertsAsync();
         Task ResolveAlertAsync(int alertId);
     }

@@ -23,11 +23,10 @@ namespace AssetManagement.Application.Services
         {
             var companyId = _tenantService.GetCompanyId() ?? 0;
             request.CompanyId = companyId;
-            request.RequestNumber = $"REQ-{Guid.NewGuid().ToString().ToUpper().Substring(0, 6)}";
+            request.RequestNumber = $"REQ-PART-{Guid.NewGuid().ToString().ToUpper().Substring(0, 6)}";
             request.Status = "PENDING_APPROVAL";
             request.CreatedAt = DateTime.UtcNow;
 
-            // Define Approval Stages based on Dynamic Rules
             var rules = await _unitOfWork.Repository<ApprovalRule>().GetAsync(r => r.IsActive);
             var applicableRules = rules
                 .Where(r => request.EstimatedCost >= r.MinAmount && request.EstimatedCost <= r.MaxAmount)
@@ -36,7 +35,6 @@ namespace AssetManagement.Application.Services
 
             if (!applicableRules.Any())
             {
-                // Fallback to basic department approval if no rules are configured
                 request.ApprovalStages = new List<ApprovalStage>
                 {
                     new ApprovalStage { CompanyId = companyId, StageName = "Manager Review", Decision = "PENDING", ApproverId = 1 }
@@ -61,9 +59,7 @@ namespace AssetManagement.Application.Services
 
         public async Task<ProcurementRequest?> ApproveStageAsync(int requestId, int userId, string comments)
         {
-            var requests = await _unitOfWork.Repository<ProcurementRequest>().GetAsync(r => r.Id == requestId);
-            var request = requests.FirstOrDefault();
-            
+            var request = await _unitOfWork.Repository<ProcurementRequest>().GetByIdAsync(requestId);
             if (request == null) return null;
             
             var stages = await _unitOfWork.Repository<ApprovalStage>().GetAsync(s => s.ProcurementRequestId == requestId);
@@ -101,37 +97,87 @@ namespace AssetManagement.Application.Services
             return request;
         }
 
-        public async Task<bool> RecordGRNAsync(int requestId, string grnNumber, List<string> serialNumbers)
+        public async Task<bool> RecordGRNAsync(int requestId, string grnNumber)
         {
             var request = await _unitOfWork.Repository<ProcurementRequest>().GetByIdAsync(requestId);
             if (request == null || request.Status != "APPROVED") return false;
 
             var companyId = _tenantService.GetCompanyId() ?? 0;
             
-            // Auto-generate assets from the GRN
-            for (int i = 0; i < request.Quantity; i++)
+            // 1. Handle PartMaster
+            var partMasters = await _unitOfWork.Repository<PartMaster>().GetAsync(p => p.PartName == request.ItemDescription);
+            var partMaster = partMasters.FirstOrDefault();
+
+            if (partMaster == null)
             {
-                var asset = new Asset
+                partMaster = new PartMaster
                 {
                     CompanyId = companyId,
-                    Name = request.ItemDescription,
-                    AssetCode = $"AST-{Guid.NewGuid().ToString().ToUpper().Substring(0, 8)}",
-                    PurchaseCost = request.EstimatedCost / request.Quantity,
-                    PurchaseDate = DateTime.UtcNow,
-                    GRNNumber = grnNumber,
-                    SerialNumber = serialNumbers.Count > i ? serialNumbers[i] : "SN-PENDING",
-                    Status = AssetStatus.Available,
-                    Condition = AssetCondition.New,
-                    DepartmentId = request.DepartmentId,
-                    BranchId = 1, // Default nodes for initial tagging
-                    RegionId = 1,
+                    PartName = request.ItemDescription,
+                    PartNumber = $"PN-{Guid.NewGuid().ToString().ToUpper().Substring(0, 8)}",
+                    WeightedAverageCost = request.EstimatedCost / request.Quantity,
+                    BaseSellingPrice = (request.EstimatedCost / request.Quantity) * 1.25m, 
+                    WarrantyMonths = 12,
                     CategoryId = 1,
-                    VendorId = 1,
-                    WarrantyExpiryDate = DateTime.UtcNow.AddYears(1)
+                    VendorId = request.VendorId ?? 1
                 };
-                
-                await _unitOfWork.Repository<Asset>().AddAsync(asset);
+                await _unitOfWork.Repository<PartMaster>().AddAsync(partMaster);
+                await _unitOfWork.CompleteAsync(); 
             }
+            else
+            {
+                // Exact Weighted Average Cost Formula: New WAC = [(Total Existing Qty * Current WAC) + (New Qty * New Cost)] / (Total Existing Qty + New Qty)
+                var allStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.PartMasterId == partMaster.Id);
+                int currentTotalQty = allStocks.Sum(s => s.AvailableQuantity + s.ReservedQuantity); // Current sellable/held inventory
+                decimal currentWacValue = partMaster.WeightedAverageCost;
+                decimal newPurchaseValue = request.EstimatedCost; // request.Quantity * newCost
+
+                if (currentTotalQty > 0 || request.Quantity > 0)
+                {
+                    partMaster.WeightedAverageCost = ((currentTotalQty * currentWacValue) + newPurchaseValue) 
+                                                    / (currentTotalQty + request.Quantity);
+                    await _unitOfWork.Repository<PartMaster>().UpdateAsync(partMaster);
+                }
+            }
+
+            // 2. Handle BranchStock
+            // For now, we assume the requested user's branch or a default branch.
+            // Ideally ProcurementRequest should have a TargetBranchId.
+            int targetBranchId = 1; // Default
+            
+            var branchStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(bs => bs.PartMasterId == partMaster.Id && bs.BranchId == targetBranchId);
+            var branchStock = branchStocks.FirstOrDefault();
+
+            if (branchStock == null)
+            {
+                branchStock = new BranchStock
+                {
+                    CompanyId = companyId,
+                    PartMasterId = partMaster.Id,
+                    BranchId = targetBranchId,
+                    AvailableQuantity = request.Quantity,
+                    MinimumStockLevel = 5
+                };
+                await _unitOfWork.Repository<BranchStock>().AddAsync(branchStock);
+            }
+            else
+            {
+                branchStock.AvailableQuantity += request.Quantity;
+                await _unitOfWork.Repository<BranchStock>().UpdateAsync(branchStock);
+            }
+
+            // 3. Record StockTransaction
+            var transaction = new StockTransaction
+            {
+                CompanyId = companyId,
+                BranchId = targetBranchId,
+                PartMasterId = partMaster.Id,
+                Quantity = request.Quantity,
+                Type = TransactionType.StockPurchaseIncoming,
+                TransactionDate = DateTime.UtcNow,
+                Remarks = $"GRN: {grnNumber} from Procurement Request {request.RequestNumber}"
+            };
+            await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
 
             request.Status = "RECEIVED";
             await _unitOfWork.Repository<ProcurementRequest>().UpdateAsync(request);

@@ -1,29 +1,28 @@
 using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
 namespace AssetManagement.Domain.Entities
 {
-    // --- Phase 1: Responsibility Ledger (Single Source of Truth for Asset Status) ---
+    // --- Phase 1: Responsibility Ledger (Single Source of Truth for Part Status) ---
 
     /// <summary>
-    /// Operational state of an asset - where it physically is and who is responsible.
-    /// This is the SINGLE SOURCE OF TRUTH for asset location and status.
-    /// Asset.Status should be DERIVED from this table, never stored directly.
+    /// Operational state of a spare part - where it physically is and who is responsible.
+    /// This is the SINGLE SOURCE OF TRUTH for part location and status.
+    /// Part.Status should be DERIVED from this table, never stored directly.
     /// </summary>
     public enum ResponsibilityType
     {
         Warehouse,          // In company warehouse (available for dispatch)
         Reserved,           // Reserved for specific client dispatch
         InTransit,          // Being moved between locations
-        ClientSite,         // Deployed at client location (operational)
+        Vehicle,            // Deployed at vehicle/client location (operational)
         VendorService,      // At vendor for repair/warranty service
         Refurbishment,      // Being refurbished/cleaned for reuse
         Lost,               // Lost or stolen
         WrittenOff          // Permanently removed from inventory
     }
 
-    public class AssetResponsibilityRecord : BaseEntity
+    public class InventoryResponsibilityRecord : BaseEntity
     {
         /// <summary>
         /// Concurrency control - prevents lost updates
@@ -35,21 +34,21 @@ namespace AssetManagement.Domain.Entities
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
 
-        // Asset Reference
-        public int AssetId { get; set; }
-        public Asset Asset { get; set; } = null!;
+        // Part Reference
+        public int PartMasterId { get; set; }
+        public PartMaster PartMaster { get; set; } = null!;
 
         /// <summary>
-        /// Current operational state of the asset
+        /// Current operational state of the part
         /// </summary>
         public ResponsibilityType Type { get; set; }
 
-        // Operational Location (where the asset physically is)
+        // Operational Location (where the part physically is)
         public int? BranchId { get; set; }
         public Branch? Branch { get; set; }
 
-        public int? ClientSiteId { get; set; }
-        public ClientSite? ClientSite { get; set; }
+        public int? VehicleId { get; set; }
+        // public Vehicle? Vehicle { get; set; } // Assuming Vehicle entity or simpler ID ref
 
         public int? VendorId { get; set; }
         public Vendor? Vendor { get; set; }
@@ -63,7 +62,7 @@ namespace AssetManagement.Domain.Entities
         /// <summary>
         /// When this responsibility period ended.
         /// NULL = currently active record.
-        /// INVARIANT: Only ONE record per asset can have EndDate = NULL
+        /// INVARIANT: Only ONE record per part can have EndDate = NULL
         /// </summary>
         public DateTime? EndDate { get; set; }
 
@@ -81,13 +80,13 @@ namespace AssetManagement.Domain.Entities
 
     // --- Phase 2: Reservation & specifications ---
 
-    public class AssetReservation : BaseEntity
+    public class PartReservation : BaseEntity
     {
-        public int ServiceAgreementId { get; set; }
-        public ServiceAgreement ServiceAgreement { get; set; } = null!;
+        public int SalesInvoiceId { get; set; }
+        // public SalesInvoice SalesInvoice { get; set; } = null!;
 
-        public int AssetId { get; set; }
-        public Asset Asset { get; set; } = null!;
+        public int PartMasterId { get; set; }
+        public PartMaster PartMaster { get; set; } = null!;
         
         public DateTime ReservedAt { get; set; }
         public DateTime ReservedUntil { get; set; } // Auto-expire
@@ -96,34 +95,34 @@ namespace AssetManagement.Domain.Entities
         public bool IsFulfilled { get; set; }
     }
 
-    public class AssetSpecification
+    public class PartSpecification
     {
         // Value Object for JSON storage, not an Entity
-        public string Processor { get; set; } = string.Empty;
-        public string Ram { get; set; } = string.Empty;
-        public string Storage { get; set; } = string.Empty;
-        public string ScreenSize { get; set; } = string.Empty;
+        public string Material { get; set; } = string.Empty;
+        public string Dimensions { get; set; } = string.Empty;
+        public string Weight { get; set; } = string.Empty;
+        public string Manufacturer { get; set; } = string.Empty;
     }
 
     // --- Phase 3: Agreement Hardening ---
 
-    public class AgreementRateRevision : BaseEntity
+    public class InvoiceLineRevision : BaseEntity
     {
-        public int AgreementLineId { get; set; }
-        public AgreementLine AgreementLine { get; set; } = null!;
+        public int InvoiceLineId { get; set; }
+        // public InvoiceLine InvoiceLine { get; set; } = null!;
 
         public decimal NewUnitPrice { get; set; }
         public DateTime EffectiveDate { get; set; }
         public string Reason { get; set; } = string.Empty;
     }
 
-    public class AgreementClosure : BaseEntity
+    public class JobClosure : BaseEntity
     {
-        public int ServiceAgreementId { get; set; }
-        public ServiceAgreement ServiceAgreement { get; set; } = null!;
+        public int JobCardId { get; set; }
+        // public JobCard JobCard { get; set; } = null!;
         
         public decimal FinalBillingAmount { get; set; }
-        public decimal UnrecoveredAssetCost { get; set; }
+        public decimal UnrecoveredPartCost { get; set; }
         public decimal DamagePenalties { get; set; }
         public decimal SecurityDepositRefund { get; set; }
         
@@ -135,8 +134,8 @@ namespace AssetManagement.Domain.Entities
 
     public class BillingSuspension : BaseEntity
     {
-        public int LeaseAllocationId { get; set; }
-        public LeaseAllocation LeaseAllocation { get; set; } = null!;
+        public int PartTransactionId { get; set; }
+        // public PartTransaction PartTransaction { get; set; } = null!;
 
         public DateTime StartDate { get; set; }
         public DateTime? EndDate { get; set; }
@@ -154,12 +153,12 @@ namespace AssetManagement.Domain.Entities
         Rejected
     }
 
-    public class AssetDispatch : BaseEntity
+    public class PartDispatch : BaseEntity
     {
-        public int ServiceAgreementId { get; set; }
-        public int AssetId { get; set; }
+        public int SalesInvoiceId { get; set; }
+        public int PartMasterId { get; set; }
         public int ReservationId { get; set; }
-        public AssetReservation Reservation { get; set; } = null!;
+        public PartReservation Reservation { get; set; } = null!;
         
         public DispatchStatus Status { get; set; }
         
