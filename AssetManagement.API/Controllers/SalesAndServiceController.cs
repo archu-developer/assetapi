@@ -1,0 +1,156 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using AssetManagement.Application.Interfaces;
+using AssetManagement.Domain.Entities;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace AssetManagement.API.Controllers
+{
+    [Authorize]
+    [ApiController]
+    [Route("api/sales-service")]
+    public class SalesAndServiceController : ControllerBase
+    {
+        private readonly ISalesAndServiceService _salesAndService;
+
+        public SalesAndServiceController(ISalesAndServiceService salesAndService)
+        {
+            _salesAndService = salesAndService;
+        }
+
+        [HttpPost("customers")]
+        public async Task<IActionResult> CreateCustomer(Customer customer)
+        {
+            var result = await _salesAndService.CreateCustomerAsync(customer);
+            return Ok(result);
+        }
+
+        [HttpGet("customers")]
+        public async Task<IActionResult> GetCustomers()
+        {
+            var result = await _salesAndService.GetAllCustomersAsync();
+            return Ok(result);
+        }
+
+        [HttpPost("invoices")]
+        public async Task<IActionResult> CreateInvoice(SalesInvoice invoice)
+        {
+            var result = await _salesAndService.CreateSalesInvoiceAsync(invoice);
+            return Ok(result);
+        }
+
+        [HttpGet("invoices/{id}")]
+        public async Task<IActionResult> GetInvoice(int id)
+        {
+            var result = await _salesAndService.GetInvoiceByIdAsync(id);
+            if (result == null) return NotFound();
+            return Ok(result);
+        }
+
+        [HttpPost("invoices/{invoiceId}/reserve")]
+        public async Task<IActionResult> ReserveParts(int invoiceId, [FromBody] Dictionary<int, int> partQuantities)
+        {
+            var result = await _salesAndService.ReservePartsForInvoiceAsync(invoiceId, partQuantities);
+            if (!result) return BadRequest("Could not reserve parts. Check stock levels or Invoice ID.");
+            return Ok(new { Message = "Parts reserved for fulfillment." });
+        }
+
+        [HttpPost("invoices/{invoiceId}/finalize")]
+        public async Task<IActionResult> FinalizeInvoice(int invoiceId)
+        {
+            var result = await _salesAndService.FinalizeInvoiceAndDecreaseStockAsync(invoiceId);
+            if (!result) return BadRequest("Finalization failed. Check reservation status.");
+            return Ok(new { Message = "Invoice finalized and stock decreased." });
+        }
+
+        [HttpPost("cleanup-reservations")]
+        public async Task<IActionResult> CleanupReservations()
+        {
+            var result = await _salesAndService.ProcessExpiredReservationsAsync();
+            return Ok(new { Success = result });
+        }
+
+        // Service & Job Cards
+        [HttpPost("job-cards")]
+        public async Task<IActionResult> CreateJobCard(ServiceJobCard jobCard)
+        {
+            var result = await _salesAndService.CreateJobCardAsync(jobCard);
+            return Ok(result);
+        }
+
+        [HttpPost("job-cards/{jobCardId}/consume")]
+        public async Task<IActionResult> ConsumeParts(int jobCardId, [FromBody] Dictionary<int, int> partQuantities)
+        {
+            var result = await _salesAndService.ConsumePartsForJobCardAsync(jobCardId, partQuantities);
+            if (!result) return BadRequest("Part consumption failed. Check stock levels.");
+            return Ok(new { Message = "Parts consumed for job card." });
+        }
+
+        [HttpPost("resolve-job")]
+        public async Task<IActionResult> ResolveJob([FromBody] ResolveJobRequest request)
+        {
+            var result = await _salesAndService.ResolveJobCardAsync(request.JobCardId, request.ResolutionDetails);
+            if (!result) return BadRequest("Job card resolution failed.");
+            return Ok(new { Message = "Job card resolved and closed." });
+        }
+
+        [HttpPost("warranty-return")]
+        public async Task<IActionResult> LogWarrantyReturn([FromBody] WarrantyReturnRequest request)
+        {
+            var result = await _salesAndService.LogWarrantyReturnAsync(request.OriginalInvoiceId, request.PartMasterId, request.Quantity, request.Reason);
+            if (!result) return BadRequest("Warranty return logging failed.");
+            return Ok(new { Message = "Warranty return logged and defective stock updated." });
+        }
+
+        [HttpPost("warranty-replace")]
+        public async Task<IActionResult> PerformReplacement([FromBody] PartReplacementRequest request)
+        {
+            var result = await _salesAndService.PerformWarrantyReplacementAsync(request.ClaimId, request.ReplacementPartMasterId, request.Quantity);
+            if (!result) return BadRequest("Warranty replacement failed.");
+            return Ok(new { Message = "Warranty replacement completed." });
+        }
+
+        // Financials
+        [HttpPost("invoices/{invoiceId}/settle")]
+        public async Task<IActionResult> ProcessSettlement(int invoiceId, [FromBody] SettlementRequest request)
+        {
+            var result = await _salesAndService.ProcessSettlementAsync(invoiceId, request.Amount, request.PaymentMethod);
+            return Ok(result);
+        }
+
+        [HttpGet("customers/{customerId}/settlements")]
+        public async Task<IActionResult> GetSettlements(int customerId)
+        {
+            var result = await _salesAndService.GetCustomerSettlementsAsync(customerId);
+            return Ok(result);
+        }
+    }
+
+    public class WarrantyReturnRequest
+    {
+        public int OriginalInvoiceId { get; set; }
+        public int PartMasterId { get; set; }
+        public int Quantity { get; set; }
+        public string Reason { get; set; } = string.Empty;
+    }
+
+    public class PartReplacementRequest
+    {
+        public int ClaimId { get; set; }
+        public int ReplacementPartMasterId { get; set; }
+        public int Quantity { get; set; }
+    }
+
+    public class ResolveJobRequest
+    {
+        public int JobCardId { get; set; }
+        public string ResolutionDetails { get; set; } = string.Empty;
+    }
+
+    public class SettlementRequest
+    {
+        public decimal Amount { get; set; }
+        public string PaymentMethod { get; set; } = string.Empty;
+    }
+}

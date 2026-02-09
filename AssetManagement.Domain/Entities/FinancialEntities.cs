@@ -4,8 +4,8 @@ namespace AssetManagement.Domain.Entities
 {
     public class DepreciationSchedule : BaseEntity
     {
-        public int AssetId { get; set; }
-        public Asset Asset { get; set; } = null!;
+        public int PartMasterId { get; set; }
+        public PartMaster PartMaster { get; set; } = null!;
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
 
@@ -28,8 +28,8 @@ namespace AssetManagement.Domain.Entities
 
     public class DisposalRecord : BaseEntity
     {
-        public int AssetId { get; set; }
-        public Asset Asset { get; set; } = null!;
+        public int PartMasterId { get; set; }
+        public PartMaster PartMaster { get; set; } = null!;
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
 

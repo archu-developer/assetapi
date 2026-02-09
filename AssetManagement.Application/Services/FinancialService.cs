@@ -18,148 +18,82 @@ namespace AssetManagement.Application.Services
             _unitOfWork = unitOfWork;
             _tenantService = tenantService;
         }
-
-        public async Task<decimal> GetNetBookValueAsync(int assetId)
+        public async Task<decimal> GetInventoryValueAsync(int partMasterId)
         {
-            var asset = await _unitOfWork.Repository<Asset>().GetByIdAsync(assetId);
-            if (asset == null) return 0;
+            var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(partMasterId);
+            if (part == null) return 0;
 
-            var schedules = await _unitOfWork.Repository<DepreciationSchedule>()
-                .GetAsync(s => s.AssetId == assetId && s.IsBooked);
-
-            decimal totalDepreciation = schedules.Sum(s => s.DepreciationAmount);
-            return asset.PurchaseCost - totalDepreciation;
+            var stocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.PartMasterId == partMasterId);
+            var totalQty = stocks.Sum(s => s.AvailableQuantity + s.ReservedQuantity); // Current sellable/held inventory
+            
+            return totalQty * (part?.WeightedAverageCost ?? 0);
         }
 
-        public async Task<IEnumerable<DepreciationSchedule>> GenerateDepreciationScheduleAsync(int assetId)
+        public async Task<decimal> GetPartProfitMarginAsync(int partMasterId)
         {
-            var asset = await _unitOfWork.Repository<Asset>().GetByIdAsync(assetId);
-            if (asset == null) return new List<DepreciationSchedule>();
+            var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(partMasterId);
+            if (part == null || part.BaseSellingPrice == 0) return 0;
+
+            var margin = (part.BaseSellingPrice - part.WeightedAverageCost) / part.BaseSellingPrice * 100;
+            return Math.Round(margin, 2);
+        }
+
+        public async Task<bool> RecordPartScrappingAsync(int partMasterId, int branchId, int quantity, string reason, int authorizedBy)
+        {
+            var stocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.PartMasterId == partMasterId && s.BranchId == branchId);
+            var stock = stocks.FirstOrDefault();
+            if (stock == null || stock.AvailableQuantity < quantity) return false;
 
             var companyId = _tenantService.GetCompanyId() ?? 0;
-            var schedules = new List<DepreciationSchedule>();
-
-            // Assume 5 years for default if not specified
-            int years = 5; 
-            int totalMonths = years * 12;
-            decimal depreciableAmount = asset.PurchaseCost - asset.SalvageValue;
             
-            if (depreciableAmount <= 0) return schedules;
-
-            decimal monthlyDepreciation = depreciableAmount / totalMonths;
-            decimal currentBookValue = asset.PurchaseCost;
-
-            for (int i = 1; i <= totalMonths; i++)
-            {
-                var postingDate = asset.PurchaseDate.AddMonths(i);
-                var schedule = new DepreciationSchedule
-                {
-                    AssetId = assetId,
-                    CompanyId = companyId,
-                    Year = postingDate.Year,
-                    Month = postingDate.Month,
-                    OpeningBookValue = currentBookValue,
-                    DepreciationAmount = monthlyDepreciation,
-                    ClosingBookValue = currentBookValue - monthlyDepreciation,
-                    IsBooked = false
-                };
-                schedules.Add(schedule);
-                currentBookValue -= monthlyDepreciation;
-
-                await _unitOfWork.Repository<DepreciationSchedule>().AddAsync(schedule);
-            }
-
-            await _unitOfWork.CompleteAsync();
-            return schedules;
-        }
-
-        public async Task<bool> RecordDisposalAsync(int assetId, DisposalMethod method, decimal saleValue, string comments, int authorizedBy)
-        {
-            var asset = await _unitOfWork.Repository<Asset>().GetByIdAsync(assetId);
-            if (asset == null) return false;
-
-            decimal currentNBV = await GetNetBookValueAsync(assetId);
-            var companyId = _tenantService.GetCompanyId() ?? 0;
-
-            var disposal = new DisposalRecord
-            {
-                AssetId = assetId,
-                CompanyId = companyId,
-                Method = method,
-                DisposalDate = DateTime.UtcNow,
-                SaleValue = saleValue,
-                BookValueAtDisposal = currentNBV,
-                PnLAmount = saleValue - currentNBV,
-                Comments = comments,
-                AuthorizedById = authorizedBy
-            };
-
-            asset.Status = AssetStatus.Scrapped;
-            asset.LastModifiedAt = DateTime.UtcNow;
-
-            await _unitOfWork.Repository<DisposalRecord>().AddAsync(disposal);
-            await _unitOfWork.Repository<Asset>().UpdateAsync(asset);
+            // Decrease stock
+            stock.AvailableQuantity -= quantity;
+            await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
             
-            // Add Lifecycle Event
-            var assetEvent = new AssetEvent
+            // Audit Trail
+            await _unitOfWork.Repository<StockTransaction>().AddAsync(new StockTransaction
             {
                 CompanyId = companyId,
-                AssetId = assetId,
-                ActionType = "DISPOSAL",
-                Description = $"Asset disposed via {method}. Sale Value: {saleValue}. P&L: {disposal.PnLAmount}",
-                PerformedBy = "System",
-                ApprovedBy = authorizedBy.ToString(),
-                DeviceInfo = "Server Node",
-                IPAddress = "127.0.0.1"
-            };
-            await _unitOfWork.Repository<AssetEvent>().AddAsync(assetEvent);
+                BranchId = branchId,
+                PartMasterId = partMasterId,
+                Quantity = -quantity,
+                Type = TransactionType.StockAdjustmentNegative,
+                TransactionDate = DateTime.UtcNow,
+                Remarks = $"SCRAPPED: {reason}. Auth BY: {authorizedBy}"
+            });
 
-            await _unitOfWork.CompleteAsync();
-            return true;
-        }
-
-        public async Task<IEnumerable<DepreciationSchedule>> GetPendingDepreciationBookingsAsync()
-        {
-            return await _unitOfWork.Repository<DepreciationSchedule>()
-                .GetAsync(s => !s.IsBooked && (s.Year < DateTime.UtcNow.Year || (s.Year == DateTime.UtcNow.Year && s.Month <= DateTime.UtcNow.Month)));
-        }
-
-        public async Task<bool> BookDepreciationAsync(int scheduleId)
-        {
-            var schedule = await _unitOfWork.Repository<DepreciationSchedule>().GetByIdAsync(scheduleId);
-            if (schedule == null) return false;
-
-            var asset = await _unitOfWork.Repository<Asset>().GetByIdAsync(schedule.AssetId);
-            if (asset == null || asset.Status == AssetStatus.Scrapped)
-            {
-                return false;
-            }
-
-            schedule.IsBooked = true;
-            schedule.PostingDate = DateTime.UtcNow;
-
-            await _unitOfWork.Repository<DepreciationSchedule>().UpdateAsync(schedule);
             await _unitOfWork.CompleteAsync();
             return true;
         }
 
         public async Task<object> GetFinancialSummaryAsync()
         {
-            var assets = await _unitOfWork.Repository<Asset>().GetAsync(a => a.Status != AssetStatus.Scrapped);
-            var totalInvestment = assets.Sum(a => a.PurchaseCost);
+            var stocks = await _unitOfWork.Repository<BranchStock>().GetAllAsync();
+            var totalQty = stocks.Sum(s => s.AvailableQuantity + s.ReservedQuantity);
             
-            decimal totalNBV = 0;
-            foreach (var asset in assets)
+            // Total Inventory Valuation
+            decimal totalValuation = 0;
+            var parts = await _unitOfWork.Repository<PartMaster>().GetAllAsync();
+            foreach(var part in parts)
             {
-                totalNBV += await GetNetBookValueAsync(asset.Id);
+                int partQty = stocks.Where(s => s.PartMasterId == part.Id).Sum(s => s.AvailableQuantity + s.ReservedQuantity);
+                totalValuation += partQty * part.WeightedAverageCost;
             }
 
             return new
             {
-                TotalInvestment = totalInvestment,
-                TotalAssetValue = totalNBV,
-                AssetCount = assets.Count()
+                TotalUnitsInStock = totalQty,
+                NetworkValuation = totalValuation,
+                BranchCount = stocks.Select(s => s.BranchId).Distinct().Count()
             };
+        }
+
+        public async Task<IEnumerable<Settlement>> GetDailySalesSummaryAsync(DateTime date)
+        {
+            var start = date.Date;
+            var end = start.AddDays(1);
+            return await _unitOfWork.Repository<Settlement>()
+                .GetAsync(s => s.PaymentDate >= start && s.PaymentDate < end);
         }
     }
 }

@@ -11,7 +11,7 @@ namespace AssetManagement.Domain.Entities
         
         // Navigations
         public ICollection<Region> Regions { get; set; } = new List<Region>();
-        public ICollection<Asset> Assets { get; set; } = new List<Asset>();
+        public ICollection<PartMaster> PartMasters { get; set; } = new List<PartMaster>();
         public ICollection<User> Users { get; set; } = new List<User>();
     }
 
@@ -43,7 +43,7 @@ namespace AssetManagement.Domain.Entities
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
         
-        public ICollection<Asset> Assets { get; set; } = new List<Asset>();
+        public ICollection<PartMaster> PartMasters { get; set; } = new List<PartMaster>();
         public ICollection<Employee> Employees { get; set; } = new List<Employee>();
     }
 
@@ -55,7 +55,7 @@ namespace AssetManagement.Domain.Entities
         
         // Navigations
         public ICollection<Employee> Employees { get; set; } = new List<Employee>();
-        public ICollection<Asset> Assets { get; set; } = new List<Asset>();
+        public ICollection<PartMaster> PartMasters { get; set; } = new List<PartMaster>();
     }
 
     public class Employee : BaseEntity
@@ -73,6 +73,6 @@ namespace AssetManagement.Domain.Entities
         public CostCenter? CostCenter { get; set; }
         
         // Navigations
-        public ICollection<Asset> AssignedAssets { get; set; } = new List<Asset>();
+        public ICollection<PartMaster> AssignedParts { get; set; } = new List<PartMaster>();
     }
 }

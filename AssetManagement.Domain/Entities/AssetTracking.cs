@@ -15,10 +15,10 @@ namespace AssetManagement.Domain.Entities
         Damaged
     }
 
-    public class AssetAllocation : BaseEntity
+    public class PartAllocation : BaseEntity
     {
-        public int AssetId { get; set; }
-        public Asset Asset { get; set; } = null!;
+        public int PartMasterId { get; set; }
+        public PartMaster PartMaster { get; set; } = null!;
         
         public int UserId { get; set; } // Allocate To
         public User User { get; set; } = null!;
@@ -42,10 +42,10 @@ namespace AssetManagement.Domain.Entities
         Completed
     }
 
-    public class AssetTransfer : BaseEntity
+    public class PartTransfer : BaseEntity
     {
-        public int AssetId { get; set; }
-        public Asset Asset { get; set; } = null!;
+        public int PartMasterId { get; set; }
+        public PartMaster PartMaster { get; set; } = null!;
         
         public int SourceBranchId { get; set; }
         public Branch SourceBranch { get; set; } = null!;
@@ -60,4 +60,3 @@ namespace AssetManagement.Domain.Entities
         public string? AdminRemarks { get; set; }
     }
 }
-

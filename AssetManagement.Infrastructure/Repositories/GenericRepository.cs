@@ -12,9 +12,9 @@ namespace AssetManagement.Infrastructure.Repositories
 {
     public class GenericRepository<T> : IGenericRepository<T> where T : BaseEntity
     {
-        protected readonly AssetContext _context;
+        protected readonly SparePartsContext _context;
 
-        public GenericRepository(AssetContext context)
+        public GenericRepository(SparePartsContext context)
         {
             _context = context;
         }
