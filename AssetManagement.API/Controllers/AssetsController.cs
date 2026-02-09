@@ -51,7 +51,8 @@ namespace AssetManagement.API.Controllers
                 PurchaseCost = dto.PurchaseCost,
                 PurchaseDate = dto.PurchaseDate,
                 AssetCode = $"AST-{System.Guid.NewGuid().ToString().ToUpper().Substring(0, 8)}", // Simple ID gen
-                CreatedBy = 1 // TODO: Get from Claims
+                CreatedAt = System.DateTime.UtcNow,
+                CompanyId = 1 // TODO: Get from TenantContext
             };
 
             await _unitOfWork.Repository<Asset>().AddAsync(asset);
@@ -75,12 +76,21 @@ namespace AssetManagement.API.Controllers
             asset.ModelNumber = dto.ModelNumber;
             asset.PurchaseCost = dto.PurchaseCost;
             asset.PurchaseDate = dto.PurchaseDate;
-            asset.UpdatedDate = System.DateTime.UtcNow;
+            asset.LastModifiedAt = System.DateTime.UtcNow;
 
             await _unitOfWork.Repository<Asset>().UpdateAsync(asset);
             await _unitOfWork.CompleteAsync();
 
             return NoContent();
+        }
+
+        [HttpGet("{id}/history")]
+        public async Task<IActionResult> GetHistory(int id)
+        {
+            var events = await _unitOfWork.Repository<AssetEvent>()
+                .GetAsync(e => e.AssetId == id);
+            
+            return Ok(events.OrderByDescending(e => e.CreatedAt));
         }
 
         [HttpDelete("{id}")]
@@ -90,7 +100,8 @@ namespace AssetManagement.API.Controllers
             if (asset == null) return NotFound();
 
             // Soft delete
-            asset.IsActive = false;
+            asset.IsDeleted = true;
+            asset.LastModifiedAt = System.DateTime.UtcNow;
             await _unitOfWork.Repository<Asset>().UpdateAsync(asset);
             await _unitOfWork.CompleteAsync();
 
