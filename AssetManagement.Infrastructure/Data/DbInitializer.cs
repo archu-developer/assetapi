@@ -19,18 +19,28 @@ namespace AssetManagement.Infrastructure.Data
             }
 
             // 1. Roles
-            var roles = new Role[]
+            if (!context.Roles.Any())
             {
-                new Role { Name = "PlatformAdmin", Description = "Global Platform Administrator", AccessLevel = 100 },
-                new Role { Name = "CompanyAdmin", Description = "Distributor Level Administrator", AccessLevel = 80 },
-                new Role { Name = "BranchManager", Description = "Branch / Store Manager", AccessLevel = 50 },
-                new Role { Name = "StoreKeeper", Description = "Inventory In-charge", AccessLevel = 30 },
-                new Role { Name = "Technician", Description = "Service Center Mechanic", AccessLevel = 10 }
-            };
-            context.Roles.AddRange(roles);
-            context.SaveChanges();
+                var roles = new Role[]
+                {
+                    new Role { Name = "PlatformAdmin", Description = "Global Platform Administrator", AccessLevel = 100 },
+                    new Role { Name = "CompanyAdmin", Description = "Distributor Level Administrator", AccessLevel = 80 },
+                    new Role { Name = "BranchManager", Description = "Branch / Store Manager", AccessLevel = 50 },
+                    new Role { Name = "StoreKeeper", Description = "Inventory In-charge", AccessLevel = 30 },
+                    new Role { Name = "Technician", Description = "Service Center Mechanic", AccessLevel = 10 }
+                };
+                context.Roles.AddRange(roles);
+                context.SaveChanges();
+            }
 
-            var platformRole = context.Roles.First(r => r.Name == "PlatformAdmin");
+            var platformRole = context.Roles.FirstOrDefault(r => r.Name == "PlatformAdmin");
+            if (platformRole == null)
+            {
+                 // Should not happen if seeding worked, but failsafe
+                 platformRole = new Role { Name = "PlatformAdmin", Description = "Global Platform Administrator", AccessLevel = 100 };
+                 context.Roles.Add(platformRole);
+                 context.SaveChanges();
+            }
 
             // 2. Company
             var company = new Company 

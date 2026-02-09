@@ -67,23 +67,60 @@ namespace AssetManagement.API.Controllers
         [HttpPost("branches")]
         public async Task<IActionResult> CreateBranch([FromBody] CreateBranchDto dto)
         {
-            var companyId = _tenantService.GetCompanyId();
-            if (companyId == null) return Unauthorized();
-
-            var branch = new Branch
+            try
             {
-                Name = dto.Name,
-                Code = dto.Code,
-                Location = dto.Location,
-                DistrictId = dto.DistrictId,
-                CompanyId = companyId.Value,
-                CreatedAt = System.DateTime.UtcNow
-            };
+                var companyId = _tenantService.GetCompanyId();
+                if (companyId == null) return Unauthorized();
 
-            await _unitOfWork.Repository<Branch>().AddAsync(branch);
-            await _unitOfWork.CompleteAsync();
+                // Find or create district by name
+                var districts = await _unitOfWork.Repository<District>().GetAllAsync();
+                var district = districts.FirstOrDefault(d => d.Name.Equals(dto.DistrictId, System.StringComparison.OrdinalIgnoreCase));
+                
+                if (district == null)
+                {
+                    // Create new district if it doesn't exist
+                    district = new District
+                    {
+                        Name = dto.DistrictId,
+                        CompanyId = companyId.Value,
+                        RegionId = null, // Can be set later if needed
+                        CreatedAt = System.DateTime.UtcNow
+                    };
+                    await _unitOfWork.Repository<District>().AddAsync(district);
+                    await _unitOfWork.CompleteAsync();
+                }
 
-            return Ok(branch);
+                var branch = new Branch
+                {
+                    Name = dto.Name,
+                    Code = dto.Code,
+                    Location = dto.Location,
+                    DistrictId = district.Id,
+                    CompanyId = companyId.Value,
+                    ContactPerson = dto.ContactPerson,
+                    PhoneNumber = dto.PhoneNumber,
+                    Email = dto.Email,
+                    SecondaryContact = dto.SecondaryContact,
+                    OrganizationType = dto.OrganizationType,
+                    Notes = dto.Notes,
+                    CreatedAt = System.DateTime.UtcNow
+                };
+
+                await _unitOfWork.Repository<Branch>().AddAsync(branch);
+                await _unitOfWork.CompleteAsync();
+                
+                System.Console.WriteLine($"[DEBUG] Branch created successfully: {branch.Id}");
+                return Ok(branch);
+            }
+            catch (System.Exception ex)
+            {
+                System.Console.WriteLine($"[ERROR] Failed to create branch: {ex.Message}");
+                if (ex.InnerException != null)
+                {
+                    System.Console.WriteLine($"[ERROR] Inner Exception: {ex.InnerException.Message}");
+                }
+                return StatusCode(500, new { message = $"Internal Server Error: {ex.Message} {ex.InnerException?.Message}" });
+            }
         }
 
         [HttpGet("regions")]
