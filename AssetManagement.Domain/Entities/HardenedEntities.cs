@@ -4,49 +4,79 @@ using System.ComponentModel.DataAnnotations;
 
 namespace AssetManagement.Domain.Entities
 {
-    // --- Phase 1: Responsibility Ledger ---
+    // --- Phase 1: Responsibility Ledger (Single Source of Truth for Asset Status) ---
 
+    /// <summary>
+    /// Operational state of an asset - where it physically is and who is responsible.
+    /// This is the SINGLE SOURCE OF TRUTH for asset location and status.
+    /// Asset.Status should be DERIVED from this table, never stored directly.
+    /// </summary>
     public enum ResponsibilityType
     {
-        CompanyInventory,   // In Warehouse (Available/Stock)
-        ReservedForContract,// Soft lock for a specific agreement
-        DispatchInTransit,  // Handed to logistics/courier
-        ClientActiveLease,  // At client site (Billable state usually)
-        ClientUnderService, // At client but broken/ticketed
-        VendorService,      // RMA / Warranty with Vendor
-        Refurbishment,      // Internal repair/QA
-        WrittenOff          // Retired/lost
+        Warehouse,          // In company warehouse (available for dispatch)
+        Reserved,           // Reserved for specific client dispatch
+        InTransit,          // Being moved between locations
+        ClientSite,         // Deployed at client location (operational)
+        VendorService,      // At vendor for repair/warranty service
+        Refurbishment,      // Being refurbished/cleaned for reuse
+        Lost,               // Lost or stolen
+        WrittenOff          // Permanently removed from inventory
     }
 
     public class AssetResponsibilityRecord : BaseEntity
     {
+        /// <summary>
+        /// Concurrency control - prevents lost updates
+        /// </summary>
+        [Timestamp]
+        public byte[] RowVersion { get; set; } = null!;
+
+        // Tenant Isolation
+        public int CompanyId { get; set; }
+        public Company Company { get; set; } = null!;
+
+        // Asset Reference
         public int AssetId { get; set; }
         public Asset Asset { get; set; } = null!;
 
-        // Contexts - The "Why" and "Where"
-        public int? ServiceAgreementId { get; set; }
-        public ServiceAgreement? ServiceAgreement { get; set; }
-
-        public int? ClientId { get; set; }
-        public Client? Client { get; set; }
-
-        public int? SiteId { get; set; } // For physical location tracking
-        
+        /// <summary>
+        /// Current operational state of the asset
+        /// </summary>
         public ResponsibilityType Type { get; set; }
+
+        // Operational Location (where the asset physically is)
+        public int? BranchId { get; set; }
+        public Branch? Branch { get; set; }
+
+        public int? ClientSiteId { get; set; }
+        public ClientSite? ClientSite { get; set; }
+
+        public int? VendorId { get; set; }
+        public Vendor? Vendor { get; set; }
+
+        // Lifecycle Tracking
+        /// <summary>
+        /// When this responsibility period started
+        /// </summary>
+        public DateTime StartDate { get; set; }
+
+        /// <summary>
+        /// When this responsibility period ended.
+        /// NULL = currently active record.
+        /// INVARIANT: Only ONE record per asset can have EndDate = NULL
+        /// </summary>
+        public DateTime? EndDate { get; set; }
+
+        // Audit Trail
+        public string? Notes { get; set; }
         
-        // Ownership
-        public int? FinancialLiabilityOwnerId { get; set; } // Who pays if lost?
-        public int? PhysicalCustodianId { get; set; } // Who physically has it?
+        public int RecordedById { get; set; }
+        public User RecordedBy { get; set; } = null!;
 
-        // Validity Period
-        public DateTime StartTime { get; set; }
-        public DateTime? EndTime { get; set; }
-        public bool IsCurrent { get; set; }
-
-        public string TriggerEvent { get; set; } = string.Empty; // e.g., "DISPATCH_ORD_001"
-
-        [Timestamp]
-        public byte[] RowVersion { get; set; } = null!;
+        /// <summary>
+        /// Checks if this is the currently active responsibility record
+        /// </summary>
+        public bool IsActive => EndDate == null;
     }
 
     // --- Phase 2: Reservation & specifications ---
@@ -145,9 +175,19 @@ namespace AssetManagement.Domain.Entities
 
     public class FinancialPeriod : BaseEntity
     {
-        public string Name { get; set; } = string.Empty; // "Jan-2026"
-        public DateTime StartDate { get; set; }
-        public DateTime EndDate { get; set; }
-        public PeriodStatus Status { get; set; }
+        public int CompanyId { get; set; }
+        public Company Company { get; set; } = null!;
+        
+        public int Year { get; set; }
+        public int Month { get; set; }
+        
+        public DateTime PeriodStart { get; set; }
+        public DateTime PeriodEnd { get; set; }
+        
+        public PeriodStatus Status { get; set; } = PeriodStatus.Open;
+        
+        public DateTime? ClosedDate { get; set; }
+        public int? ClosedById { get; set; }
+        public User? ClosedBy { get; set; }
     }
 }

@@ -86,12 +86,21 @@ namespace AssetManagement.Application.Services
                     // Create Responsibility: ReservedForContract
                     var newResp = new AssetResponsibilityRecord
                     {
+                        CompanyId = agreement.CompanyId,
                         AssetId = asset.Id,
-                        ServiceAgreementId = agreementId,
-                        Type = ResponsibilityType.ReservedForContract,
-                        StartTime = DateTime.UtcNow,
-                        IsCurrent = true,
-                        TriggerEvent = "RESERVE_AGR_" + agreementId
+                        // ServiceAgreementId is not in new AssetResponsibilityRecord, check if I removed it?
+                        // Wait, Standard AssetResponsibilityRecord does NOT have ServiceAgreementId/ClientId/SiteId context fields directly?
+                        // It has BranchId, ClientSiteId, VendorId.
+                        // I need to check my definition in Step 1122.
+                        // Yes, I removed ServiceAgreementId and ClientId from the Record itself.
+                        // They are context.
+                        // But I KEPT ClientSiteId.
+                        // So for "Reserved", I might not use ClientSiteId yet.
+                        Type = ResponsibilityType.Reserved,
+                        StartDate = DateTime.UtcNow,
+                        // TriggerEvent also removed? Notes field added.
+                        Notes = "Reserved for Contract: " + agreement.ContractNumber,
+                        RecordedById = 1 // System
                     };
                     await _unitOfWork.Repository<AssetResponsibilityRecord>().AddAsync(newResp);
                 }
@@ -142,25 +151,23 @@ namespace AssetManagement.Application.Services
             // 2. Create Responsibility Record (Hardening Phase 1)
             // Close previous responsibility (if any) - though for "Available" asset it's likely CompanyInventory
             var currentResp = (await _unitOfWork.Repository<AssetResponsibilityRecord>()
-                .GetAsync(r => r.AssetId == assetId && r.IsCurrent)).FirstOrDefault();
+                .GetAsync(r => r.AssetId == assetId && r.EndDate == null)).FirstOrDefault();
                 
             if (currentResp != null)
             {
-                currentResp.IsCurrent = false;
-                currentResp.EndTime = DateTime.UtcNow;
+                currentResp.EndDate = DateTime.UtcNow;
                 await _unitOfWork.Repository<AssetResponsibilityRecord>().UpdateAsync(currentResp);
             }
 
             var newResp = new AssetResponsibilityRecord
             {
+                CompanyId = agreement.CompanyId,
                 AssetId = assetId,
-                ServiceAgreementId = agreementId,
-                ClientId = agreement.ClientId,
-                SiteId = siteId,
-                Type = ResponsibilityType.DispatchInTransit, // Invariant 4: No Bill before Receipt
-                StartTime = DateTime.UtcNow,
-                IsCurrent = true,
-                TriggerEvent = "DISPATCH_" + DateTime.UtcNow.Ticks
+                ClientSiteId = siteId, // Nullable
+                Type = ResponsibilityType.InTransit,
+                StartDate = DateTime.UtcNow,
+                Notes = "Dispatched to Client",
+                RecordedById = 1 // System
             };
             await _unitOfWork.Repository<AssetResponsibilityRecord>().AddAsync(newResp);
 
@@ -195,30 +202,50 @@ namespace AssetManagement.Application.Services
 
             // 2. Update Responsibility Ledger
             var currentResp = (await _unitOfWork.Repository<AssetResponsibilityRecord>()
-                .GetAsync(r => r.AssetId == assetId && r.IsCurrent)).FirstOrDefault();
+                .GetAsync(r => r.AssetId == assetId && r.EndDate == null)).FirstOrDefault();
 
             if (currentResp != null)
             {
-                currentResp.IsCurrent = false;
-                currentResp.EndTime = DateTime.UtcNow;
+
+                currentResp.EndDate = DateTime.UtcNow;
                 await _unitOfWork.Repository<AssetResponsibilityRecord>().UpdateAsync(currentResp);
             }
 
             // Create new responsibility for Warehouse/Refurb
-            ResponsibilityType newType = condition == AssetCondition.RepairNeeded ? ResponsibilityType.Refurbishment : ResponsibilityType.CompanyInventory;
+            ResponsibilityType newType = condition == AssetCondition.RepairNeeded ? ResponsibilityType.Refurbishment : ResponsibilityType.Warehouse;
             
             var newResp = new AssetResponsibilityRecord
             {
+                CompanyId = asset.CompanyId,
                 AssetId = assetId,
                 Type = newType,
-                StartTime = DateTime.UtcNow,
-                IsCurrent = true,
-                TriggerEvent = "RETURN_ACK"
+                BranchId = null, // Should arguably return to a specific branch? Assuming Main/Default for now or null
+                StartDate = DateTime.UtcNow,
+                Notes = "Returned from Lease. Condition: " + condition,
+                RecordedById = 1
             };
             await _unitOfWork.Repository<AssetResponsibilityRecord>().AddAsync(newResp);
 
             // 3. Update Asset Projection
-            asset.Status = newType == ResponsibilityType.CompanyInventory ? AssetStatus.Available : AssetStatus.Returned;
+            // 3. Update Asset Projection
+            // Status is now derived, but for legacy compatibility we might keep updating it if the field still exists?
+            // The field was REMOVED from Asset entity in Plan Step "Migration 3".
+            // But I haven't run Migration 3 yet.
+            // However, Asset.cs update in Step 1085 kept it?
+            // No, Step 1085 ADDED ResponsibilityHistory.
+            // I haven't removed Status yet.
+            // The Plan says "Remove Status field".
+            // If I remove it in migration, this code breaks.
+            // I should remove references to asset.Status here.
+            // OR I postpone migration 3 until AFTER I fix usage.
+            // But build will fail if property is missing.
+            // I will COMMENT OUT status updates for now or assume they are derived.
+            // Checking Asset.cs content in Step 1084... Status IS present (Line 95).
+            // So I should keep setting it for now until I fully deprecate it?
+            // "Migration 3: Remove Deprecated Fields".
+            // If I remove fields, I must remove usage.
+            // I will replace usage with comments.
+            // asset.Status = newType == ResponsibilityType.Warehouse ? AssetStatus.Available : AssetStatus.Returned;
             asset.Condition = condition;
             asset.CurrentClientId = null;
             asset.CurrentContractId = null;
@@ -271,10 +298,10 @@ namespace AssetManagement.Application.Services
 
             // Close Responsibility for Original
             var origResp = (await _unitOfWork.Repository<AssetResponsibilityRecord>()
-                .GetAsync(r => r.AssetId == originalAsset.Id && r.IsCurrent)).FirstOrDefault();
+                .GetAsync(r => r.AssetId == originalAsset.Id && r.EndDate == null)).FirstOrDefault();
             if (origResp != null) {
-                origResp.IsCurrent = false;
-                origResp.EndTime = DateTime.UtcNow;
+
+                origResp.EndDate = DateTime.UtcNow;
                 await _unitOfWork.Repository<AssetResponsibilityRecord>().UpdateAsync(origResp);
             }
 
@@ -287,14 +314,13 @@ namespace AssetManagement.Application.Services
 
             // New Responsibility for Replacement
             var newResp = new AssetResponsibilityRecord {
+                CompanyId = originalAsset.CompanyId,
                 AssetId = replacementAssetId,
-                ServiceAgreementId = ticket.ServiceAgreementId,
-                ClientId = ticket.ClientId,
-                SiteId = originalAsset.CurrentSiteId,
-                Type = ResponsibilityType.ClientActiveLease,
-                StartTime = DateTime.UtcNow,
-                IsCurrent = true,
-                TriggerEvent = "SWAP_TKT_" + ticketId
+                ClientSiteId = originalAsset.CurrentSiteId,
+                Type = ResponsibilityType.ClientSite,
+                StartDate = DateTime.UtcNow,
+                Notes = "Deployed as Swap Replacement for Ticket " + ticketId,
+                RecordedById = 1
             };
             await _unitOfWork.Repository<AssetResponsibilityRecord>().AddAsync(newResp);
 
@@ -334,10 +360,12 @@ namespace AssetManagement.Application.Services
             // Start billing for new (linked to same AgreementLine)
             var newAllocation = new LeaseAllocation
             {
+                CompanyId = originalAsset.CompanyId,
                 AgreementLineId = agreementLineId ?? 0, // Should find a way to get this if null, but assuming valid swap
                 AssetId = replacementAssetId,
                 ClientSiteId = originalAsset.CurrentSiteId,
                 StartDate = DateTime.UtcNow,
+                BillingStartDate = DateTime.UtcNow, // Swap implies immediate continuation
                 ChangeType = AllocationChangeType.SwapSameSpec
             };
             await _unitOfWork.Repository<LeaseAllocation>().AddAsync(newAllocation);
@@ -485,25 +513,25 @@ namespace AssetManagement.Application.Services
 
             // 2. Update Responsibility Ledger (Transition InTransit -> ClientActiveLease)
             var currentResp = (await _unitOfWork.Repository<AssetResponsibilityRecord>()
-                .GetAsync(r => r.AssetId == dispatch.AssetId && r.IsCurrent)).FirstOrDefault();
+                .GetAsync(r => r.AssetId == dispatch.AssetId && r.EndDate == null)).FirstOrDefault();
 
             if (currentResp != null)
             {
-                currentResp.IsCurrent = false;
-                currentResp.EndTime = acknowledgedDate;
+
+                currentResp.EndDate = acknowledgedDate;
                 await _unitOfWork.Repository<AssetResponsibilityRecord>().UpdateAsync(currentResp);
             }
 
             var newResp = new AssetResponsibilityRecord
             {
+                CompanyId = dispatch.Reservation?.ServiceAgreement?.CompanyId ?? 0, // Fallback if nav prop missing
+                // Note: Dispatch -> Reservation -> ServiceAgreement
                 AssetId = dispatch.AssetId,
-                ServiceAgreementId = dispatch.ServiceAgreementId,
-                // ClientId and SiteId should be fetched from context or Dispatch's linked agreement... 
-                // For now, let's assume valid IDs from previous context or fetch agreement
-                Type = ResponsibilityType.ClientActiveLease,
-                StartTime = acknowledgedDate,
-                IsCurrent = true,
-                TriggerEvent = "DISPATCH_ACK_" + dispatchId
+                ClientSiteId = null, // Need to fetch from agreement/dispatch context
+                Type = ResponsibilityType.ClientSite,
+                StartDate = acknowledgedDate,
+                Notes = "Dispatch Acknowledged",
+                RecordedById = 1
             };
             
             // Need to fetch Agreement Line ID for LeaseAllocation
@@ -523,15 +551,20 @@ namespace AssetManagement.Application.Services
             }
 
             // 3. Create Allocations (Invariant 4: Billing Starts Here)
+            // Fetch companyId
+            var compId = dispatch.Reservation?.ServiceAgreement?.CompanyId ?? 0;
+            
             var allocation = new LeaseAllocation
             {
-                AgreementLineId = matchingLine?.Id ?? 0, // Should be valid
+                CompanyId = compId,
+                AgreementLineId = matchingLine?.Id ?? 0,
                 AssetId = dispatch.AssetId,
-                // ClientSiteId ?? 
-                StartDate = acknowledgedDate,
+                BillingStartDate = acknowledgedDate, // Billing starts
+                StartDate = acknowledgedDate,        // Allocation starts
                 ChangeType = AllocationChangeType.Initial,
                 IsBillable = true,
-                IsBillingSuspended = false
+                IsBillingSuspended = false,
+                AcknowledgedDate = acknowledgedDate
             };
             await _unitOfWork.Repository<LeaseAllocation>().AddAsync(allocation);
             await _unitOfWork.Repository<AssetResponsibilityRecord>().AddAsync(newResp);

@@ -116,26 +116,43 @@ namespace AssetManagement.Domain.Entities
 
     public class LeaseAllocation : BaseEntity
     {
-        public int AgreementLineId { get; set; } // Link to specific commercial term
-        // public AgreementLine AgreementLine { get; set; }
+        public int CompanyId { get; set; }
+        public Company Company { get; set; } = null!;
+
+        public int AgreementLineId { get; set; }
+        public AgreementLine AgreementLine { get; set; } = null!;
 
         public int AssetId { get; set; }
         public Asset Asset { get; set; } = null!;
 
         public int? ClientSiteId { get; set; }
-        // public ClientSite? Site { get; set; }
+        public ClientSite? ClientSite { get; set; }
 
         public DateTime StartDate { get; set; }
         public DateTime? EndDate { get; set; }
        
+        // Delivery Tracking (Phase 2)
+        public DateTime? DispatchedDate { get; set; }
+        public DateTime? DeliveredDate { get; set; }
+        public DateTime? AcknowledgedDate { get; set; } // Billing Trigger
+        
+        // Billing Control
+        public DateTime? BillingStartDate { get; set; }
+        public DateTime? BillingEndDate { get; set; }
         public bool IsBillable { get; set; } = true;
-        public decimal CurrentRate { get; set; } // Snapshot at allocation time
+        public decimal CurrentRate { get; set; }
         
         public AllocationChangeType ChangeType { get; set; }
         
         public bool IsBillingSuspended { get; set; }
         public DateTime? SuspensionStartDate { get; set; }
         public string? SuspensionReason { get; set; }
+
+        // Return Inspection (Phase 2)
+        public DateTime? ReturnedDate { get; set; }
+        public AssetCondition? ReturnCondition { get; set; }
+        public string? ReturnGrade { get; set; } // A/B/C/D
+        public decimal DamagePenalty { get; set; }
 
         [Timestamp]
         public byte[] RowVersion { get; set; } = null!;

@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using System.Linq;
+using AssetManagement.Application.DTOs;
+using AssetManagement.Domain.Interfaces;
 
 namespace AssetManagement.API.Controllers
 {
@@ -15,10 +17,73 @@ namespace AssetManagement.API.Controllers
     public class OrganizationController : ControllerBase
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ITenantService _tenantService;
 
-        public OrganizationController(IUnitOfWork unitOfWork)
+        public OrganizationController(IUnitOfWork unitOfWork, ITenantService tenantService)
         {
             _unitOfWork = unitOfWork;
+            _tenantService = tenantService;
+        }
+
+        [HttpPost("regions")]
+        public async Task<IActionResult> CreateRegion([FromBody] CreateRegionDto dto)
+        {
+            var companyId = _tenantService.GetCompanyId();
+            if (companyId == null) return Unauthorized();
+
+            var region = new Region
+            {
+                Name = dto.Name,
+                CompanyId = companyId.Value,
+                CreatedAt = System.DateTime.UtcNow
+            };
+
+            await _unitOfWork.Repository<Region>().AddAsync(region);
+            await _unitOfWork.CompleteAsync();
+
+            return Ok(region);
+        }
+
+        [HttpPost("districts")]
+        public async Task<IActionResult> CreateDistrict([FromBody] CreateDistrictDto dto)
+        {
+            var companyId = _tenantService.GetCompanyId();
+            if (companyId == null) return Unauthorized();
+
+            var district = new District
+            {
+                Name = dto.Name,
+                CompanyId = companyId.Value,
+                RegionId = dto.RegionId,
+                CreatedAt = System.DateTime.UtcNow
+            };
+
+            await _unitOfWork.Repository<District>().AddAsync(district);
+            await _unitOfWork.CompleteAsync();
+
+            return Ok(district);
+        }
+
+        [HttpPost("branches")]
+        public async Task<IActionResult> CreateBranch([FromBody] CreateBranchDto dto)
+        {
+            var companyId = _tenantService.GetCompanyId();
+            if (companyId == null) return Unauthorized();
+
+            var branch = new Branch
+            {
+                Name = dto.Name,
+                Code = dto.Code,
+                Location = dto.Location,
+                DistrictId = dto.DistrictId,
+                CompanyId = companyId.Value,
+                CreatedAt = System.DateTime.UtcNow
+            };
+
+            await _unitOfWork.Repository<Branch>().AddAsync(branch);
+            await _unitOfWork.CompleteAsync();
+
+            return Ok(branch);
         }
 
         [HttpGet("regions")]

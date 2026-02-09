@@ -57,36 +57,49 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<RefurbishmentRecord> RefurbishmentRecords { get; set; }
         public DbSet<LeaseInvoice> LeaseInvoices { get; set; }
         public DbSet<InvoiceLineItem> InvoiceLineItems { get; set; }
-
+        
+        // Operational Ledger (Single Source of Truth for Asset Status)
         public DbSet<AssetResponsibilityRecord> AssetResponsibilityRecords { get; set; }
+
+
         public DbSet<AssetReservation> AssetReservations { get; set; }
         public DbSet<AssetDispatch> AssetDispatches { get; set; }
         public DbSet<FinancialPeriod> FinancialPeriods { get; set; }
+
+        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        {
+            optionsBuilder.ConfigureWarnings(warnings => warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.DetachedLazyLoadingWarning));
+            base.OnConfiguring(optionsBuilder);
+        }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
             
             // Global Query Filters (Tenant Isolation & Soft Delete)
-            modelBuilder.Entity<Asset>().HasQueryFilter(a => a.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !a.IsDeleted);
-            modelBuilder.Entity<Branch>().HasQueryFilter(b => b.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !b.IsDeleted);
-            modelBuilder.Entity<User>().HasQueryFilter(u => u.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !u.IsDeleted);
-            modelBuilder.Entity<Region>().HasQueryFilter(r => r.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !r.IsDeleted);
-            modelBuilder.Entity<District>().HasQueryFilter(d => d.Region.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !d.IsDeleted);
-            modelBuilder.Entity<CostCenter>().HasQueryFilter(c => c.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !c.IsDeleted);
-            modelBuilder.Entity<Department>().HasQueryFilter(d => d.Branch.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !d.IsDeleted);
-            modelBuilder.Entity<Employee>().HasQueryFilter(e => e.Department.Branch.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !e.IsDeleted);
-            modelBuilder.Entity<AssetEvent>().HasQueryFilter(e => e.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !e.IsDeleted);
-            modelBuilder.Entity<ProcurementRequest>().HasQueryFilter(p => p.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !p.IsDeleted);
-            modelBuilder.Entity<MaintenanceTicket>().HasQueryFilter(m => m.Asset.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !m.IsDeleted);
-            modelBuilder.Entity<AuditCycle>().HasQueryFilter(a => a.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !a.IsDeleted);
-            modelBuilder.Entity<DepreciationSchedule>().HasQueryFilter(d => d.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !d.IsDeleted);
-            modelBuilder.Entity<DisposalRecord>().HasQueryFilter(d => d.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !d.IsDeleted);
-            modelBuilder.Entity<ApprovalRule>().HasQueryFilter(a => a.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !a.IsDeleted);
+            modelBuilder.Entity<Asset>().HasQueryFilter(a => (int?)a.CompanyId == _tenantService.GetCompanyId() && !a.IsDeleted);
+            modelBuilder.Entity<Branch>().HasQueryFilter(b => (int?)b.CompanyId == _tenantService.GetCompanyId() && !b.IsDeleted);
+            modelBuilder.Entity<User>().HasQueryFilter(u => (int?)u.CompanyId == _tenantService.GetCompanyId() && !u.IsDeleted);
+            modelBuilder.Entity<Region>().HasQueryFilter(r => (int?)r.CompanyId == _tenantService.GetCompanyId() && !r.IsDeleted);
+            // modelBuilder.Entity<District>().HasQueryFilter(d => (int?)d.Region.CompanyId == _tenantService.GetCompanyId() && !d.IsDeleted);
+            modelBuilder.Entity<CostCenter>().HasQueryFilter(c => (int?)c.CompanyId == _tenantService.GetCompanyId() && !c.IsDeleted);
+            // modelBuilder.Entity<Department>().HasQueryFilter(d => (int?)d.Branch.CompanyId == _tenantService.GetCompanyId() && !d.IsDeleted);
+            // modelBuilder.Entity<Employee>().HasQueryFilter(e => (int?)e.Department.Branch.CompanyId == _tenantService.GetCompanyId() && !e.IsDeleted);
+            modelBuilder.Entity<AssetEvent>().HasQueryFilter(e => (int?)e.CompanyId == _tenantService.GetCompanyId() && !e.IsDeleted);
+            modelBuilder.Entity<ProcurementRequest>().HasQueryFilter(p => (int?)p.CompanyId == _tenantService.GetCompanyId() && !p.IsDeleted);
+            modelBuilder.Entity<MaintenanceTicket>().HasQueryFilter(m => (int?)m.Asset.CompanyId == _tenantService.GetCompanyId() && !m.IsDeleted);
+            modelBuilder.Entity<AuditCycle>().HasQueryFilter(a => (int?)a.CompanyId == _tenantService.GetCompanyId() && !a.IsDeleted);
+            modelBuilder.Entity<DepreciationSchedule>().HasQueryFilter(d => (int?)d.CompanyId == _tenantService.GetCompanyId() && !d.IsDeleted);
+            modelBuilder.Entity<DisposalRecord>().HasQueryFilter(d => (int?)d.CompanyId == _tenantService.GetCompanyId() && !d.IsDeleted);
+            modelBuilder.Entity<ApprovalRule>().HasQueryFilter(a => (int?)a.CompanyId == _tenantService.GetCompanyId() && !a.IsDeleted);
 
             // Leasing Query Filters
-            modelBuilder.Entity<Client>().HasQueryFilter(c => c.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !c.IsDeleted);
-            modelBuilder.Entity<ServiceAgreement>().HasQueryFilter(s => s.CompanyId == (_tenantService.GetCompanyId() ?? 0) && !s.IsDeleted);
+            modelBuilder.Entity<Client>().HasQueryFilter(c => (int?)c.CompanyId == _tenantService.GetCompanyId() && !c.IsDeleted);
+            modelBuilder.Entity<ServiceAgreement>().HasQueryFilter(s => (int?)s.CompanyId == _tenantService.GetCompanyId() && !s.IsDeleted);
+            modelBuilder.Entity<MovementRequest>().HasQueryFilter(m => (int?)m.CompanyId == _tenantService.GetCompanyId() && !m.IsDeleted);
+            modelBuilder.Entity<InsurancePolicy>().HasQueryFilter(p => (int?)p.CompanyId == _tenantService.GetCompanyId() && !p.IsDeleted);
+            modelBuilder.Entity<AssetAlert>().HasQueryFilter(a => (int?)a.CompanyId == _tenantService.GetCompanyId() && !a.IsDeleted);
+            modelBuilder.Entity<HandoverDocument>().HasQueryFilter(h => (int?)h.CompanyId == _tenantService.GetCompanyId() && !h.IsDeleted);
 
             // Hierarchical Mappings
             modelBuilder.Entity<Region>()
@@ -95,9 +108,15 @@ namespace AssetManagement.Infrastructure.Data
                 .HasForeignKey(r => r.CompanyId);
 
             modelBuilder.Entity<District>()
+                .HasOne(d => d.Company)
+                .WithMany()
+                .HasForeignKey(d => d.CompanyId);
+
+            modelBuilder.Entity<District>()
                 .HasOne(d => d.Region)
                 .WithMany(r => r.Districts)
-                .HasForeignKey(d => d.RegionId);
+                .HasForeignKey(d => d.RegionId)
+                .IsRequired(false);
 
             modelBuilder.Entity<Branch>()
                 .HasOne(b => b.District)
@@ -234,6 +253,63 @@ namespace AssetManagement.Infrastructure.Data
                 .WithMany()
                 .HasForeignKey(d => d.AuthorizedById);
 
+            // Operational Ledger - AssetResponsibilityRecord
+            modelBuilder.Entity<AssetResponsibilityRecord>()
+                .HasOne(r => r.Asset)
+                .WithMany(a => a.ResponsibilityHistory)
+                .HasForeignKey(r => r.AssetId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<AssetResponsibilityRecord>()
+                .HasOne(r => r.Branch)
+                .WithMany()
+                .HasForeignKey(r => r.BranchId)
+                .IsRequired(false);
+
+            modelBuilder.Entity<AssetResponsibilityRecord>()
+                .HasOne(r => r.ClientSite)
+                .WithMany()
+                .HasForeignKey(r => r.ClientSiteId)
+                .IsRequired(false);
+
+            modelBuilder.Entity<AssetResponsibilityRecord>()
+                .HasOne(r => r.Vendor)
+                .WithMany()
+                .HasForeignKey(r => r.VendorId)
+                .IsRequired(false);
+
+            modelBuilder.Entity<AssetResponsibilityRecord>()
+                .HasOne(r => r.RecordedBy)
+                .WithMany()
+                .HasForeignKey(r => r.RecordedById);
+
+            // CRITICAL: Unique constraint - only ONE active record per asset
+            modelBuilder.Entity<AssetResponsibilityRecord>()
+                .HasIndex(r => new { r.AssetId, r.EndDate })
+                .IsUnique()
+                .HasFilter("[EndDate] IS NULL");
+
+            modelBuilder.Entity<AssetResponsibilityRecord>()
+                .HasOne(r => r.Company)
+                .WithMany()
+                .HasForeignKey(r => r.CompanyId);
+
+            // Financial Period Control
+            modelBuilder.Entity<FinancialPeriod>()
+                .HasOne(p => p.Company)
+                .WithMany()
+                .HasForeignKey(p => p.CompanyId);
+
+            modelBuilder.Entity<FinancialPeriod>()
+                .HasOne(p => p.ClosedBy)
+                .WithMany()
+                .HasForeignKey(p => p.ClosedById)
+                .IsRequired(false);
+
+            modelBuilder.Entity<FinancialPeriod>()
+                .HasIndex(p => new { p.CompanyId, p.Year, p.Month })
+                .IsUnique();
+
             // Procurement Rules
             modelBuilder.Entity<ApprovalRule>()
                 .HasOne(r => r.Category)
@@ -286,16 +362,7 @@ namespace AssetManagement.Infrastructure.Data
 
             // ContractLineItem replaced by AgreementLine
 
-            modelBuilder.Entity<LeaseAllocation>()
-                .HasOne(l => l.Asset)
-                .WithMany()
-                .HasForeignKey(l => l.AssetId);
 
-            // Hardening Configurations
-            modelBuilder.Entity<AssetResponsibilityRecord>()
-                .HasIndex(r => new { r.AssetId, r.IsCurrent })
-                .IsUnique()
-                .HasFilter("[IsCurrent] = 1"); // SQL Server Syntax for partial index
 
             modelBuilder.Entity<AgreementLine>()
                 .HasOne(l => l.ServiceAgreement)
@@ -365,6 +432,21 @@ namespace AssetManagement.Infrastructure.Data
                 .HasForeignKey(r => r.AssetId);
 
             // Billing
+            modelBuilder.Entity<LeaseAllocation>()
+                .HasOne(l => l.Company)
+                .WithMany()
+                .HasForeignKey(l => l.CompanyId);
+
+            modelBuilder.Entity<LeaseAllocation>()
+                .HasOne(l => l.AgreementLine)
+                .WithMany()
+                .HasForeignKey(l => l.AgreementLineId);
+
+            modelBuilder.Entity<LeaseAllocation>()
+                .HasOne(l => l.Asset)
+                .WithMany(a => a.LeaseAllocations)
+                .HasForeignKey(l => l.AssetId);
+
             modelBuilder.Entity<LeaseInvoice>()
                 .HasOne(i => i.Company)
                 .WithMany()
@@ -381,40 +463,55 @@ namespace AssetManagement.Infrastructure.Data
                 .HasForeignKey(l => l.LeaseInvoiceId);
 
             // Seed Master Data
+            /*
             modelBuilder.Entity<Role>().HasData(
                 new Role { Id = 1, Name = "PlatformAdmin", Description = "Global Platform Administrator", AccessLevel = 100 },
                 new Role { Id = 2, Name = "CompanyAdmin", Description = "Company Level Administrator", AccessLevel = 80 },
                 new Role { Id = 3, Name = "BranchManager", Description = "Branch Administrator", AccessLevel = 50 },
                 new Role { Id = 4, Name = "Employee", Description = "End User / Custodian", AccessLevel = 10 }
             );
+            */
 
+            /*
             modelBuilder.Entity<Company>().HasData(
                 new Company { Id = 1, Name = "Enterprise Corp", RegistrationNumber = "77-8821-X", Industry = "Manufacturing", Domain = "ent-corp.com" }
             );
+            */
 
+            /*
             modelBuilder.Entity<Region>().HasData(
                 new Region { Id = 1, Name = "North America", CompanyId = 1 }
             );
+            */
 
+            /*
             modelBuilder.Entity<District>().HasData(
-                new District { Id = 1, Name = "New York Metro", RegionId = 1 }
+                new District { Id = 1, Name = "New York Metro", RegionId = 1, CompanyId = 1 }
             );
+            */
 
+            /*
             modelBuilder.Entity<Branch>().HasData(
                 new Branch { Id = 1, Name = "NY Main Node", Code = "NY-01", DistrictId = 1, CompanyId = 1, Location = "New York" }
             );
+            */
 
+            /*
             modelBuilder.Entity<CostCenter>().HasData(
                 new CostCenter { Id = 1, Name = "IT Infrastructure", Code = "CC-IT-01", CompanyId = 1 },
                 new CostCenter { Id = 2, Name = "HR & Admin", Code = "CC-HR-01", CompanyId = 1 }
             );
+            */
 
+            /*
             modelBuilder.Entity<AssetCategory>().HasData(
                 new AssetCategory { Id = 1, Name = "Laptops", Description = "Portable Computers", CompanyId = 1, PrefixCode = "LPT" },
                 new AssetCategory { Id = 2, Name = "Servers", Description = "Data Center Infrastructure", CompanyId = 1, PrefixCode = "SRV" },
                 new AssetCategory { Id = 3, Name = "Mobile Devices", Description = "Smartphones & Tablets", CompanyId = 1, PrefixCode = "MOB" }
             );
+            */
 
+            /*
             modelBuilder.Entity<Vendor>().HasData(
                 new Vendor 
                 { 
@@ -428,7 +525,9 @@ namespace AssetManagement.Infrastructure.Data
                     Address = "123 Vendor Lane"
                 }
             );
+            */
 
+            /*
             modelBuilder.Entity<Asset>().HasData(
                 new Asset 
                 { 
@@ -446,7 +545,8 @@ namespace AssetManagement.Infrastructure.Data
                     ModelNumber = "MacBook Pro 16",
                     SerialNumber = "XYZ123ABC",
                     CurrentEmployeeId = null,
-                    WarrantyExpiryDate = DateTime.Now.AddYears(1)
+                    WarrantyExpiryDate = DateTime.Now.AddYears(1),
+                    RowVersion = new byte[8]
                 },
                 new Asset 
                 { 
@@ -464,7 +564,8 @@ namespace AssetManagement.Infrastructure.Data
                     ModelNumber = "PowerEdge R750",
                     SerialNumber = "SRV-998877",
                     CurrentEmployeeId = null,
-                    WarrantyExpiryDate = DateTime.Now.AddYears(3)
+                    WarrantyExpiryDate = DateTime.Now.AddYears(3),
+                    RowVersion = new byte[8]
                 },
                 new Asset 
                 { 
@@ -482,10 +583,13 @@ namespace AssetManagement.Infrastructure.Data
                     ModelNumber = "iPhone 15 Pro",
                     SerialNumber = "IMEI-882211",
                     CurrentEmployeeId = null,
-                    WarrantyExpiryDate = DateTime.Now.AddYears(1)
+                    WarrantyExpiryDate = DateTime.Now.AddYears(1),
+                    RowVersion = new byte[8]
                 }
             );
+            */
 
+            /*
             modelBuilder.Entity<User>().HasData(
                 new User 
                 { 
@@ -498,6 +602,7 @@ namespace AssetManagement.Infrastructure.Data
                     Scope = "GLOBAL"
                 }
             );
+            */
         }
     }
 }

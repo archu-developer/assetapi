@@ -38,7 +38,7 @@ namespace AssetManagement.Domain.Entities
     {
         // Concurrency Guard
         [Timestamp]
-        public byte[] RowVersion { get; set; } = null!;
+        public byte[]? RowVersion { get; set; }
 
         // Tenant Isolation
         public int CompanyId { get; set; }
@@ -124,5 +124,7 @@ namespace AssetManagement.Domain.Entities
         // Navigations
         public ICollection<AssetEvent> LifecycleEvents { get; set; } = new List<AssetEvent>();
         public ICollection<MaintenanceRecord> MaintenanceRecords { get; set; } = new List<MaintenanceRecord>();
+        public ICollection<AssetResponsibilityRecord> ResponsibilityHistory { get; set; } = new List<AssetResponsibilityRecord>();
+        public ICollection<LeaseAllocation> LeaseAllocations { get; set; } = new List<LeaseAllocation>();
     }
 }

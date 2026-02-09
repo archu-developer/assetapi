@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace AssetManagement.Infrastructure.Migrations
 {
     [DbContext(typeof(AssetContext))]
-    [Migration("20260208103453_InitialHardenedSchema")]
-    partial class InitialHardenedSchema
+    [Migration("20260208162948_InitialSchema")]
+    partial class InitialSchema
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -398,7 +398,6 @@ namespace AssetManagement.Infrastructure.Migrations
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
-                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("BLOB");
 
@@ -461,77 +460,6 @@ namespace AssetManagement.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Assets");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            AssetCode = "AST-001",
-                            BranchId = 1,
-                            CategoryId = 1,
-                            CompanyId = 1,
-                            Condition = 1,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 584, DateTimeKind.Utc).AddTicks(9635),
-                            Description = "",
-                            IsDeleted = false,
-                            ModelNumber = "MacBook Pro 16",
-                            Name = "MacBook Pro M3",
-                            PurchaseCost = 2499.00m,
-                            PurchaseDate = new DateTime(2026, 1, 8, 16, 4, 52, 585, DateTimeKind.Local).AddTicks(1886),
-                            RegionId = 1,
-                            SalvageValue = 0m,
-                            SerialNumber = "XYZ123ABC",
-                            Status = 0,
-                            UsageType = 0,
-                            VendorId = 1,
-                            WarrantyExpiryDate = new DateTime(2027, 2, 8, 16, 4, 52, 586, DateTimeKind.Local).AddTicks(6796)
-                        },
-                        new
-                        {
-                            Id = 2,
-                            AssetCode = "AST-002",
-                            BranchId = 1,
-                            CategoryId = 2,
-                            CompanyId = 1,
-                            Condition = 1,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 586, DateTimeKind.Utc).AddTicks(7005),
-                            Description = "",
-                            IsDeleted = false,
-                            ModelNumber = "PowerEdge R750",
-                            Name = "Dell PowerEdge R750",
-                            PurchaseCost = 8500.00m,
-                            PurchaseDate = new DateTime(2025, 8, 8, 16, 4, 52, 586, DateTimeKind.Local).AddTicks(7012),
-                            RegionId = 1,
-                            SalvageValue = 0m,
-                            SerialNumber = "SRV-998877",
-                            Status = 0,
-                            UsageType = 0,
-                            VendorId = 1,
-                            WarrantyExpiryDate = new DateTime(2029, 2, 8, 16, 4, 52, 586, DateTimeKind.Local).AddTicks(7016)
-                        },
-                        new
-                        {
-                            Id = 3,
-                            AssetCode = "AST-003",
-                            BranchId = 1,
-                            CategoryId = 3,
-                            CompanyId = 1,
-                            Condition = 1,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 586, DateTimeKind.Utc).AddTicks(7020),
-                            Description = "",
-                            IsDeleted = false,
-                            ModelNumber = "iPhone 15 Pro",
-                            Name = "iPhone 15 Pro",
-                            PurchaseCost = 999.00m,
-                            PurchaseDate = new DateTime(2026, 1, 29, 16, 4, 52, 586, DateTimeKind.Local).AddTicks(7022),
-                            RegionId = 1,
-                            SalvageValue = 0m,
-                            SerialNumber = "IMEI-882211",
-                            Status = 0,
-                            UsageType = 0,
-                            VendorId = 1,
-                            WarrantyExpiryDate = new DateTime(2027, 2, 8, 16, 4, 52, 586, DateTimeKind.Local).AddTicks(7083)
-                        });
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetAlert", b =>
@@ -633,38 +561,6 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("CompanyId");
 
                     b.ToTable("Categories");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            CompanyId = 1,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 584, DateTimeKind.Utc).AddTicks(3064),
-                            Description = "Portable Computers",
-                            IsDeleted = false,
-                            Name = "Laptops",
-                            PrefixCode = "LPT"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            CompanyId = 1,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 584, DateTimeKind.Utc).AddTicks(4210),
-                            Description = "Data Center Infrastructure",
-                            IsDeleted = false,
-                            Name = "Servers",
-                            PrefixCode = "SRV"
-                        },
-                        new
-                        {
-                            Id = 3,
-                            CompanyId = 1,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 584, DateTimeKind.Utc).AddTicks(4212),
-                            Description = "Smartphones & Tablets",
-                            IsDeleted = false,
-                            Name = "Mobile Devices",
-                            PrefixCode = "MOB"
-                        });
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetDispatch", b =>
@@ -857,7 +753,13 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<int>("AssetId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int?>("ClientId")
+                    b.Property<int?>("BranchId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ClientSiteId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CompanyId")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("CreatedAt")
@@ -866,14 +768,8 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<string>("CreatedBy")
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTime?>("EndTime")
+                    b.Property<DateTime?>("EndDate")
                         .HasColumnType("TEXT");
-
-                    b.Property<int?>("FinancialLiabilityOwnerId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("IsCurrent")
-                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("INTEGER");
@@ -884,7 +780,10 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<string>("LastModifiedBy")
                         .HasColumnType("TEXT");
 
-                    b.Property<int?>("PhysicalCustodianId")
+                    b.Property<string>("Notes")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RecordedById")
                         .HasColumnType("INTEGER");
 
                     b.Property<byte[]>("RowVersion")
@@ -893,31 +792,30 @@ namespace AssetManagement.Infrastructure.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("BLOB");
 
-                    b.Property<int?>("ServiceAgreementId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int?>("SiteId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateTime>("StartTime")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("TriggerEvent")
-                        .IsRequired()
+                    b.Property<DateTime>("StartDate")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Type")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("VendorId")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("ClientId");
+                    b.HasIndex("BranchId");
 
-                    b.HasIndex("ServiceAgreementId");
+                    b.HasIndex("ClientSiteId");
 
-                    b.HasIndex("AssetId", "IsCurrent")
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("VendorId");
+
+                    b.HasIndex("AssetId", "EndDate")
                         .IsUnique()
-                        .HasFilter("[IsCurrent] = 1");
+                        .HasFilter("[EndDate] IS NULL");
 
                     b.ToTable("AssetResponsibilityRecords");
                 });
@@ -1179,19 +1077,6 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("DistrictId");
 
                     b.ToTable("Branches");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Code = "NY-01",
-                            CompanyId = 1,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 583, DateTimeKind.Utc).AddTicks(2355),
-                            DistrictId = 1,
-                            IsDeleted = false,
-                            Location = "New York",
-                            Name = "NY Main Node"
-                        });
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Client", b =>
@@ -1331,18 +1216,6 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Companies");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 581, DateTimeKind.Utc).AddTicks(8356),
-                            Domain = "ent-corp.com",
-                            Industry = "Manufacturing",
-                            IsDeleted = false,
-                            Name = "Enterprise Corp",
-                            RegistrationNumber = "77-8821-X"
-                        });
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.CostCenter", b =>
@@ -1382,26 +1255,6 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("CompanyId");
 
                     b.ToTable("CostCenters");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Code = "CC-IT-01",
-                            CompanyId = 1,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 584, DateTimeKind.Utc).AddTicks(253),
-                            IsDeleted = false,
-                            Name = "IT Infrastructure"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Code = "CC-HR-01",
-                            CompanyId = 1,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 584, DateTimeKind.Utc).AddTicks(1143),
-                            IsDeleted = false,
-                            Name = "HR & Admin"
-                        });
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Department", b =>
@@ -1562,6 +1415,9 @@ namespace AssetManagement.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -1581,24 +1437,16 @@ namespace AssetManagement.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("RegionId")
+                    b.Property<int?>("RegionId")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CompanyId");
+
                     b.HasIndex("RegionId");
 
                     b.ToTable("Districts");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 582, DateTimeKind.Utc).AddTicks(2314),
-                            IsDeleted = false,
-                            Name = "New York Metro",
-                            RegionId = 1
-                        });
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Employee", b =>
@@ -1663,13 +1511,19 @@ namespace AssetManagement.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("ClosedById")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ClosedDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("CreatedBy")
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime>("EndDate")
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("IsDeleted")
@@ -1681,17 +1535,27 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<string>("LastModifiedBy")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
+                    b.Property<int>("Month")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("PeriodEnd")
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTime>("StartDate")
+                    b.Property<DateTime>("PeriodStart")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Status")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("Year")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("ClosedById");
+
+                    b.HasIndex("CompanyId", "Year", "Month")
+                        .IsUnique();
 
                     b.ToTable("FinancialPeriods");
                 });
@@ -1847,16 +1711,28 @@ namespace AssetManagement.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("AcknowledgedDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("AgreementLineId")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("AssetId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("BillingEndDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("BillingStartDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("ChangeType")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("ClientSiteId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CompanyId")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("CreatedAt")
@@ -1866,6 +1742,15 @@ namespace AssetManagement.Infrastructure.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<decimal>("CurrentRate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("DamagePenalty")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DeliveredDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DispatchedDate")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("EndDate")
@@ -1884,6 +1769,15 @@ namespace AssetManagement.Infrastructure.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("LastModifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ReturnCondition")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ReturnGrade")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ReturnedDate")
                         .HasColumnType("TEXT");
 
                     b.Property<byte[]>("RowVersion")
@@ -1906,7 +1800,13 @@ namespace AssetManagement.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AgreementLineId");
+
                     b.HasIndex("AssetId");
+
+                    b.HasIndex("ClientSiteId");
+
+                    b.HasIndex("CompanyId");
 
                     b.HasIndex("ServiceAgreementId");
 
@@ -2307,16 +2207,6 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("CompanyId");
 
                     b.ToTable("Regions");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            CompanyId = 1,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 582, DateTimeKind.Utc).AddTicks(747),
-                            IsDeleted = false,
-                            Name = "North America"
-                        });
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Role", b =>
@@ -2354,44 +2244,6 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Roles");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            AccessLevel = 100,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 581, DateTimeKind.Utc).AddTicks(327),
-                            Description = "Global Platform Administrator",
-                            IsDeleted = false,
-                            Name = "PlatformAdmin"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            AccessLevel = 80,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 581, DateTimeKind.Utc).AddTicks(1015),
-                            Description = "Company Level Administrator",
-                            IsDeleted = false,
-                            Name = "CompanyAdmin"
-                        },
-                        new
-                        {
-                            Id = 3,
-                            AccessLevel = 50,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 581, DateTimeKind.Utc).AddTicks(1017),
-                            Description = "Branch Administrator",
-                            IsDeleted = false,
-                            Name = "BranchManager"
-                        },
-                        new
-                        {
-                            Id = 4,
-                            AccessLevel = 10,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 581, DateTimeKind.Utc).AddTicks(1054),
-                            Description = "End User / Custodian",
-                            IsDeleted = false,
-                            Name = "Employee"
-                        });
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.ServiceAgreement", b =>
@@ -2605,20 +2457,6 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("RoleId");
 
                     b.ToTable("Users");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            CompanyId = 1,
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 586, DateTimeKind.Utc).AddTicks(8420),
-                            Email = "admin@gmail.com",
-                            IsDeleted = false,
-                            PasswordHash = "l8lOvl12ejU7d/PAzi1Cl0Hy6MmUc8PBUOL6o9FMnaY=",
-                            RoleId = 1,
-                            Scope = "GLOBAL",
-                            Username = "sys_admin"
-                        });
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Vendor", b =>
@@ -2674,21 +2512,6 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("CompanyId");
 
                     b.ToTable("Vendors");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Address = "123 Vendor Lane",
-                            CompanyId = 1,
-                            ContactPerson = "John Vendor",
-                            CreatedAt = new DateTime(2026, 2, 8, 10, 34, 52, 584, DateTimeKind.Utc).AddTicks(5846),
-                            Email = "sales@enterprise-supplies.com",
-                            IsDeleted = false,
-                            Name = "Enterprise Supplies Ltd",
-                            Phone = "123-456-7890",
-                            VendorCode = "VND-001"
-                        });
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.AgreementClosure", b =>
@@ -2969,24 +2792,46 @@ namespace AssetManagement.Infrastructure.Migrations
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetResponsibilityRecord", b =>
                 {
                     b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
-                        .WithMany()
+                        .WithMany("ResponsibilityHistory")
                         .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId");
+
+                    b.HasOne("AssetManagement.Domain.Entities.ClientSite", "ClientSite")
+                        .WithMany()
+                        .HasForeignKey("ClientSiteId");
+
+                    b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("AssetManagement.Domain.Entities.Client", "Client")
+                    b.HasOne("AssetManagement.Domain.Entities.User", "RecordedBy")
                         .WithMany()
-                        .HasForeignKey("ClientId");
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                    b.HasOne("AssetManagement.Domain.Entities.ServiceAgreement", "ServiceAgreement")
+                    b.HasOne("AssetManagement.Domain.Entities.Vendor", "Vendor")
                         .WithMany()
-                        .HasForeignKey("ServiceAgreementId");
+                        .HasForeignKey("VendorId");
 
                     b.Navigation("Asset");
 
-                    b.Navigation("Client");
+                    b.Navigation("Branch");
 
-                    b.Navigation("ServiceAgreement");
+                    b.Navigation("ClientSite");
+
+                    b.Navigation("Company");
+
+                    b.Navigation("RecordedBy");
+
+                    b.Navigation("Vendor");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetSwapRecord", b =>
@@ -3182,11 +3027,17 @@ namespace AssetManagement.Infrastructure.Migrations
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.District", b =>
                 {
-                    b.HasOne("AssetManagement.Domain.Entities.Region", "Region")
-                        .WithMany("Districts")
-                        .HasForeignKey("RegionId")
+                    b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.Region", "Region")
+                        .WithMany("Districts")
+                        .HasForeignKey("RegionId");
+
+                    b.Navigation("Company");
 
                     b.Navigation("Region");
                 });
@@ -3206,6 +3057,23 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("CostCenter");
 
                     b.Navigation("Department");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.FinancialPeriod", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.User", "ClosedBy")
+                        .WithMany()
+                        .HasForeignKey("ClosedById");
+
+                    b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ClosedBy");
+
+                    b.Navigation("Company");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.HandoverDocument", b =>
@@ -3259,9 +3127,25 @@ namespace AssetManagement.Infrastructure.Migrations
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.LeaseAllocation", b =>
                 {
-                    b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
+                    b.HasOne("AssetManagement.Domain.Entities.AgreementLine", "AgreementLine")
                         .WithMany()
+                        .HasForeignKey("AgreementLineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
+                        .WithMany("LeaseAllocations")
                         .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.ClientSite", "ClientSite")
+                        .WithMany()
+                        .HasForeignKey("ClientSiteId");
+
+                    b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -3269,7 +3153,13 @@ namespace AssetManagement.Infrastructure.Migrations
                         .WithMany("Allocations")
                         .HasForeignKey("ServiceAgreementId");
 
+                    b.Navigation("AgreementLine");
+
                     b.Navigation("Asset");
+
+                    b.Navigation("ClientSite");
+
+                    b.Navigation("Company");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.LeaseInvoice", b =>
@@ -3508,9 +3398,13 @@ namespace AssetManagement.Infrastructure.Migrations
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Asset", b =>
                 {
+                    b.Navigation("LeaseAllocations");
+
                     b.Navigation("LifecycleEvents");
 
                     b.Navigation("MaintenanceRecords");
+
+                    b.Navigation("ResponsibilityHistory");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetCategory", b =>

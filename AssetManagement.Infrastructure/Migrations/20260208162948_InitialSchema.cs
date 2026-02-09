@@ -3,12 +3,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-#pragma warning disable CA1814 // Prefer jagged arrays over multidimensional
-
 namespace AssetManagement.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class InitialHardenedSchema : Migration
+    public partial class InitialSchema : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -32,27 +30,6 @@ namespace AssetManagement.Infrastructure.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Companies", x => x.Id);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "FinancialPeriods",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
-                        .Annotation("Sqlite:Autoincrement", true),
-                    Name = table.Column<string>(type: "TEXT", nullable: false),
-                    StartDate = table.Column<DateTime>(type: "TEXT", nullable: false),
-                    EndDate = table.Column<DateTime>(type: "TEXT", nullable: false),
-                    Status = table.Column<int>(type: "INTEGER", nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
-                    CreatedBy = table.Column<string>(type: "TEXT", nullable: true),
-                    LastModifiedAt = table.Column<DateTime>(type: "TEXT", nullable: true),
-                    LastModifiedBy = table.Column<string>(type: "TEXT", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "INTEGER", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_FinancialPeriods", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -360,7 +337,8 @@ namespace AssetManagement.Infrastructure.Migrations
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
                     Name = table.Column<string>(type: "TEXT", nullable: false),
-                    RegionId = table.Column<int>(type: "INTEGER", nullable: false),
+                    CompanyId = table.Column<int>(type: "INTEGER", nullable: false),
+                    RegionId = table.Column<int>(type: "INTEGER", nullable: true),
                     CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
                     CreatedBy = table.Column<string>(type: "TEXT", nullable: true),
                     LastModifiedAt = table.Column<DateTime>(type: "TEXT", nullable: true),
@@ -371,11 +349,16 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     table.PrimaryKey("PK_Districts", x => x.Id);
                     table.ForeignKey(
+                        name: "FK_Districts_Companies_CompanyId",
+                        column: x => x.CompanyId,
+                        principalTable: "Companies",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
                         name: "FK_Districts_Regions_RegionId",
                         column: x => x.RegionId,
                         principalTable: "Regions",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(
@@ -720,7 +703,7 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
-                    RowVersion = table.Column<byte[]>(type: "BLOB", rowVersion: true, nullable: false),
+                    RowVersion = table.Column<byte[]>(type: "BLOB", rowVersion: true, nullable: true),
                     CompanyId = table.Column<int>(type: "INTEGER", nullable: false),
                     AssetCode = table.Column<string>(type: "TEXT", nullable: false),
                     Name = table.Column<string>(type: "TEXT", nullable: false),
@@ -848,6 +831,42 @@ namespace AssetManagement.Infrastructure.Migrations
                         principalTable: "Vendors",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "FinancialPeriods",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    CompanyId = table.Column<int>(type: "INTEGER", nullable: false),
+                    Year = table.Column<int>(type: "INTEGER", nullable: false),
+                    Month = table.Column<int>(type: "INTEGER", nullable: false),
+                    PeriodStart = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    PeriodEnd = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    Status = table.Column<int>(type: "INTEGER", nullable: false),
+                    ClosedDate = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    ClosedById = table.Column<int>(type: "INTEGER", nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    CreatedBy = table.Column<string>(type: "TEXT", nullable: true),
+                    LastModifiedAt = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    LastModifiedBy = table.Column<string>(type: "TEXT", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_FinancialPeriods", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_FinancialPeriods_Companies_CompanyId",
+                        column: x => x.CompanyId,
+                        principalTable: "Companies",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_FinancialPeriods_Users_ClosedById",
+                        column: x => x.ClosedById,
+                        principalTable: "Users",
+                        principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(
@@ -1015,18 +1034,17 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
-                    AssetId = table.Column<int>(type: "INTEGER", nullable: false),
-                    ServiceAgreementId = table.Column<int>(type: "INTEGER", nullable: true),
-                    ClientId = table.Column<int>(type: "INTEGER", nullable: true),
-                    SiteId = table.Column<int>(type: "INTEGER", nullable: true),
-                    Type = table.Column<int>(type: "INTEGER", nullable: false),
-                    FinancialLiabilityOwnerId = table.Column<int>(type: "INTEGER", nullable: true),
-                    PhysicalCustodianId = table.Column<int>(type: "INTEGER", nullable: true),
-                    StartTime = table.Column<DateTime>(type: "TEXT", nullable: false),
-                    EndTime = table.Column<DateTime>(type: "TEXT", nullable: true),
-                    IsCurrent = table.Column<bool>(type: "INTEGER", nullable: false),
-                    TriggerEvent = table.Column<string>(type: "TEXT", nullable: false),
                     RowVersion = table.Column<byte[]>(type: "BLOB", rowVersion: true, nullable: false),
+                    CompanyId = table.Column<int>(type: "INTEGER", nullable: false),
+                    AssetId = table.Column<int>(type: "INTEGER", nullable: false),
+                    Type = table.Column<int>(type: "INTEGER", nullable: false),
+                    BranchId = table.Column<int>(type: "INTEGER", nullable: true),
+                    ClientSiteId = table.Column<int>(type: "INTEGER", nullable: true),
+                    VendorId = table.Column<int>(type: "INTEGER", nullable: true),
+                    StartDate = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    EndDate = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    Notes = table.Column<string>(type: "TEXT", nullable: true),
+                    RecordedById = table.Column<int>(type: "INTEGER", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
                     CreatedBy = table.Column<string>(type: "TEXT", nullable: true),
                     LastModifiedAt = table.Column<DateTime>(type: "TEXT", nullable: true),
@@ -1041,16 +1059,33 @@ namespace AssetManagement.Infrastructure.Migrations
                         column: x => x.AssetId,
                         principalTable: "Assets",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_AssetResponsibilityRecords_Clients_ClientId",
-                        column: x => x.ClientId,
-                        principalTable: "Clients",
+                        name: "FK_AssetResponsibilityRecords_Branches_BranchId",
+                        column: x => x.BranchId,
+                        principalTable: "Branches",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_AssetResponsibilityRecords_ServiceAgreements_ServiceAgreementId",
-                        column: x => x.ServiceAgreementId,
-                        principalTable: "ServiceAgreements",
+                        name: "FK_AssetResponsibilityRecords_ClientSites_ClientSiteId",
+                        column: x => x.ClientSiteId,
+                        principalTable: "ClientSites",
+                        principalColumn: "Id");
+                    table.ForeignKey(
+                        name: "FK_AssetResponsibilityRecords_Companies_CompanyId",
+                        column: x => x.CompanyId,
+                        principalTable: "Companies",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_AssetResponsibilityRecords_Users_RecordedById",
+                        column: x => x.RecordedById,
+                        principalTable: "Users",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_AssetResponsibilityRecords_Vendors_VendorId",
+                        column: x => x.VendorId,
+                        principalTable: "Vendors",
                         principalColumn: "Id");
                 });
 
@@ -1230,17 +1265,27 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
+                    CompanyId = table.Column<int>(type: "INTEGER", nullable: false),
                     AgreementLineId = table.Column<int>(type: "INTEGER", nullable: false),
                     AssetId = table.Column<int>(type: "INTEGER", nullable: false),
                     ClientSiteId = table.Column<int>(type: "INTEGER", nullable: true),
                     StartDate = table.Column<DateTime>(type: "TEXT", nullable: false),
                     EndDate = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    DispatchedDate = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    DeliveredDate = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    AcknowledgedDate = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    BillingStartDate = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    BillingEndDate = table.Column<DateTime>(type: "TEXT", nullable: true),
                     IsBillable = table.Column<bool>(type: "INTEGER", nullable: false),
                     CurrentRate = table.Column<decimal>(type: "TEXT", nullable: false),
                     ChangeType = table.Column<int>(type: "INTEGER", nullable: false),
                     IsBillingSuspended = table.Column<bool>(type: "INTEGER", nullable: false),
                     SuspensionStartDate = table.Column<DateTime>(type: "TEXT", nullable: true),
                     SuspensionReason = table.Column<string>(type: "TEXT", nullable: true),
+                    ReturnedDate = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    ReturnCondition = table.Column<int>(type: "INTEGER", nullable: true),
+                    ReturnGrade = table.Column<string>(type: "TEXT", nullable: true),
+                    DamagePenalty = table.Column<decimal>(type: "TEXT", nullable: false),
                     RowVersion = table.Column<byte[]>(type: "BLOB", rowVersion: true, nullable: false),
                     ServiceAgreementId = table.Column<int>(type: "INTEGER", nullable: true),
                     CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
@@ -1253,9 +1298,26 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     table.PrimaryKey("PK_LeaseAllocations", x => x.Id);
                     table.ForeignKey(
+                        name: "FK_LeaseAllocations_AgreementLines_AgreementLineId",
+                        column: x => x.AgreementLineId,
+                        principalTable: "AgreementLines",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
                         name: "FK_LeaseAllocations_Assets_AssetId",
                         column: x => x.AssetId,
                         principalTable: "Assets",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_LeaseAllocations_ClientSites_ClientSiteId",
+                        column: x => x.ClientSiteId,
+                        principalTable: "ClientSites",
+                        principalColumn: "Id");
+                    table.ForeignKey(
+                        name: "FK_LeaseAllocations_Companies_CompanyId",
+                        column: x => x.CompanyId,
+                        principalTable: "Companies",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
@@ -1615,76 +1677,6 @@ namespace AssetManagement.Infrastructure.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
-            migrationBuilder.InsertData(
-                table: "Companies",
-                columns: new[] { "Id", "CreatedAt", "CreatedBy", "Domain", "Industry", "IsDeleted", "LastModifiedAt", "LastModifiedBy", "Name", "RegistrationNumber" },
-                values: new object[] { 1, new DateTime(2026, 2, 8, 10, 34, 52, 581, DateTimeKind.Utc).AddTicks(8356), null, "ent-corp.com", "Manufacturing", false, null, null, "Enterprise Corp", "77-8821-X" });
-
-            migrationBuilder.InsertData(
-                table: "Roles",
-                columns: new[] { "Id", "AccessLevel", "CreatedAt", "CreatedBy", "Description", "IsDeleted", "LastModifiedAt", "LastModifiedBy", "Name" },
-                values: new object[,]
-                {
-                    { 1, 100, new DateTime(2026, 2, 8, 10, 34, 52, 581, DateTimeKind.Utc).AddTicks(327), null, "Global Platform Administrator", false, null, null, "PlatformAdmin" },
-                    { 2, 80, new DateTime(2026, 2, 8, 10, 34, 52, 581, DateTimeKind.Utc).AddTicks(1015), null, "Company Level Administrator", false, null, null, "CompanyAdmin" },
-                    { 3, 50, new DateTime(2026, 2, 8, 10, 34, 52, 581, DateTimeKind.Utc).AddTicks(1017), null, "Branch Administrator", false, null, null, "BranchManager" },
-                    { 4, 10, new DateTime(2026, 2, 8, 10, 34, 52, 581, DateTimeKind.Utc).AddTicks(1054), null, "End User / Custodian", false, null, null, "Employee" }
-                });
-
-            migrationBuilder.InsertData(
-                table: "Categories",
-                columns: new[] { "Id", "CompanyId", "CreatedAt", "CreatedBy", "Description", "IsDeleted", "LastModifiedAt", "LastModifiedBy", "Name", "PrefixCode" },
-                values: new object[,]
-                {
-                    { 1, 1, new DateTime(2026, 2, 8, 10, 34, 52, 584, DateTimeKind.Utc).AddTicks(3064), null, "Portable Computers", false, null, null, "Laptops", "LPT" },
-                    { 2, 1, new DateTime(2026, 2, 8, 10, 34, 52, 584, DateTimeKind.Utc).AddTicks(4210), null, "Data Center Infrastructure", false, null, null, "Servers", "SRV" },
-                    { 3, 1, new DateTime(2026, 2, 8, 10, 34, 52, 584, DateTimeKind.Utc).AddTicks(4212), null, "Smartphones & Tablets", false, null, null, "Mobile Devices", "MOB" }
-                });
-
-            migrationBuilder.InsertData(
-                table: "CostCenters",
-                columns: new[] { "Id", "Code", "CompanyId", "CreatedAt", "CreatedBy", "IsDeleted", "LastModifiedAt", "LastModifiedBy", "Name" },
-                values: new object[,]
-                {
-                    { 1, "CC-IT-01", 1, new DateTime(2026, 2, 8, 10, 34, 52, 584, DateTimeKind.Utc).AddTicks(253), null, false, null, null, "IT Infrastructure" },
-                    { 2, "CC-HR-01", 1, new DateTime(2026, 2, 8, 10, 34, 52, 584, DateTimeKind.Utc).AddTicks(1143), null, false, null, null, "HR & Admin" }
-                });
-
-            migrationBuilder.InsertData(
-                table: "Regions",
-                columns: new[] { "Id", "CompanyId", "CreatedAt", "CreatedBy", "IsDeleted", "LastModifiedAt", "LastModifiedBy", "Name" },
-                values: new object[] { 1, 1, new DateTime(2026, 2, 8, 10, 34, 52, 582, DateTimeKind.Utc).AddTicks(747), null, false, null, null, "North America" });
-
-            migrationBuilder.InsertData(
-                table: "Users",
-                columns: new[] { "Id", "BranchId", "CompanyId", "CreatedAt", "CreatedBy", "Email", "EmployeeId", "IsDeleted", "LastModifiedAt", "LastModifiedBy", "PasswordHash", "PushToken", "RefreshToken", "RefreshTokenExpiryTime", "RoleId", "Scope", "ScopeTargetId", "Username" },
-                values: new object[] { 1, null, 1, new DateTime(2026, 2, 8, 10, 34, 52, 586, DateTimeKind.Utc).AddTicks(8420), null, "admin@gmail.com", null, false, null, null, "l8lOvl12ejU7d/PAzi1Cl0Hy6MmUc8PBUOL6o9FMnaY=", null, null, null, 1, "GLOBAL", null, "sys_admin" });
-
-            migrationBuilder.InsertData(
-                table: "Vendors",
-                columns: new[] { "Id", "Address", "CompanyId", "ContactPerson", "CreatedAt", "CreatedBy", "Email", "IsDeleted", "LastModifiedAt", "LastModifiedBy", "Name", "Phone", "VendorCode" },
-                values: new object[] { 1, "123 Vendor Lane", 1, "John Vendor", new DateTime(2026, 2, 8, 10, 34, 52, 584, DateTimeKind.Utc).AddTicks(5846), null, "sales@enterprise-supplies.com", false, null, null, "Enterprise Supplies Ltd", "123-456-7890", "VND-001" });
-
-            migrationBuilder.InsertData(
-                table: "Districts",
-                columns: new[] { "Id", "CreatedAt", "CreatedBy", "IsDeleted", "LastModifiedAt", "LastModifiedBy", "Name", "RegionId" },
-                values: new object[] { 1, new DateTime(2026, 2, 8, 10, 34, 52, 582, DateTimeKind.Utc).AddTicks(2314), null, false, null, null, "New York Metro", 1 });
-
-            migrationBuilder.InsertData(
-                table: "Branches",
-                columns: new[] { "Id", "Code", "CompanyId", "CreatedAt", "CreatedBy", "DistrictId", "IsDeleted", "LastModifiedAt", "LastModifiedBy", "Location", "Name" },
-                values: new object[] { 1, "NY-01", 1, new DateTime(2026, 2, 8, 10, 34, 52, 583, DateTimeKind.Utc).AddTicks(2355), null, 1, false, null, null, "New York", "NY Main Node" });
-
-            migrationBuilder.InsertData(
-                table: "Assets",
-                columns: new[] { "Id", "AssetCode", "AssetCustodianId", "AssetOwnerId", "BranchId", "CategoryId", "CompanyId", "Condition", "CostCenterId", "CreatedAt", "CreatedBy", "CurrentClientId", "CurrentContractId", "CurrentEmployeeId", "CurrentSiteId", "DepartmentId", "DepreciationMethod", "Description", "GRNNumber", "ImageUrl", "InsurancePolicyId", "InvoiceNumber", "IsDeleted", "LastAuditDate", "LastModifiedAt", "LastModifiedBy", "Location", "ModelNumber", "Name", "NextAuditDate", "PurchaseCost", "PurchaseDate", "PurchaseOrderNumber", "QRId", "RFIDTag", "RegionId", "SalvageValue", "SerialNumber", "Status", "SubLocation", "TechnicalOwnerId", "UsageType", "VendorId", "WarrantyExpiryDate" },
-                values: new object[,]
-                {
-                    { 1, "AST-001", null, null, 1, 1, 1, 1, null, new DateTime(2026, 2, 8, 10, 34, 52, 584, DateTimeKind.Utc).AddTicks(9635), null, null, null, null, null, null, null, "", null, null, null, null, false, null, null, null, null, "MacBook Pro 16", "MacBook Pro M3", null, 2499.00m, new DateTime(2026, 1, 8, 16, 4, 52, 585, DateTimeKind.Local).AddTicks(1886), null, null, null, 1, 0m, "XYZ123ABC", 0, null, null, 0, 1, new DateTime(2027, 2, 8, 16, 4, 52, 586, DateTimeKind.Local).AddTicks(6796) },
-                    { 2, "AST-002", null, null, 1, 2, 1, 1, null, new DateTime(2026, 2, 8, 10, 34, 52, 586, DateTimeKind.Utc).AddTicks(7005), null, null, null, null, null, null, null, "", null, null, null, null, false, null, null, null, null, "PowerEdge R750", "Dell PowerEdge R750", null, 8500.00m, new DateTime(2025, 8, 8, 16, 4, 52, 586, DateTimeKind.Local).AddTicks(7012), null, null, null, 1, 0m, "SRV-998877", 0, null, null, 0, 1, new DateTime(2029, 2, 8, 16, 4, 52, 586, DateTimeKind.Local).AddTicks(7016) },
-                    { 3, "AST-003", null, null, 1, 3, 1, 1, null, new DateTime(2026, 2, 8, 10, 34, 52, 586, DateTimeKind.Utc).AddTicks(7020), null, null, null, null, null, null, null, "", null, null, null, null, false, null, null, null, null, "iPhone 15 Pro", "iPhone 15 Pro", null, 999.00m, new DateTime(2026, 1, 29, 16, 4, 52, 586, DateTimeKind.Local).AddTicks(7022), null, null, null, 1, 0m, "IMEI-882211", 0, null, null, 0, 1, new DateTime(2027, 2, 8, 16, 4, 52, 586, DateTimeKind.Local).AddTicks(7083) }
-                });
-
             migrationBuilder.CreateIndex(
                 name: "IX_AgreementClosures_ServiceAgreementId",
                 table: "AgreementClosures",
@@ -1771,21 +1763,36 @@ namespace AssetManagement.Infrastructure.Migrations
                 column: "ServiceAgreementId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_AssetResponsibilityRecords_AssetId_IsCurrent",
+                name: "IX_AssetResponsibilityRecords_AssetId_EndDate",
                 table: "AssetResponsibilityRecords",
-                columns: new[] { "AssetId", "IsCurrent" },
+                columns: new[] { "AssetId", "EndDate" },
                 unique: true,
-                filter: "[IsCurrent] = 1");
+                filter: "[EndDate] IS NULL");
 
             migrationBuilder.CreateIndex(
-                name: "IX_AssetResponsibilityRecords_ClientId",
+                name: "IX_AssetResponsibilityRecords_BranchId",
                 table: "AssetResponsibilityRecords",
-                column: "ClientId");
+                column: "BranchId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_AssetResponsibilityRecords_ServiceAgreementId",
+                name: "IX_AssetResponsibilityRecords_ClientSiteId",
                 table: "AssetResponsibilityRecords",
-                column: "ServiceAgreementId");
+                column: "ClientSiteId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_AssetResponsibilityRecords_CompanyId",
+                table: "AssetResponsibilityRecords",
+                column: "CompanyId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_AssetResponsibilityRecords_RecordedById",
+                table: "AssetResponsibilityRecords",
+                column: "RecordedById");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_AssetResponsibilityRecords_VendorId",
+                table: "AssetResponsibilityRecords",
+                column: "VendorId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Assets_AssetCustodianId",
@@ -1969,6 +1976,11 @@ namespace AssetManagement.Infrastructure.Migrations
                 column: "CompanyId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Districts_CompanyId",
+                table: "Districts",
+                column: "CompanyId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Districts_RegionId",
                 table: "Districts",
                 column: "RegionId");
@@ -1982,6 +1994,17 @@ namespace AssetManagement.Infrastructure.Migrations
                 name: "IX_Employees_DepartmentId",
                 table: "Employees",
                 column: "DepartmentId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_FinancialPeriods_ClosedById",
+                table: "FinancialPeriods",
+                column: "ClosedById");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_FinancialPeriods_CompanyId_Year_Month",
+                table: "FinancialPeriods",
+                columns: new[] { "CompanyId", "Year", "Month" },
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_HandoverDocuments_AssetId",
@@ -2009,9 +2032,24 @@ namespace AssetManagement.Infrastructure.Migrations
                 column: "LeaseInvoiceId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_LeaseAllocations_AgreementLineId",
+                table: "LeaseAllocations",
+                column: "AgreementLineId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_LeaseAllocations_AssetId",
                 table: "LeaseAllocations",
                 column: "AssetId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LeaseAllocations_ClientSiteId",
+                table: "LeaseAllocations",
+                column: "ClientSiteId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LeaseAllocations_CompanyId",
+                table: "LeaseAllocations",
+                column: "CompanyId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_LeaseAllocations_ServiceAgreementId",
@@ -2210,9 +2248,6 @@ namespace AssetManagement.Infrastructure.Migrations
                 name: "RefurbishmentRecords");
 
             migrationBuilder.DropTable(
-                name: "AgreementLines");
-
-            migrationBuilder.DropTable(
                 name: "ProcurementRequests");
 
             migrationBuilder.DropTable(
@@ -2232,6 +2267,9 @@ namespace AssetManagement.Infrastructure.Migrations
 
             migrationBuilder.DropTable(
                 name: "MaintenanceTickets");
+
+            migrationBuilder.DropTable(
+                name: "AgreementLines");
 
             migrationBuilder.DropTable(
                 name: "Assets");
