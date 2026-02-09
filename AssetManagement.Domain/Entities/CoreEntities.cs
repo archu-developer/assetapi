@@ -8,6 +8,16 @@ namespace AssetManagement.Domain.Entities
         public string Code { get; set; } = string.Empty;
         public string Location { get; set; } = string.Empty;
         
+        // Contact Information
+        public string? ContactPerson { get; set; }
+        public string? PhoneNumber { get; set; }
+        public string? Email { get; set; }
+        public string? SecondaryContact { get; set; }
+        
+        // Organization Details
+        public string? OrganizationType { get; set; }
+        public string? Notes { get; set; }
+        
         // Hierarchy
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
