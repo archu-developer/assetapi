@@ -924,7 +924,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<string>("CreatedBy")
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("DepartmentId")
+                    b.Property<int?>("DepartmentId")
                         .HasColumnType("INTEGER");
 
                     b.Property<decimal>("EstimatedCost")
@@ -1971,9 +1971,7 @@ namespace AssetManagement.Infrastructure.Migrations
 
                     b.HasOne("AssetManagement.Domain.Entities.Department", "Department")
                         .WithMany()
-                        .HasForeignKey("DepartmentId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("DepartmentId");
 
                     b.HasOne("AssetManagement.Domain.Entities.PartMaster", "PartMaster")
                         .WithMany()

@@ -4,6 +4,7 @@ using AssetManagement.Domain.Entities;
 using AssetManagement.Domain.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -31,8 +32,15 @@ namespace AssetManagement.API.Controllers
         [HttpPost]
         public async Task<IActionResult> CreateRequest([FromBody] CreateProcurementRequestDto dto)
         {
-            var createdRequest = await _procurementService.CreateRequestAsync(dto);
-            return CreatedAtAction(nameof(GetRequests), new { id = createdRequest.Id }, createdRequest);
+            try
+            {
+                var createdRequest = await _procurementService.CreateRequestAsync(dto);
+                return CreatedAtAction(nameof(GetRequests), new { id = createdRequest.Id }, createdRequest);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = ex.Message, details = ex.InnerException?.Message });
+            }
         }
 
         [HttpPost("{id}/approve")]

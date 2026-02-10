@@ -32,7 +32,7 @@ namespace AssetManagement.Application.Services
                 ItemDescription = dto.ItemDescription,
                 Quantity = dto.Quantity,
                 EstimatedCost = dto.EstimatedCost * dto.Quantity, // Total valuation for approval rules
-                DepartmentId = dto.DepartmentId,
+                DepartmentId = dto.DepartmentId > 0 ? dto.DepartmentId : null,
                 RequestedById = userId,
                 RequestNumber = $"REQ-{Guid.NewGuid().ToString().ToUpper().Substring(0, 6)}",
                 Status = "PENDING_APPROVAL",
@@ -40,29 +40,44 @@ namespace AssetManagement.Application.Services
                 RowVersion = new byte[8] // Typical size for RowVersion
             };
 
-            var rules = await _unitOfWork.Repository<ApprovalRule>().GetAsync(r => r.IsActive);
-            var applicableRules = rules
-                .Where(r => request.EstimatedCost >= r.MinAmount && request.EstimatedCost <= r.MaxAmount)
-                .OrderBy(r => r.SequenceOrder)
-                .ToList();
 
-            if (!applicableRules.Any())
+            // Temporarily disabled: ApprovalRule table not yet migrated
+            // var rules = await _unitOfWork.Repository<ApprovalRule>().GetAsync(r => r.IsActive);
+            // var applicableRules = rules
+            //     .Where(r => request.EstimatedCost >= r.MinAmount && request.EstimatedCost <= r.MaxAmount)
+            //     .OrderBy(r => r.SequenceOrder)
+            //     .ToList();
+
+            // Use default approval stage with current user as approver
+            request.ApprovalStages = new List<ApprovalStage>
             {
-                request.ApprovalStages = new List<ApprovalStage>
-                {
-                    new ApprovalStage { CompanyId = companyId, StageName = "Manager Review", Decision = "PENDING", ApproverId = 1 }
-                };
-            }
-            else
-            {
-                request.ApprovalStages = applicableRules.Select(rule => new ApprovalStage
-                {
-                    CompanyId = companyId,
-                    StageName = rule.RuleName,
-                    Decision = "PENDING",
-                    ApproverId = 1 
-                }).ToList();
-            }
+                new ApprovalStage 
+                { 
+                    CompanyId = companyId, 
+                    StageName = "Manager Review", 
+                    Decision = "PENDING", 
+                    ApproverId = userId  // Use logged-in user to avoid FK constraint error
+                }
+            };
+
+            // if (!applicableRules.Any())
+            // {
+            //     request.ApprovalStages = new List<ApprovalStage>
+            //     {
+            //         new ApprovalStage { CompanyId = companyId, StageName = "Manager Review", Decision = "PENDING", ApproverId = 1 }
+            //     };
+            // }
+            // else
+            // {
+            //     request.ApprovalStages = applicableRules.Select(rule => new ApprovalStage
+            //     {
+            //         CompanyId = companyId,
+            //         StageName = rule.RuleName,
+            //         Decision = "PENDING",
+            //         ApproverId = 1 
+            //     }).ToList();
+            // }
+
 
             await _unitOfWork.Repository<ProcurementRequest>().AddAsync(request);
             await _unitOfWork.CompleteAsync();

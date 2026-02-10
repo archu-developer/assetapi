@@ -38,8 +38,8 @@ namespace AssetManagement.Domain.Entities
         public int Quantity { get; set; }
         public decimal EstimatedCost { get; set; }
         
-        public int DepartmentId { get; set; }
-        public Department Department { get; set; } = null!;
+        public int? DepartmentId { get; set; }
+        public Department? Department { get; set; }
 
         public int? SupplierId { get; set; }
         public Supplier? Supplier { get; set; }

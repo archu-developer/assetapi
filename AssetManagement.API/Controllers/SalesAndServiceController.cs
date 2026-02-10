@@ -40,6 +40,13 @@ namespace AssetManagement.API.Controllers
             return Ok(result);
         }
 
+        [HttpGet("invoices")]
+        public async Task<IActionResult> GetAllInvoices()
+        {
+            var result = await _salesAndService.GetAllInvoicesAsync();
+            return Ok(result);
+        }
+
         [HttpGet("invoices/{id}")]
         public async Task<IActionResult> GetInvoice(int id)
         {

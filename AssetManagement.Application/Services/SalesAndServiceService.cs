@@ -43,6 +43,11 @@ namespace AssetManagement.Application.Services
             return invoice;
         }
 
+        public async Task<IEnumerable<SalesInvoice>> GetAllInvoicesAsync()
+        {
+            return await _unitOfWork.Repository<SalesInvoice>().GetAllAsync();
+        }
+
         public async Task<SalesInvoice?> GetInvoiceByIdAsync(int id)
         {
             return await _unitOfWork.Repository<SalesInvoice>().GetByIdAsync(id);

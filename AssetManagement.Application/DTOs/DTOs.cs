@@ -135,6 +135,6 @@ namespace AssetManagement.Application.DTOs
         public string ItemDescription { get; set; } = string.Empty;
         public int Quantity { get; set; }
         public decimal EstimatedCost { get; set; }
-        public int DepartmentId { get; set; }
+        public int? DepartmentId { get; set; }
     }
 }

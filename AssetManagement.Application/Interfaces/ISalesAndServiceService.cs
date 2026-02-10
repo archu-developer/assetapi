@@ -12,6 +12,7 @@ namespace AssetManagement.Application.Interfaces
         
         // Sales Management
         Task<SalesInvoice> CreateSalesInvoiceAsync(SalesInvoice invoice);
+        Task<IEnumerable<SalesInvoice>> GetAllInvoicesAsync();
         Task<SalesInvoice?> GetInvoiceByIdAsync(int id);
         
         // Operations & Stock Control
