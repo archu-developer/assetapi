@@ -38,6 +38,23 @@ namespace AssetManagement.Application.DTOs
         public string CompatibleModel { get; set; } = string.Empty;
     }
     
+    public class PartMasterCreateDto
+    {
+        public string PartNumber { get; set; } = string.Empty;
+        public string PartName { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string CategoryName { get; set; } = string.Empty;
+        public string CompatibleModels { get; set; } = string.Empty;
+        public decimal SellingPrice { get; set; }
+        public decimal WeightedAverageCost { get; set; }
+        public int MinimumStockLevel { get; set; } = 5;
+    }
+
+    public class PartMasterUpdateDto : PartMasterCreateDto
+    {
+        public int Id { get; set; }
+    }
+
     public class CreateSparePartDto
     {
         public string PartName { get; set; } = string.Empty;
@@ -96,5 +113,28 @@ namespace AssetManagement.Application.DTOs
         public string? SecondaryContact { get; set; }
         public string? OrganizationType { get; set; }
         public string? Notes { get; set; }
+    }
+
+    public class UpdateBranchDto
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Code { get; set; } = string.Empty;
+        public string Location { get; set; } = string.Empty;
+        public string DistrictId { get; set; } = string.Empty;
+        public string? ContactPerson { get; set; }
+        public string? PhoneNumber { get; set; }
+        public string? Email { get; set; }
+        public string? SecondaryContact { get; set; }
+        public string? OrganizationType { get; set; }
+        public string? Notes { get; set; }
+    }
+
+    public class CreateProcurementRequestDto
+    {
+        public int? PartMasterId { get; set; }
+        public string ItemDescription { get; set; } = string.Empty;
+        public int Quantity { get; set; }
+        public decimal EstimatedCost { get; set; }
+        public int DepartmentId { get; set; }
     }
 }

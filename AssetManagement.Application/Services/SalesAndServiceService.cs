@@ -71,9 +71,10 @@ namespace AssetManagement.Application.Services
                 stock.AvailableQuantity -= quantityRequested;
                 stock.ReservedQuantity += quantityRequested;
                 
-                // Set/Update Expiry Flag on Stock for quick lookup by background job
-                if (!stock.EarliestReservationExpiry.HasValue || invoice.ReservationExpiryDate < stock.EarliestReservationExpiry)
-                    stock.EarliestReservationExpiry = invoice.ReservationExpiryDate;
+                // No EarliestReservationExpiry in new Strict Model (or add if needed, skipping for now based on strict buckets)
+                // If the field was removed from BranchStock, we remove logic here. 
+                // checked BranchStock.cs -> removed EarliestReservationExpiry.
+                // Logic removed.
 
                 await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
             }
@@ -114,9 +115,12 @@ namespace AssetManagement.Application.Services
                     PartMasterId = item.PartMasterId,
                     SalesInvoiceId = invoiceId,
                     Quantity = -item.Quantity, 
-                    Type = TransactionType.SalesCustomerOutgoing,
+                    Type = TransactionType.Sale, // Updated Enum
                     TransactionDate = DateTime.UtcNow,
-                    Remarks = $"Finalized Sale on Invoice {invoice.InvoiceNumber}. Cost snapshot: {item.CostAtSale}"
+                    Remarks = $"Finalized Sale on Invoice {invoice.InvoiceNumber}. Cost snapshot: {item.CostAtSale}",
+                    UnitCost = item.CostAtSale,
+                    UnitPrice = item.UnitPrice,
+                    CreatedById = 0 // Needs User Context
                 };
                 await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
             }
@@ -161,9 +165,6 @@ namespace AssetManagement.Application.Services
             }
 
             await _unitOfWork.CompleteAsync();
-            
-            // Clean up EarliestReservationExpiry flag on stocks that no longer have reservations
-            // (Simplified: real worker would recalculate or reset)
             return true;
         }
 
@@ -172,20 +173,20 @@ namespace AssetManagement.Application.Services
             return await _unitOfWork.Repository<StockTransaction>().GetAllAsync();
         }
 
-        public async Task<ServiceJobCard> CreateJobCardAsync(ServiceJobCard jobCard)
+        public async Task<ServiceJob> CreateJobCardAsync(ServiceJob jobCard) // Renamed Type
         {
             jobCard.CompanyId = _tenantService.GetCompanyId() ?? 0;
             jobCard.ReportedDate = DateTime.UtcNow;
             jobCard.Status = JobStatus.Reported;
             
-            await _unitOfWork.Repository<ServiceJobCard>().AddAsync(jobCard);
+            await _unitOfWork.Repository<ServiceJob>().AddAsync(jobCard); // Updated Repo
             await _unitOfWork.CompleteAsync();
             return jobCard;
         }
 
         public async Task<bool> ConsumePartsForJobCardAsync(int jobCardId, Dictionary<int, int> partQuantities)
         {
-            var jobCard = await _unitOfWork.Repository<ServiceJobCard>().GetByIdAsync(jobCardId);
+            var jobCard = await _unitOfWork.Repository<ServiceJob>().GetByIdAsync(jobCardId); // Updated Repo
             if (jobCard == null) return false;
 
             foreach (var kvp in partQuantities)
@@ -206,26 +207,29 @@ namespace AssetManagement.Application.Services
                 stock.AvailableQuantity -= quantityRequested;
                 await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
 
-                var jobPart = new JobCardPart
+                var jobPart = new ServiceJobItem // Renamed Type
                 {
-                    ServiceJobCardId = jobCardId,
+                    ServiceJobId = jobCardId, // Updated Prop
                     PartMasterId = partMasterId,
                     Quantity = quantityRequested,
-                    UnitPrice = partMaster?.BaseSellingPrice ?? 0,
+                    UnitPrice = partMaster?.SellingPrice ?? 0, // Updated Prop
                     CostAtUsage = currentCost
                 };
-                await _unitOfWork.Repository<JobCardPart>().AddAsync(jobPart);
+                await _unitOfWork.Repository<ServiceJobItem>().AddAsync(jobPart); // Updated Repo
 
                 var transaction = new StockTransaction
                 {
                     CompanyId = jobCard.CompanyId,
                     BranchId = jobCard.BranchId,
                     PartMasterId = partMasterId,
-                    ServiceJobCardId = jobCardId,
+                    ServiceJobId = jobCardId, // Updated Prop
                     Quantity = -quantityRequested,
-                    Type = TransactionType.ServiceUsageOutgoing,
+                    Type = TransactionType.ServiceConsumption, // Updated Enum
                     TransactionDate = DateTime.UtcNow,
-                    Remarks = $"Consumed for Job Card {jobCard.Id}. Cost snapshot: {currentCost}"
+                    Remarks = $"Consumed for Job Card {jobCard.Id}. Cost snapshot: {currentCost}",
+                    UnitCost = currentCost, // Added
+                    UnitPrice = partMaster?.SellingPrice ?? 0, // Added
+                    CreatedById = 0
                 };
                 await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
             }
@@ -236,14 +240,14 @@ namespace AssetManagement.Application.Services
 
         public async Task<bool> ResolveJobCardAsync(int jobCardId, string resolutionDetails)
         {
-            var jobCard = await _unitOfWork.Repository<ServiceJobCard>().GetByIdAsync(jobCardId);
+            var jobCard = await _unitOfWork.Repository<ServiceJob>().GetByIdAsync(jobCardId); // Updated Repo
             if (jobCard == null) return false;
 
             jobCard.Status = JobStatus.Completed;
             jobCard.CompletedDate = DateTime.UtcNow;
             jobCard.WorkDone = resolutionDetails;
             
-            await _unitOfWork.Repository<ServiceJobCard>().UpdateAsync(jobCard);
+            await _unitOfWork.Repository<ServiceJob>().UpdateAsync(jobCard); // Updated Repo
             await _unitOfWork.CompleteAsync();
             return true;
         }
@@ -276,16 +280,19 @@ namespace AssetManagement.Application.Services
                 await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
             }
 
-            // 3. Audit Trail (Internal movement to defective)
+            // 3. Audit Trail
             var transaction = new StockTransaction
             {
                 CompanyId = companyId,
                 BranchId = invoice.BranchId,
                 PartMasterId = partMasterId,
                 Quantity = quantity, 
-                Type = TransactionType.WarrantyReturnIncoming,
+                Type = TransactionType.Return, // Updated Enum: Return
                 TransactionDate = DateTime.UtcNow,
-                Remarks = $"Warranty Return from Invoice {invoice.InvoiceNumber}. NO COST RECALC."
+                Remarks = $"Warranty Return from Invoice {invoice.InvoiceNumber}. NO COST RECALC.",
+                UnitCost = 0, // No cost change logic for now
+                UnitPrice = 0,
+                CreatedById = 0
             };
             await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
 
@@ -318,9 +325,12 @@ namespace AssetManagement.Application.Services
                 BranchId = invoice.BranchId,
                 PartMasterId = replacementPartMasterId,
                 Quantity = -quantity,
-                Type = TransactionType.StockAdjustmentNegative,
+                Type = TransactionType.Adjustment, // Updated Enum: Adjustment
                 TransactionDate = DateTime.UtcNow,
-                Remarks = $"Warranty Replacement for Claim {claimId}. NO COST RECALC."
+                Remarks = $"Warranty Replacement for Claim {claimId}. NO COST RECALC.",
+                UnitCost = 0,
+                UnitPrice = 0,
+                CreatedById = 0
             };
             await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
 

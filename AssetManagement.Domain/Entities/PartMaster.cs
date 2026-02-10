@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace AssetManagement.Domain.Entities
 {
@@ -10,24 +11,33 @@ namespace AssetManagement.Domain.Entities
 
         [Required]
         [MaxLength(100)]
-        public string PartNumber { get; set; } = string.Empty;
+        public string PartNumber { get; set; } = string.Empty; // Unique SKU
 
         [Required]
         [MaxLength(200)]
         public string PartName { get; set; } = string.Empty;
 
         public string Description { get; set; } = string.Empty;
-        public string CompatibleModel { get; set; } = string.Empty;
+        
+        // CSV or JSON of compatible models e.g. "Pulsar 150, Avenger 220"
+        public string CompatibleModels { get; set; } = string.Empty; 
 
-        public decimal WeightedAverageCost { get; set; }
-        public decimal BaseSellingPrice { get; set; }
-        public int WarrantyMonths { get; set; }
+        // Pricing & Costing
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal SellingPrice { get; set; } // MRP
+
+        [Column(TypeName = "decimal(18,4)")]
+        public decimal WeightedAverageCost { get; set; } // WAC - Recalculated on Purchase
+
+        // Inventory Control
+        public int MinimumStockLevel { get; set; } // Reorder point
+        public bool IsActive { get; set; } = true;
 
         public int CategoryId { get; set; }
         public PartCategory Category { get; set; } = null!;
 
-        public int VendorId { get; set; }
-        public Vendor Vendor { get; set; } = null!;
+        public int? PreferredSupplierId { get; set; }
+        public Supplier? PreferredSupplier { get; set; }
 
         public string? ImageUrl { get; set; }
 

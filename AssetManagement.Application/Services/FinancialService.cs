@@ -32,9 +32,9 @@ namespace AssetManagement.Application.Services
         public async Task<decimal> GetPartProfitMarginAsync(int partMasterId)
         {
             var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(partMasterId);
-            if (part == null || part.BaseSellingPrice == 0) return 0;
+            if (part == null || part.SellingPrice == 0) return 0;
 
-            var margin = (part.BaseSellingPrice - part.WeightedAverageCost) / part.BaseSellingPrice * 100;
+            var margin = (part.SellingPrice - part.WeightedAverageCost) / part.SellingPrice * 100;
             return Math.Round(margin, 2);
         }
 
@@ -45,6 +45,7 @@ namespace AssetManagement.Application.Services
             if (stock == null || stock.AvailableQuantity < quantity) return false;
 
             var companyId = _tenantService.GetCompanyId() ?? 0;
+            var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(partMasterId);
             
             // Decrease stock
             stock.AvailableQuantity -= quantity;
@@ -57,9 +58,13 @@ namespace AssetManagement.Application.Services
                 BranchId = branchId,
                 PartMasterId = partMasterId,
                 Quantity = -quantity,
-                Type = TransactionType.StockAdjustmentNegative,
+                DeltaQuantity = -quantity,
+                Type = TransactionType.Adjustment,
                 TransactionDate = DateTime.UtcNow,
-                Remarks = $"SCRAPPED: {reason}. Auth BY: {authorizedBy}"
+                Remarks = $"SCRAPPED: {reason}. Auth BY: {authorizedBy}",
+                UnitCost = part?.WeightedAverageCost ?? 0,
+                UnitPrice = 0,
+                CreatedById = authorizedBy
             });
 
             await _unitOfWork.CompleteAsync();

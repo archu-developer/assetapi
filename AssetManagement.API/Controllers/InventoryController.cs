@@ -27,7 +27,8 @@ namespace AssetManagement.API.Controllers
         [HttpGet("catalog")]
         public async Task<IActionResult> GetCatalog()
         {
-            var parts = await _unitOfWork.Repository<PartMaster>().GetAllAsync();
+            var parts = await _unitOfWork.Repository<PartMaster>()
+                .GetAsync(p => true, includeProperties: "Category");
             return Ok(parts);
         }
 
@@ -47,13 +48,106 @@ namespace AssetManagement.API.Controllers
             return Ok(stocks);
         }
 
-        [HttpPost("catalog")]
-        public async Task<IActionResult> CreatePartMaster([FromBody] PartMaster part)
+        [HttpGet("catalog/{id}")]
+        public async Task<IActionResult> GetPartById(int id)
         {
-            part.CompanyId = _tenantService.GetCompanyId() ?? 1;
+            var part = (await _unitOfWork.Repository<PartMaster>()
+                .GetAsync(p => p.Id == id, includeProperties: "Category")).FirstOrDefault();
+            
+            if (part == null) return NotFound();
+            return Ok(part);
+        }
+
+        [HttpPost("catalog")]
+        public async Task<IActionResult> CreatePartMaster([FromBody] PartMasterCreateDto dto)
+        {
+            var companyId = _tenantService.GetCompanyId() ?? 1;
+
+            // Find or Create Category
+            var category = (await _unitOfWork.Repository<PartCategory>()
+                .GetAsync(c => c.Name.ToLower() == dto.CategoryName.ToLower()))
+                .FirstOrDefault();
+
+            if (category == null)
+            {
+                category = new PartCategory 
+                { 
+                    Name = dto.CategoryName, 
+                    CompanyId = companyId,
+                    PrefixCode = dto.CategoryName.Length >= 3 ? dto.CategoryName.Substring(0, 3).ToUpper() : "GEN"
+                };
+                await _unitOfWork.Repository<PartCategory>().AddAsync(category);
+                await _unitOfWork.CompleteAsync();
+            }
+
+            var part = new PartMaster
+            {
+                PartNumber = dto.PartNumber,
+                PartName = dto.PartName,
+                Description = dto.Description,
+                CompatibleModels = dto.CompatibleModels,
+                SellingPrice = dto.SellingPrice,
+                WeightedAverageCost = dto.WeightedAverageCost,
+                MinimumStockLevel = dto.MinimumStockLevel,
+                CategoryId = category.Id,
+                CompanyId = companyId
+            };
+
             await _unitOfWork.Repository<PartMaster>().AddAsync(part);
             await _unitOfWork.CompleteAsync();
             return Ok(part);
+        }
+
+        [HttpPut("catalog/{id}")]
+        public async Task<IActionResult> UpdatePartMaster(int id, [FromBody] PartMasterUpdateDto dto)
+        {
+            if (id != dto.Id) return BadRequest("ID mismatch");
+
+            var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(id);
+            if (part == null) return NotFound();
+
+            var companyId = _tenantService.GetCompanyId() ?? 1;
+
+            // Find or Create Category
+            var category = (await _unitOfWork.Repository<PartCategory>()
+                .GetAsync(c => c.Name.ToLower() == dto.CategoryName.ToLower()))
+                .FirstOrDefault();
+
+            if (category == null)
+            {
+                category = new PartCategory 
+                { 
+                    Name = dto.CategoryName, 
+                    CompanyId = companyId,
+                    PrefixCode = dto.CategoryName.Length >= 3 ? dto.CategoryName.Substring(0, 3).ToUpper() : "GEN"
+                };
+                await _unitOfWork.Repository<PartCategory>().AddAsync(category);
+                await _unitOfWork.CompleteAsync();
+            }
+
+            part.PartNumber = dto.PartNumber;
+            part.PartName = dto.PartName;
+            part.Description = dto.Description;
+            part.CompatibleModels = dto.CompatibleModels;
+            part.SellingPrice = dto.SellingPrice;
+            part.WeightedAverageCost = dto.WeightedAverageCost;
+            part.MinimumStockLevel = dto.MinimumStockLevel;
+            part.CategoryId = category.Id;
+
+            await _unitOfWork.Repository<PartMaster>().UpdateAsync(part);
+            await _unitOfWork.CompleteAsync();
+            return Ok(part);
+        }
+
+        [HttpDelete("catalog/{id}")]
+        public async Task<IActionResult> DeletePartMaster(int id)
+        {
+            var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(id);
+            if (part == null) return NotFound();
+
+            await _unitOfWork.Repository<PartMaster>().DeleteAsync(part);
+            await _unitOfWork.CompleteAsync();
+            return Ok(new { Message = "Part master deleted successfully" });
         }
 
         [HttpGet("history/{partMasterId}")]

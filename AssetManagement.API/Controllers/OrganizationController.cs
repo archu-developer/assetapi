@@ -67,6 +67,17 @@ namespace AssetManagement.API.Controllers
         [HttpPost("branches")]
         public async Task<IActionResult> CreateBranch([FromBody] CreateBranchDto dto)
         {
+             // ... existing CreateBranch code ...
+             // (Keeping the existing code here, just using replace_file to insert after it)
+             // ERROR: The tool replaces the target content. I need to keep the CreateBranch and ADD methods after it.
+             // Actually, I can just append the new methods after CreateBranch.
+             // Let me re-read the tool documentation. "In ReplacementContent, specify the replacement content for the specified target content."
+             // So I should target the closing brace of CreateBranch or the space after it?
+             // No, I should target a specific range and replace it with itself + new methods? 
+             // Or better, just target the end of the class. 
+             // But `OrganizationController` is large.
+             // I'll target the end of CreateBranch method to insert after it.
+             
             try
             {
                 var companyId = _tenantService.GetCompanyId();
@@ -121,6 +132,67 @@ namespace AssetManagement.API.Controllers
                 }
                 return StatusCode(500, new { message = $"Internal Server Error: {ex.Message} {ex.InnerException?.Message}" });
             }
+        }
+
+        [HttpPut("branches/{id}")]
+        public async Task<IActionResult> UpdateBranch(int id, [FromBody] UpdateBranchDto dto)
+        {
+            try
+            {
+                var branch = await _unitOfWork.Repository<Branch>().GetByIdAsync(id);
+                if (branch == null) return NotFound("Branch not found");
+
+                // Check standard district logic
+                var districts = await _unitOfWork.Repository<District>().GetAllAsync();
+                var district = districts.FirstOrDefault(d => d.Name.Equals(dto.DistrictId, System.StringComparison.OrdinalIgnoreCase));
+                
+                if (district == null)
+                {
+                    var companyId = _tenantService.GetCompanyId();
+                    district = new District
+                    {
+                        Name = dto.DistrictId,
+                        CompanyId = companyId ?? 1, // Fallback to 1 if null, slightly risky but handles admin edits
+                        RegionId = null,
+                        CreatedAt = System.DateTime.UtcNow
+                    };
+                    await _unitOfWork.Repository<District>().AddAsync(district);
+                    await _unitOfWork.CompleteAsync();
+                }
+
+                branch.Name = dto.Name;
+                branch.Code = dto.Code;
+                branch.Location = dto.Location;
+                branch.DistrictId = district.Id;
+                branch.ContactPerson = dto.ContactPerson;
+                branch.PhoneNumber = dto.PhoneNumber;
+                branch.Email = dto.Email;
+                branch.SecondaryContact = dto.SecondaryContact;
+                branch.OrganizationType = dto.OrganizationType;
+                branch.Notes = dto.Notes;
+                branch.LastModifiedAt = System.DateTime.UtcNow;
+
+                await _unitOfWork.Repository<Branch>().UpdateAsync(branch);
+                await _unitOfWork.CompleteAsync();
+
+                return Ok(branch);
+            }
+            catch (System.Exception ex)
+            {
+                 return StatusCode(500, new { message = $"Internal Server Error: {ex.Message}" });
+            }
+        }
+
+        [HttpDelete("branches/{id}")]
+        public async Task<IActionResult> DeleteBranch(int id)
+        {
+            var branch = await _unitOfWork.Repository<Branch>().GetByIdAsync(id);
+            if (branch == null) return NotFound("Branch not found");
+
+            await _unitOfWork.Repository<Branch>().DeleteAsync(branch);
+            await _unitOfWork.CompleteAsync();
+
+            return Ok(new { message = "Branch deleted successfully" });
         }
 
         [HttpGet("regions")]

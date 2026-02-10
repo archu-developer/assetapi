@@ -50,8 +50,8 @@ namespace AssetManagement.Domain.Entities
         public int? VehicleId { get; set; }
         // public Vehicle? Vehicle { get; set; } // Assuming Vehicle entity or simpler ID ref
 
-        public int? VendorId { get; set; }
-        public Vendor? Vendor { get; set; }
+        public int? SupplierId { get; set; }
+        public Supplier? Supplier { get; set; }
 
         // Lifecycle Tracking
         /// <summary>

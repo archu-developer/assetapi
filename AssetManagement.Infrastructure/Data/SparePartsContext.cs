@@ -28,11 +28,15 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<PartMaster> PartMasters { get; set; }
         public DbSet<BranchStock> BranchStocks { get; set; }
         public DbSet<PartCategory> Categories { get; set; }
-        public DbSet<Vendor> Vendors { get; set; }
-        public DbSet<SparePartEvent> SparePartEvents { get; set; }
+        public DbSet<Supplier> Suppliers { get; set; }
+        // public DbSet<SparePartEvent> SparePartEvents { get; set; } // Deprecated/Removed
         public DbSet<ProcurementRequest> ProcurementRequests { get; set; }
         public DbSet<ApprovalStage> ApprovalStages { get; set; }
+        public DbSet<ApprovalRule> ApprovalRules { get; set; }
         public DbSet<PartMovementRequest> MovementRequests { get; set; }
+        public DbSet<AssetAlert> AssetAlerts { get; set; }
+        public DbSet<InsurancePolicy> InsurancePolicies { get; set; }
+        public DbSet<HandoverDocument> HandoverDocuments { get; set; }
         
         // Sales, Service & Warranty Management
         public DbSet<Customer> Customers { get; set; }
@@ -40,8 +44,8 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<SalesInvoice> SalesInvoices { get; set; }
         public DbSet<SalesInvoiceItem> SalesInvoiceItems { get; set; }
         public DbSet<StockTransaction> StockTransactions { get; set; }
-        public DbSet<ServiceJobCard> ServiceJobCards { get; set; }
-        public DbSet<JobCardPart> JobCardParts { get; set; }
+        public DbSet<ServiceJob> ServiceJobs { get; set; }
+        public DbSet<ServiceJobItem> ServiceJobItems { get; set; }
         public DbSet<WarrantyClaim> WarrantyClaims { get; set; }
         public DbSet<Settlement> Settlements { get; set; }
 
@@ -62,11 +66,17 @@ namespace AssetManagement.Infrastructure.Data
             modelBuilder.Entity<User>().HasQueryFilter(u => (int?)u.CompanyId == _tenantService.GetCompanyId() && !u.IsDeleted);
             modelBuilder.Entity<Region>().HasQueryFilter(r => (int?)r.CompanyId == _tenantService.GetCompanyId() && !r.IsDeleted);
             modelBuilder.Entity<CostCenter>().HasQueryFilter(c => (int?)c.CompanyId == _tenantService.GetCompanyId() && !c.IsDeleted);
-            modelBuilder.Entity<SparePartEvent>().HasQueryFilter(e => (int?)e.CompanyId == _tenantService.GetCompanyId() && !e.IsDeleted);
+            // modelBuilder.Entity<SparePartEvent>().HasQueryFilter(e => (int?)e.CompanyId == _tenantService.GetCompanyId() && !e.IsDeleted);
             modelBuilder.Entity<ProcurementRequest>().HasQueryFilter(p => (int?)p.CompanyId == _tenantService.GetCompanyId() && !p.IsDeleted);
+            modelBuilder.Entity<ApprovalRule>().HasQueryFilter(r => (int?)r.CompanyId == _tenantService.GetCompanyId() && !r.IsDeleted);
             modelBuilder.Entity<Customer>().HasQueryFilter(c => (int?)c.CompanyId == _tenantService.GetCompanyId() && !c.IsDeleted);
             modelBuilder.Entity<SalesInvoice>().HasQueryFilter(s => (int?)s.CompanyId == _tenantService.GetCompanyId() && !s.IsDeleted);
             modelBuilder.Entity<PartMovementRequest>().HasQueryFilter(m => (int?)m.CompanyId == _tenantService.GetCompanyId() && !m.IsDeleted);
+            modelBuilder.Entity<ServiceJob>().HasQueryFilter(j => (int?)j.CompanyId == _tenantService.GetCompanyId() && !j.IsDeleted);
+            modelBuilder.Entity<StockTransaction>().HasQueryFilter(t => (int?)t.CompanyId == _tenantService.GetCompanyId() && !t.IsDeleted);
+            modelBuilder.Entity<AssetAlert>().HasQueryFilter(a => (int?)a.CompanyId == _tenantService.GetCompanyId() && !a.IsDeleted);
+            modelBuilder.Entity<InsurancePolicy>().HasQueryFilter(i => (int?)i.CompanyId == _tenantService.GetCompanyId() && !i.IsDeleted);
+            modelBuilder.Entity<HandoverDocument>().HasQueryFilter(h => (int?)h.CompanyId == _tenantService.GetCompanyId() && !h.IsDeleted);
 
             // PartMaster Index
             modelBuilder.Entity<PartMaster>()
@@ -110,7 +120,7 @@ namespace AssetManagement.Infrastructure.Data
                 .WithMany()
                 .HasForeignKey(t => t.PartMasterId);
 
-            modelBuilder.Entity<ServiceJobCard>()
+            modelBuilder.Entity<ServiceJob>()
                 .HasOne(j => j.Vehicle)
                 .WithMany(v => v.ServiceHistory)
                 .HasForeignKey(j => j.VehicleId);

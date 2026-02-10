@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Interfaces;
 using AssetManagement.Domain.Entities;
 using AssetManagement.Domain.Interfaces;
@@ -19,13 +20,25 @@ namespace AssetManagement.Application.Services
             _tenantService = tenantService;
         }
 
-        public async Task<ProcurementRequest> CreateRequestAsync(ProcurementRequest request)
+        public async Task<ProcurementRequest> CreateRequestAsync(CreateProcurementRequestDto dto)
         {
-            var companyId = _tenantService.GetCompanyId() ?? 0;
-            request.CompanyId = companyId;
-            request.RequestNumber = $"REQ-PART-{Guid.NewGuid().ToString().ToUpper().Substring(0, 6)}";
-            request.Status = "PENDING_APPROVAL";
-            request.CreatedAt = DateTime.UtcNow;
+            var companyId = _tenantService.GetCompanyId() ?? 1;
+            var userId = int.TryParse(_tenantService.GetUserId(), out int uid) ? uid : 1;
+
+            var request = new ProcurementRequest
+            {
+                CompanyId = companyId,
+                PartMasterId = dto.PartMasterId,
+                ItemDescription = dto.ItemDescription,
+                Quantity = dto.Quantity,
+                EstimatedCost = dto.EstimatedCost * dto.Quantity, // Total valuation for approval rules
+                DepartmentId = dto.DepartmentId,
+                RequestedById = userId,
+                RequestNumber = $"REQ-{Guid.NewGuid().ToString().ToUpper().Substring(0, 6)}",
+                Status = "PENDING_APPROVAL",
+                CreatedAt = DateTime.UtcNow,
+                RowVersion = new byte[8] // Typical size for RowVersion
+            };
 
             var rules = await _unitOfWork.Repository<ApprovalRule>().GetAsync(r => r.IsActive);
             var applicableRules = rules
@@ -115,11 +128,11 @@ namespace AssetManagement.Application.Services
                     CompanyId = companyId,
                     PartName = request.ItemDescription,
                     PartNumber = $"PN-{Guid.NewGuid().ToString().ToUpper().Substring(0, 8)}",
-                    WeightedAverageCost = request.EstimatedCost / request.Quantity,
-                    BaseSellingPrice = (request.EstimatedCost / request.Quantity) * 1.25m, 
-                    WarrantyMonths = 12,
+                    WeightedAverageCost = request.EstimatedCost / (request.Quantity == 0 ? 1 : request.Quantity),
+                    SellingPrice = (request.EstimatedCost / (request.Quantity == 0 ? 1 : request.Quantity)) * 1.25m, 
+                    // WarrantyMonths = 12, // Removed from entity
                     CategoryId = 1,
-                    VendorId = request.VendorId ?? 1
+                    PreferredSupplierId = request.SupplierId ?? 1 // Updated Ref
                 };
                 await _unitOfWork.Repository<PartMaster>().AddAsync(partMaster);
                 await _unitOfWork.CompleteAsync(); 
@@ -130,8 +143,12 @@ namespace AssetManagement.Application.Services
                 var allStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.PartMasterId == partMaster.Id);
                 int currentTotalQty = allStocks.Sum(s => s.AvailableQuantity + s.ReservedQuantity); // Current sellable/held inventory
                 decimal currentWacValue = partMaster.WeightedAverageCost;
-                decimal newPurchaseValue = request.EstimatedCost; // request.Quantity * newCost
+                decimal newPurchaseValue = request.EstimatedCost; // request.Quantity * newCost 
 
+                // Be careful with newPurchaseValue. EstimatedCost is usually Total or Unit? 
+                // "ProcurementRequest... EstimatedCost" usually implies Total. If it's Unit, then * Qty.
+                // Looking at initial code: WeightedAverageCost = request.EstimatedCost / request.Quantity. So EstimatedCost is TOTAL.
+                
                 if (currentTotalQty > 0 || request.Quantity > 0)
                 {
                     partMaster.WeightedAverageCost = ((currentTotalQty * currentWacValue) + newPurchaseValue) 
@@ -156,7 +173,8 @@ namespace AssetManagement.Application.Services
                     PartMasterId = partMaster.Id,
                     BranchId = targetBranchId,
                     AvailableQuantity = request.Quantity,
-                    MinimumStockLevel = 5
+                    MinimumStockLevel = 5,
+                    RowVersion = new byte[0] 
                 };
                 await _unitOfWork.Repository<BranchStock>().AddAsync(branchStock);
             }
@@ -173,9 +191,12 @@ namespace AssetManagement.Application.Services
                 BranchId = targetBranchId,
                 PartMasterId = partMaster.Id,
                 Quantity = request.Quantity,
-                Type = TransactionType.StockPurchaseIncoming,
+                Type = TransactionType.Purchase, // Updated Enum
                 TransactionDate = DateTime.UtcNow,
-                Remarks = $"GRN: {grnNumber} from Procurement Request {request.RequestNumber}"
+                Remarks = $"GRN: {grnNumber} from Procurement Request {request.RequestNumber}",
+                UnitCost = partMaster.WeightedAverageCost,
+                UnitPrice = 0,
+                CreatedById = 0
             };
             await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
 

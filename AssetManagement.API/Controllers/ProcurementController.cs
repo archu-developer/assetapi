@@ -1,3 +1,4 @@
+using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Interfaces;
 using AssetManagement.Domain.Entities;
 using AssetManagement.Domain.Interfaces;
@@ -28,9 +29,9 @@ namespace AssetManagement.API.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> CreateRequest([FromBody] ProcurementRequest request)
+        public async Task<IActionResult> CreateRequest([FromBody] CreateProcurementRequestDto dto)
         {
-            var createdRequest = await _procurementService.CreateRequestAsync(request);
+            var createdRequest = await _procurementService.CreateRequestAsync(dto);
             return CreatedAtAction(nameof(GetRequests), new { id = createdRequest.Id }, createdRequest);
         }
 
