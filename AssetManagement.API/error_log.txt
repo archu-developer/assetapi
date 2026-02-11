@@ -2899,3 +2899,21 @@
    at AssetManagement.API.Middleware.LifecycleMiddleware.InvokeAsync(HttpContext context, SparePartsContext dbContext, ITenantService tenantService) in C:\Trainee\Asset\Assets_Management_API\AssetManagement.API\Middleware\LifecycleMiddleware.cs:line 25
    at AssetManagement.API.Middleware.ExceptionMiddleware.InvokeAsync(HttpContext context) in C:\Trainee\Asset\Assets_Management_API\AssetManagement.API\Middleware\ExceptionMiddleware.cs:line 25 
 ----------------------------------
+11-02-2026 14:29:50: System.InvalidOperationException: No stock found for part 'Oil' in the selected branch. Please add stock first.
+   at AssetManagement.Application.Services.SalesAndServiceService.ReservePartsForInvoiceAsync(Int32 invoiceId, Dictionary`2 partQuantities) in C:\Trainee\Asset\Assets_Management_API\AssetManagement.Application\Services\SalesAndServiceService.cs:line 121
+   at AssetManagement.API.Controllers.SalesAndServiceController.ReserveParts(Int32 invoiceId, Dictionary`2 partQuantities) in C:\Trainee\Asset\Assets_Management_API\AssetManagement.API\Controllers\SalesAndServiceController.cs:line 61
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ActionMethodExecutor.TaskOfIActionResultExecutor.Execute(ActionContext actionContext, IActionResultTypeMapper mapper, ObjectMethodExecutor executor, Object controller, Object[] arguments)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.<InvokeActionMethodAsync>g__Awaited|12_0(ControllerActionInvoker invoker, ValueTask`1 actionResultValueTask)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.<InvokeNextActionFilterAsync>g__Awaited|10_0(ControllerActionInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.Rethrow(ActionExecutedContextSealed context)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.Next(State& next, Scope& scope, Object& state, Boolean& isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.InvokeInnerFilterAsync()
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeFilterPipelineAsync>g__Awaited|20_0(ResourceInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeAsync>g__Awaited|17_0(ResourceInvoker invoker, Task task, IDisposable scope)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeAsync>g__Awaited|17_0(ResourceInvoker invoker, Task task, IDisposable scope)
+   at Microsoft.AspNetCore.Authorization.AuthorizationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)
+   at AssetManagement.API.Middleware.LifecycleMiddleware.InvokeAsync(HttpContext context, SparePartsContext dbContext, ITenantService tenantService) in C:\Trainee\Asset\Assets_Management_API\AssetManagement.API\Middleware\LifecycleMiddleware.cs:line 25
+   at AssetManagement.API.Middleware.ExceptionMiddleware.InvokeAsync(HttpContext context) in C:\Trainee\Asset\Assets_Management_API\AssetManagement.API\Middleware\ExceptionMiddleware.cs:line 25 
+----------------------------------
