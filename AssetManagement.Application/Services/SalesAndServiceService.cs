@@ -157,15 +157,27 @@ namespace AssetManagement.Application.Services
                 var branchStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(bs => bs.PartMasterId == item.PartMasterId && bs.BranchId == invoice.BranchId);
                 var stock = branchStocks.FirstOrDefault();
 
-                if (stock == null || stock.ReservedQuantity < item.Quantity)
-                    return false; 
+                if (stock == null)
+                    return false;
+
+                // Determine deduction strategy: Reserved first, then Available
+                int quantityToDeduct = item.Quantity;
+                int reservedDeduction = Math.Min(stock.ReservedQuantity, quantityToDeduct);
+                
+                stock.ReservedQuantity -= reservedDeduction;
+                quantityToDeduct -= reservedDeduction;
+
+                if (quantityToDeduct > 0)
+                {
+                    if (stock.AvailableQuantity < quantityToDeduct)
+                        return false; // Still insufficient total stock
+                    
+                    stock.AvailableQuantity -= quantityToDeduct;
+                }
 
                 // Snapshot WAC to CostAtSale for profit reporting
                 item.CostAtSale = partMaster?.WeightedAverageCost ?? 0;
                 await _unitOfWork.Repository<SalesInvoiceItem>().UpdateAsync(item);
-
-                // Finalize movement out of system
-                stock.ReservedQuantity -= item.Quantity;
                 
                 // Ensure RowVersion is initialized for concurrency control
                 if (stock.RowVersion == null || stock.RowVersion.Length == 0)
