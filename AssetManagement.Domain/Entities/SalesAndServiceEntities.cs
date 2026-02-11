@@ -7,7 +7,7 @@ namespace AssetManagement.Domain.Entities
     public class Customer : BaseEntity
     {
         public int CompanyId { get; set; }
-        public Company Company { get; set; } = null!;
+        public Company? Company { get; set; }
 
         [Required]
         [MaxLength(200)]
@@ -34,7 +34,7 @@ namespace AssetManagement.Domain.Entities
     public class Vehicle : BaseEntity
     {
         public int CustomerId { get; set; }
-        public Customer Customer { get; set; } = null!;
+        public Customer? Customer { get; set; }
 
         [Required]
         [MaxLength(50)]
@@ -46,7 +46,7 @@ namespace AssetManagement.Domain.Entities
         public string? ChassisNumber { get; set; }
         public string? EngineNumber { get; set; }
 
-        public ICollection<ServiceJobCard> ServiceHistory { get; set; } = new List<ServiceJobCard>();
+        public ICollection<ServiceJob> ServiceHistory { get; set; } = new List<ServiceJob>();
     }
 
     public enum InvoiceStatus
@@ -61,17 +61,17 @@ namespace AssetManagement.Domain.Entities
     public class SalesInvoice : BaseEntity
     {
         public int CompanyId { get; set; }
-        public Company Company { get; set; } = null!;
+        public Company? Company { get; set; }
 
         [Required]
         [MaxLength(50)]
         public string InvoiceNumber { get; set; } = string.Empty;
         
         public int CustomerId { get; set; }
-        public Customer Customer { get; set; } = null!;
+        public Customer? Customer { get; set; }
 
         public int BranchId { get; set; } // Track where the sale happened
-        public Branch Branch { get; set; } = null!;
+        public Branch? Branch { get; set; }
 
         public DateTime InvoiceDate { get; set; }
         
@@ -91,10 +91,10 @@ namespace AssetManagement.Domain.Entities
     public class SalesInvoiceItem : BaseEntity
     {
         public int SalesInvoiceId { get; set; }
-        public SalesInvoice SalesInvoice { get; set; } = null!;
+        public SalesInvoice? SalesInvoice { get; set; }
 
         public int PartMasterId { get; set; }
-        public PartMaster PartMaster { get; set; } = null!;
+        public PartMaster? PartMaster { get; set; }
 
         public int Quantity { get; set; }
         public decimal UnitPrice { get; set; } 
@@ -102,52 +102,14 @@ namespace AssetManagement.Domain.Entities
         public decimal TotalLineAmount { get; set; }
         
         public bool IsServicePart { get; set; }
-        public int? ServiceJobCardId { get; set; }
+        public int? ServiceJobId { get; set; } // Updated reference
     }
 
-    public enum TransactionType 
-    { 
-        StockPurchaseIncoming, // Increase Qty, Recalculate WAC
-        SalesCustomerOutgoing, // Decrease Qty, Snapshot WAC to CostAtSale
-        ServiceUsageOutgoing, // Decrease Qty, Snapshot WAC
-        WarrantyReturnIncoming, // Increase Defective Qty, DO NOT Recalculate WAC
-        BranchTransferOutgoing, // Decrease Source Qty, DO NOT Recalculate WAC
-        BranchTransferIncoming, // Increase Target Qty, DO NOT Recalculate WAC
-        StockAdjustmentPositive, // Manual Correction (In)
-        StockAdjustmentNegative, // Manual Correction (Out)
-        OpeningBalance // Migration/Initial Setup
-    }
-
-    public class StockTransaction : BaseEntity
-    {
-        public int CompanyId { get; set; }
-        public Company Company { get; set; } = null!;
-
-        public int BranchId { get; set; }
-        public Branch Branch { get; set; } = null!;
-
-        public int PartMasterId { get; set; }
-        public PartMaster PartMaster { get; set; } = null!;
-
-        public int? SalesInvoiceId { get; set; }
-        public SalesInvoice? SalesInvoice { get; set; }
-
-        public int? ServiceJobCardId { get; set; }
-        public ServiceJobCard? ServiceJobCard { get; set; }
-
-        public int Quantity { get; set; } // Auditable signed quantity
-        public TransactionType Type { get; set; }
-        
-        public DateTime TransactionDate { get; set; }
-        public string? Remarks { get; set; }
-
-        [Timestamp]
-        public byte[] RowVersion { get; set; } = null!;
-    }
+    // StockTransaction moved to StockTransaction.cs
 
     public enum JobStatus { Reported, InProgress, AwaitingParts, Completed, Delivered, Cancelled }
 
-    public class ServiceJobCard : BaseEntity
+    public class ServiceJob : BaseEntity // Renamed from ServiceJobCard
     {
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
@@ -176,14 +138,14 @@ namespace AssetManagement.Domain.Entities
         public DateTime? PromisedDate { get; set; }
         public DateTime? CompletedDate { get; set; }
 
-        public ICollection<JobCardPart> UsedParts { get; set; } = new List<JobCardPart>();
+        public ICollection<ServiceJobItem> UsedParts { get; set; } = new List<ServiceJobItem>();
         public ICollection<StockTransaction> PartTransactions { get; set; } = new List<StockTransaction>();
     }
 
-    public class JobCardPart : BaseEntity
+    public class ServiceJobItem : BaseEntity // Renamed from JobCardPart
     {
-        public int ServiceJobCardId { get; set; }
-        public ServiceJobCard ServiceJobCard { get; set; } = null!;
+        public int ServiceJobId { get; set; }
+        public ServiceJob ServiceJob { get; set; } = null!;
 
         public int PartMasterId { get; set; }
         public PartMaster PartMaster { get; set; } = null!;

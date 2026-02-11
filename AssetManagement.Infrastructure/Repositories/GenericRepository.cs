@@ -29,13 +29,21 @@ namespace AssetManagement.Infrastructure.Repositories
             return await _context.Set<T>().ToListAsync();
         }
 
-        public async Task<IReadOnlyList<T>> GetAsync(Expression<Func<T, bool>> predicate, bool ignoreQueryFilters = false)
+        public async Task<IReadOnlyList<T>> GetAsync(Expression<Func<T, bool>> predicate, bool ignoreQueryFilters = false, string? includeProperties = null)
         {
-            var query = _context.Set<T>().AsQueryable();
+            IQueryable<T> query = _context.Set<T>().AsQueryable();
 
             if (ignoreQueryFilters)
             {
                 query = query.IgnoreQueryFilters();
+            }
+
+            if (!string.IsNullOrEmpty(includeProperties))
+            {
+                foreach (var includeProperty in includeProperties.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    query = query.Include(includeProperty);
+                }
             }
 
             return await query.Where(predicate).ToListAsync();

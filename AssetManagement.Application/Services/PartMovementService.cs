@@ -68,15 +68,20 @@ namespace AssetManagement.Application.Services
             await _unitOfWork.Repository<PartMovementRequest>().UpdateAsync(request);
             
             // Audit Source Out
+            var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(request.PartMasterId);
             await _unitOfWork.Repository<StockTransaction>().AddAsync(new StockTransaction
             {
                 CompanyId = request.CompanyId,
                 BranchId = request.SourceBranchId,
                 PartMasterId = request.PartMasterId,
                 Quantity = -request.Quantity,
-                Type = TransactionType.BranchTransferOutgoing,
+                DeltaQuantity = -request.Quantity,
+                Type = TransactionType.TransferOut,
                 TransactionDate = DateTime.UtcNow,
-                Remarks = $"Dispatched to Branch {request.TargetBranchId} (Req: {request.Id}). NO COST RECALC."
+                Remarks = $"Dispatched to Branch {request.TargetBranchId} (Req: {request.Id}). NO COST RECALC.",
+                UnitCost = part?.WeightedAverageCost ?? 0,
+                UnitPrice = 0,
+                CreatedById = 0
             });
 
             await _unitOfWork.CompleteAsync();
@@ -109,7 +114,8 @@ namespace AssetManagement.Application.Services
                     PartMasterId = request.PartMasterId,
                     BranchId = request.TargetBranchId,
                     AvailableQuantity = request.Quantity,
-                    MinimumStockLevel = 5
+                    MinimumStockLevel = 5,
+                    RowVersion = new byte[0]
                 };
                 await _unitOfWork.Repository<BranchStock>().AddAsync(targetStock);
             }
@@ -124,15 +130,20 @@ namespace AssetManagement.Application.Services
             await _unitOfWork.Repository<PartMovementRequest>().UpdateAsync(request);
 
             // Audit Target In
+            var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(request.PartMasterId);
             await _unitOfWork.Repository<StockTransaction>().AddAsync(new StockTransaction
             {
                 CompanyId = request.CompanyId,
                 BranchId = request.TargetBranchId,
                 PartMasterId = request.PartMasterId,
                 Quantity = request.Quantity,
-                Type = TransactionType.BranchTransferIncoming,
+                DeltaQuantity = request.Quantity,
+                Type = TransactionType.TransferIn,
                 TransactionDate = DateTime.UtcNow,
-                Remarks = $"Received from Branch {request.SourceBranchId} (Req: {request.Id}). NO COST RECALC."
+                Remarks = $"Received from Branch {request.SourceBranchId} (Req: {request.Id}). NO COST RECALC.",
+                UnitCost = part?.WeightedAverageCost ?? 0,
+                UnitPrice = 0,
+                CreatedById = userId
             });
 
             await _unitOfWork.CompleteAsync();
@@ -149,7 +160,7 @@ namespace AssetManagement.Application.Services
         {
             return await _unitOfWork.Repository<StockTransaction>()
                 .GetAsync(t => t.PartMasterId == partMasterId && 
-                               (t.Type == TransactionType.BranchTransferOutgoing || t.Type == TransactionType.BranchTransferIncoming));
+                               (t.Type == TransactionType.TransferOut || t.Type == TransactionType.TransferIn));
         }
     }
 }

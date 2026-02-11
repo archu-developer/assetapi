@@ -23,9 +23,9 @@ namespace AssetManagement.Application.Services
         {
             var companyId = _tenantService.GetCompanyId() ?? 0;
             
-            // Low Stock Detection across all branches
+            // Low Stock Detection across all branches (Threshold < 10)
             var stocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => 
-                s.AvailableQuantity <= s.MinimumStockLevel);
+                s.AvailableQuantity < 10);
 
             foreach (var stock in stocks)
             {
@@ -41,7 +41,7 @@ namespace AssetManagement.Application.Services
                         BranchId = stock.BranchId,
                         AlertType = "LOW_STOCK",
                         Title = "Reorder Required",
-                        Message = $"Stock at Branch {stock.BranchId} is at {stock.AvailableQuantity}, below minimum level of {stock.MinimumStockLevel}.",
+                        Message = $"Stock at Branch {stock.BranchId} is at {stock.AvailableQuantity}, below threshold of 10.",
                         Severity = "High"
                     });
                 }
@@ -121,9 +121,9 @@ namespace AssetManagement.Application.Services
         {
             var stocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.PartMasterId == partMasterId);
             var totalAvailable = stocks.Sum(s => s.AvailableQuantity);
-            var minLimit = stocks.FirstOrDefault()?.MinimumStockLevel ?? 5;
+            var minLimit = 10;
 
-            if (totalAvailable <= minLimit)
+            if (totalAvailable < minLimit)
             {
                 return "REORDER: Total network stock is below safety threshold.";
             }

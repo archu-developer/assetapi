@@ -40,6 +40,13 @@ namespace AssetManagement.API.Controllers
             return Ok(result);
         }
 
+        [HttpGet("invoices")]
+        public async Task<IActionResult> GetAllInvoices()
+        {
+            var result = await _salesAndService.GetAllInvoicesAsync();
+            return Ok(result);
+        }
+
         [HttpGet("invoices/{id}")]
         public async Task<IActionResult> GetInvoice(int id)
         {
@@ -73,16 +80,16 @@ namespace AssetManagement.API.Controllers
 
         // Service & Job Cards
         [HttpPost("job-cards")]
-        public async Task<IActionResult> CreateJobCard(ServiceJobCard jobCard)
+        public async Task<IActionResult> CreateJobCard(ServiceJob job)
         {
-            var result = await _salesAndService.CreateJobCardAsync(jobCard);
+            var result = await _salesAndService.CreateJobCardAsync(job);
             return Ok(result);
         }
 
-        [HttpPost("job-cards/{jobCardId}/consume")]
-        public async Task<IActionResult> ConsumeParts(int jobCardId, [FromBody] Dictionary<int, int> partQuantities)
+        [HttpPost("job-cards/{jobId}/consume")]
+        public async Task<IActionResult> ConsumeParts(int jobId, [FromBody] Dictionary<int, int> partQuantities)
         {
-            var result = await _salesAndService.ConsumePartsForJobCardAsync(jobCardId, partQuantities);
+            var result = await _salesAndService.ConsumePartsForJobCardAsync(jobId, partQuantities);
             if (!result) return BadRequest("Part consumption failed. Check stock levels.");
             return Ok(new { Message = "Parts consumed for job card." });
         }
@@ -90,7 +97,7 @@ namespace AssetManagement.API.Controllers
         [HttpPost("resolve-job")]
         public async Task<IActionResult> ResolveJob([FromBody] ResolveJobRequest request)
         {
-            var result = await _salesAndService.ResolveJobCardAsync(request.JobCardId, request.ResolutionDetails);
+            var result = await _salesAndService.ResolveJobCardAsync(request.JobId, request.ResolutionDetails);
             if (!result) return BadRequest("Job card resolution failed.");
             return Ok(new { Message = "Job card resolved and closed." });
         }
@@ -144,7 +151,7 @@ namespace AssetManagement.API.Controllers
 
     public class ResolveJobRequest
     {
-        public int JobCardId { get; set; }
+        public int JobId { get; set; }
         public string ResolutionDetails { get; set; } = string.Empty;
     }
 

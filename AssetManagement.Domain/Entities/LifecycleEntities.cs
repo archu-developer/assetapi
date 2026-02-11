@@ -27,8 +27,8 @@ namespace AssetManagement.Domain.Entities
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
 
-        [Timestamp]
-        public byte[] RowVersion { get; set; } = null!;
+        [ConcurrencyCheck]
+        public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
         public int? PartMasterId { get; set; }
         public PartMaster? PartMaster { get; set; }
@@ -38,11 +38,11 @@ namespace AssetManagement.Domain.Entities
         public int Quantity { get; set; }
         public decimal EstimatedCost { get; set; }
         
-        public int DepartmentId { get; set; }
-        public Department Department { get; set; } = null!;
+        public int? DepartmentId { get; set; }
+        public Department? Department { get; set; }
 
-        public int? VendorId { get; set; }
-        public Vendor? Vendor { get; set; }
+        public int? SupplierId { get; set; }
+        public Supplier? Supplier { get; set; }
         
         public int RequestedById { get; set; }
         public User RequestedBy { get; set; } = null!;
@@ -74,8 +74,8 @@ namespace AssetManagement.Domain.Entities
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
 
-        [Timestamp]
-        public byte[] RowVersion { get; set; } = null!;
+        [ConcurrencyCheck]
+        public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
         public int PartMasterId { get; set; }
         public PartMaster PartMaster { get; set; } = null!;

@@ -35,15 +35,20 @@ namespace AssetManagement.Application.Services
             // Audit Trail via StockTransaction
             if (discrepancy != 0)
             {
+                var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(partMasterId);
                 await _unitOfWork.Repository<StockTransaction>().AddAsync(new StockTransaction
                 {
                     CompanyId = companyId,
                     BranchId = branchId,
                     PartMasterId = partMasterId,
                     Quantity = discrepancy,
-                    Type = discrepancy > 0 ? TransactionType.StockAdjustmentPositive : TransactionType.StockAdjustmentNegative,
+                    DeltaQuantity = discrepancy,
+                    Type = TransactionType.Adjustment,
                     TransactionDate = DateTime.UtcNow,
-                    Remarks = $"AUDIT ADJUSTMENT: {notes}"
+                    Remarks = $"AUDIT ADJUSTMENT: {notes}",
+                    UnitCost = part?.WeightedAverageCost ?? 0,
+                    UnitPrice = 0,
+                    CreatedById = 0 // Context needed
                 });
             }
 
@@ -109,15 +114,20 @@ namespace AssetManagement.Application.Services
                     stock.AvailableQuantity = verification.FoundQuantity;
                     await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
 
+                    var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(stock.PartMasterId);
                     await _unitOfWork.Repository<StockTransaction>().AddAsync(new StockTransaction
                     {
                         CompanyId = stock.CompanyId,
                         BranchId = branchId,
                         PartMasterId = stock.PartMasterId,
                         Quantity = diff,
-                        Type = diff > 0 ? TransactionType.StockAdjustmentPositive : TransactionType.StockAdjustmentNegative,
+                        DeltaQuantity = diff,
+                        Type = TransactionType.Adjustment,
                         TransactionDate = DateTime.UtcNow,
-                        Remarks = $"Audit Cycle {cycle.Name} Discrepancy Adjustment"
+                        Remarks = $"Audit Cycle {cycle.Name} Discrepancy Adjustment",
+                        UnitCost = part?.WeightedAverageCost ?? 0,
+                        UnitPrice = 0,
+                        CreatedById = verification.AuditorId
                     });
                 }
             }
