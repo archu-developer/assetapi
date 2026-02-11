@@ -95,7 +95,9 @@ namespace AssetManagement.Application.Services
 
         public async Task<SalesInvoice?> GetInvoiceByIdAsync(int id)
         {
-            return await _unitOfWork.Repository<SalesInvoice>().GetByIdAsync(id);
+            var invoices = await _unitOfWork.Repository<SalesInvoice>()
+                .GetAsync(i => i.Id == id, includeProperties: "Customer,Branch,LineItems.PartMaster");
+            return invoices.FirstOrDefault();
         }
 
         public async Task<bool> ReservePartsForInvoiceAsync(int invoiceId, Dictionary<int, int> partQuantities)

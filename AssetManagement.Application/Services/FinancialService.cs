@@ -73,6 +73,7 @@ namespace AssetManagement.Application.Services
 
         public async Task<object> GetFinancialSummaryAsync()
         {
+            // 1. Inventory Stats
             var stocks = await _unitOfWork.Repository<BranchStock>().GetAllAsync();
             var totalQty = stocks.Sum(s => s.AvailableQuantity + s.ReservedQuantity);
             
@@ -85,11 +86,39 @@ namespace AssetManagement.Application.Services
                 totalValuation += partQty * part.WeightedAverageCost;
             }
 
+            // 2. Sales Stats - Fetch Paid Invoices
+            var paidInvoices = await _unitOfWork.Repository<SalesInvoice>()
+                .GetAsync(i => i.Status == InvoiceStatus.Paid, includeProperties: "LineItems");
+
+            var totalRevenue = paidInvoices.Sum(i => i.TotalAmount);
+            var totalUnitsSold = paidInvoices.SelectMany(i => i.LineItems).Sum(item => item.Quantity);
+
+            // 3. Revenue Chart (Last 7 Days)
+            var endDate = DateTime.UtcNow.Date;
+            var startDate = endDate.AddDays(-6); // Last 7 days including today
+
+            // Prepare empty dictionary for all dates
+            var chartPoints = new List<object>();
+            for (var day = startDate; day <= endDate; day = day.AddDays(1))
+            {
+                var revenue = paidInvoices
+                    .Where(i => i.InvoiceDate.Date == day)
+                    .Sum(i => i.TotalAmount);
+                
+                chartPoints.Add(new { Date = day.ToString("MMM dd"), Revenue = revenue });
+            }
+
+            var lowStockCount = stocks.Count(s => s.AvailableQuantity < 10);
+
             return new
             {
                 TotalUnitsInStock = totalQty,
                 NetworkValuation = totalValuation,
-                BranchCount = stocks.Select(s => s.BranchId).Distinct().Count()
+                BranchCount = stocks.Select(s => s.BranchId).Distinct().Count(),
+                TotalRevenue = totalRevenue,
+                TotalUnitsSold = totalUnitsSold,
+                RevenueChart = chartPoints,
+                LowStockCount = lowStockCount
             };
         }
 
