@@ -35,9 +35,9 @@ namespace AssetManagement.Application.Services
                 DepartmentId = dto.DepartmentId > 0 ? dto.DepartmentId : null,
                 RequestedById = userId,
                 RequestNumber = $"REQ-{Guid.NewGuid().ToString().ToUpper().Substring(0, 6)}",
-                Status = "PENDING_APPROVAL",
+                Status = "PENDING",
                 CreatedAt = DateTime.UtcNow,
-                RowVersion = new byte[8] // Typical size for RowVersion
+                RowVersion = new byte[8]
             };
 
 
@@ -112,6 +112,8 @@ namespace AssetManagement.Application.Services
             if (nextStage == null)
             {
                 request.Status = "APPROVED";
+                await ProcessStockUpdateAsync(request, "AUTO-GRN-APPROVAL");
+                request.Status = "RECEIVED"; // Mark as received after stock update
             }
             else
             {
@@ -125,16 +127,18 @@ namespace AssetManagement.Application.Services
             return request;
         }
 
-        public async Task<bool> RecordGRNAsync(int requestId, string grnNumber)
+        private async Task ProcessStockUpdateAsync(ProcurementRequest request, string grnNumber)
         {
-            var request = await _unitOfWork.Repository<ProcurementRequest>().GetByIdAsync(requestId);
-            if (request == null || request.Status != "APPROVED") return false;
-
-            var companyId = _tenantService.GetCompanyId() ?? 0;
+            var companyId = request.CompanyId;
             
             // 1. Handle PartMaster
-            var partMasters = await _unitOfWork.Repository<PartMaster>().GetAsync(p => p.PartName == request.ItemDescription);
-            var partMaster = partMasters.FirstOrDefault();
+            var partMaster = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(request.PartMasterId ?? 0);
+
+            if (partMaster == null && !string.IsNullOrEmpty(request.ItemDescription))
+            {
+                var masters = await _unitOfWork.Repository<PartMaster>().GetAsync(p => p.PartName == request.ItemDescription);
+                partMaster = masters.FirstOrDefault();
+            }
 
             if (partMaster == null)
             {
@@ -145,24 +149,18 @@ namespace AssetManagement.Application.Services
                     PartNumber = $"PN-{Guid.NewGuid().ToString().ToUpper().Substring(0, 8)}",
                     WeightedAverageCost = request.EstimatedCost / (request.Quantity == 0 ? 1 : request.Quantity),
                     SellingPrice = (request.EstimatedCost / (request.Quantity == 0 ? 1 : request.Quantity)) * 1.25m, 
-                    // WarrantyMonths = 12, // Removed from entity
                     CategoryId = 1,
-                    PreferredSupplierId = request.SupplierId ?? 1 // Updated Ref
+                    PreferredSupplierId = request.SupplierId ?? 1
                 };
                 await _unitOfWork.Repository<PartMaster>().AddAsync(partMaster);
                 await _unitOfWork.CompleteAsync(); 
             }
             else
             {
-                // Exact Weighted Average Cost Formula: New WAC = [(Total Existing Qty * Current WAC) + (New Qty * New Cost)] / (Total Existing Qty + New Qty)
                 var allStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.PartMasterId == partMaster.Id);
-                int currentTotalQty = allStocks.Sum(s => s.AvailableQuantity + s.ReservedQuantity); // Current sellable/held inventory
+                int currentTotalQty = allStocks.Sum(s => s.AvailableQuantity + s.ReservedQuantity);
                 decimal currentWacValue = partMaster.WeightedAverageCost;
-                decimal newPurchaseValue = request.EstimatedCost; // request.Quantity * newCost 
-
-                // Be careful with newPurchaseValue. EstimatedCost is usually Total or Unit? 
-                // "ProcurementRequest... EstimatedCost" usually implies Total. If it's Unit, then * Qty.
-                // Looking at initial code: WeightedAverageCost = request.EstimatedCost / request.Quantity. So EstimatedCost is TOTAL.
+                decimal newPurchaseValue = request.EstimatedCost;
                 
                 if (currentTotalQty > 0 || request.Quantity > 0)
                 {
@@ -173,9 +171,7 @@ namespace AssetManagement.Application.Services
             }
 
             // 2. Handle BranchStock
-            // For now, we assume the requested user's branch or a default branch.
-            // Ideally ProcurementRequest should have a TargetBranchId.
-            int targetBranchId = 1; // Default
+            int targetBranchId = 1; // Default branch
             
             var branchStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(bs => bs.PartMasterId == partMaster.Id && bs.BranchId == targetBranchId);
             var branchStock = branchStocks.FirstOrDefault();
@@ -206,14 +202,27 @@ namespace AssetManagement.Application.Services
                 BranchId = targetBranchId,
                 PartMasterId = partMaster.Id,
                 Quantity = request.Quantity,
-                Type = TransactionType.Purchase, // Updated Enum
+                Type = TransactionType.Purchase,
                 TransactionDate = DateTime.UtcNow,
-                Remarks = $"GRN: {grnNumber} from Procurement Request {request.RequestNumber}",
+                Remarks = $"Auto-update from Approval: {grnNumber} (REQ: {request.RequestNumber})",
                 UnitCost = partMaster.WeightedAverageCost,
                 UnitPrice = 0,
-                CreatedById = 0
+                CreatedById = request.RequestedById
             };
             await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
+        }
+
+        public async Task<bool> RecordGRNAsync(int requestId, string grnNumber)
+        {
+            var request = await _unitOfWork.Repository<ProcurementRequest>().GetByIdAsync(requestId);
+            if (request == null) return false;
+
+            // If already received, don't update stock again but update GRN number if needed
+            if (request.Status == "RECEIVED") return true;
+            
+            if (request.Status != "APPROVED") return false;
+
+            await ProcessStockUpdateAsync(request, grnNumber);
 
             request.Status = "RECEIVED";
             await _unitOfWork.Repository<ProcurementRequest>().UpdateAsync(request);
