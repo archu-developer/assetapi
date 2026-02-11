@@ -48,6 +48,7 @@ namespace AssetManagement.Application.DTOs
         public decimal SellingPrice { get; set; }
         public decimal WeightedAverageCost { get; set; }
         public int MinimumStockLevel { get; set; } = 5;
+        public int InitialQuantity { get; set; }
     }
 
     public class PartMasterUpdateDto : PartMasterCreateDto

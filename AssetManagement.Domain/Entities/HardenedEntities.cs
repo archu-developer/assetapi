@@ -27,16 +27,17 @@ namespace AssetManagement.Domain.Entities
         /// <summary>
         /// Concurrency control - prevents lost updates
         /// </summary>
-        [Timestamp]
-        public byte[] RowVersion { get; set; } = null!;
+
+        public byte[] RowVersion { get; set; } = new byte[8];
+
 
         // Tenant Isolation
         public int CompanyId { get; set; }
-        public Company Company { get; set; } = null!;
+        public Company? Company { get; set; }
 
         // Part Reference
         public int PartMasterId { get; set; }
-        public PartMaster PartMaster { get; set; } = null!;
+        public PartMaster? PartMaster { get; set; }
 
         /// <summary>
         /// Current operational state of the part

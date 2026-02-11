@@ -7,7 +7,7 @@ namespace AssetManagement.Domain.Entities
     public class Customer : BaseEntity
     {
         public int CompanyId { get; set; }
-        public Company Company { get; set; } = null!;
+        public Company? Company { get; set; }
 
         [Required]
         [MaxLength(200)]
@@ -34,7 +34,7 @@ namespace AssetManagement.Domain.Entities
     public class Vehicle : BaseEntity
     {
         public int CustomerId { get; set; }
-        public Customer Customer { get; set; } = null!;
+        public Customer? Customer { get; set; }
 
         [Required]
         [MaxLength(50)]
@@ -61,17 +61,17 @@ namespace AssetManagement.Domain.Entities
     public class SalesInvoice : BaseEntity
     {
         public int CompanyId { get; set; }
-        public Company Company { get; set; } = null!;
+        public Company? Company { get; set; }
 
         [Required]
         [MaxLength(50)]
         public string InvoiceNumber { get; set; } = string.Empty;
         
         public int CustomerId { get; set; }
-        public Customer Customer { get; set; } = null!;
+        public Customer? Customer { get; set; }
 
         public int BranchId { get; set; } // Track where the sale happened
-        public Branch Branch { get; set; } = null!;
+        public Branch? Branch { get; set; }
 
         public DateTime InvoiceDate { get; set; }
         
@@ -91,10 +91,10 @@ namespace AssetManagement.Domain.Entities
     public class SalesInvoiceItem : BaseEntity
     {
         public int SalesInvoiceId { get; set; }
-        public SalesInvoice SalesInvoice { get; set; } = null!;
+        public SalesInvoice? SalesInvoice { get; set; }
 
         public int PartMasterId { get; set; }
-        public PartMaster PartMaster { get; set; } = null!;
+        public PartMaster? PartMaster { get; set; }
 
         public int Quantity { get; set; }
         public decimal UnitPrice { get; set; } 

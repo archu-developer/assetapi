@@ -28,7 +28,7 @@ namespace AssetManagement.API.Controllers
         public async Task<IActionResult> GetCatalog()
         {
             var parts = await _unitOfWork.Repository<PartMaster>()
-                .GetAsync(p => true, includeProperties: "Category");
+                .GetAsync(p => true, includeProperties: "Category,BranchStocks");
             return Ok(parts);
         }
 
@@ -44,7 +44,7 @@ namespace AssetManagement.API.Controllers
         public async Task<IActionResult> GetAllStock()
         {
             var stocks = await _unitOfWork.Repository<BranchStock>()
-                .GetAsync(s => true); // Get all stocks
+                .GetAsync(s => true, includeProperties: "PartMaster,Branch");
             return Ok(stocks);
         }
 
@@ -52,7 +52,7 @@ namespace AssetManagement.API.Controllers
         public async Task<IActionResult> GetPartById(int id)
         {
             var part = (await _unitOfWork.Repository<PartMaster>()
-                .GetAsync(p => p.Id == id, includeProperties: "Category")).FirstOrDefault();
+                .GetAsync(p => p.Id == id, includeProperties: "Category,BranchStocks")).FirstOrDefault();
             
             if (part == null) return NotFound();
             return Ok(part);
@@ -62,6 +62,16 @@ namespace AssetManagement.API.Controllers
         public async Task<IActionResult> CreatePartMaster([FromBody] PartMasterCreateDto dto)
         {
             var companyId = _tenantService.GetCompanyId() ?? 1;
+
+            // Check for duplicate PartNumber
+            var existingPart = (await _unitOfWork.Repository<PartMaster>()
+                .GetAsync(p => p.CompanyId == companyId && p.PartNumber.ToLower() == dto.PartNumber.ToLower()))
+                .FirstOrDefault();
+            
+            if (existingPart != null)
+            {
+                return BadRequest(new { Message = $"Part number '{dto.PartNumber}' already exists." });
+            }
 
             // Find or Create Category
             var category = (await _unitOfWork.Repository<PartCategory>()
@@ -77,7 +87,6 @@ namespace AssetManagement.API.Controllers
                     PrefixCode = dto.CategoryName.Length >= 3 ? dto.CategoryName.Substring(0, 3).ToUpper() : "GEN"
                 };
                 await _unitOfWork.Repository<PartCategory>().AddAsync(category);
-                await _unitOfWork.CompleteAsync();
             }
 
             var part = new PartMaster
@@ -89,12 +98,53 @@ namespace AssetManagement.API.Controllers
                 SellingPrice = dto.SellingPrice,
                 WeightedAverageCost = dto.WeightedAverageCost,
                 MinimumStockLevel = dto.MinimumStockLevel,
-                CategoryId = category.Id,
+                Category = category, // Use navigation property
                 CompanyId = companyId
             };
 
             await _unitOfWork.Repository<PartMaster>().AddAsync(part);
-            await _unitOfWork.CompleteAsync();
+
+            // Handle Initial Quantity if specified
+            if (dto.InitialQuantity > 0)
+            {
+                // Find first available branch to put the opening stock
+                var branch = (await _unitOfWork.Repository<Branch>().GetAsync(b => b.CompanyId == companyId)).FirstOrDefault();
+                
+                if (branch != null)
+                {
+                    // 1. Create BranchStock
+                    var stock = new BranchStock
+                    {
+                        CompanyId = companyId,
+                        PartMaster = part, // Use navigation property
+                        BranchId = branch.Id,
+                        AvailableQuantity = dto.InitialQuantity,
+                        MinimumStockLevel = part.MinimumStockLevel,
+                        CreatedAt = System.DateTime.UtcNow,
+                        RowVersion = new byte[8]
+                    };
+                    await _unitOfWork.Repository<BranchStock>().AddAsync(stock);
+
+                    // 2. Create StockTransaction
+                    var transaction = new StockTransaction
+                    {
+                        CompanyId = companyId,
+                        BranchId = branch.Id,
+                        PartMaster = part, // Use navigation property
+                        DeltaQuantity = dto.InitialQuantity,
+                        Quantity = dto.InitialQuantity,
+                        Type = TransactionType.OpeningBalance,
+                        TransactionDate = System.DateTime.UtcNow,
+                        Remarks = "Initial stock upload during part creation",
+                        UnitCost = part.WeightedAverageCost,
+                        UnitPrice = part.SellingPrice,
+                        CreatedById = 1 // Default System/Admin
+                    };
+                    await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
+                }
+            }
+
+            await _unitOfWork.CompleteAsync(); // Single atomic save
             return Ok(part);
         }
 
@@ -122,7 +172,6 @@ namespace AssetManagement.API.Controllers
                     PrefixCode = dto.CategoryName.Length >= 3 ? dto.CategoryName.Substring(0, 3).ToUpper() : "GEN"
                 };
                 await _unitOfWork.Repository<PartCategory>().AddAsync(category);
-                await _unitOfWork.CompleteAsync();
             }
 
             part.PartNumber = dto.PartNumber;
@@ -132,10 +181,63 @@ namespace AssetManagement.API.Controllers
             part.SellingPrice = dto.SellingPrice;
             part.WeightedAverageCost = dto.WeightedAverageCost;
             part.MinimumStockLevel = dto.MinimumStockLevel;
-            part.CategoryId = category.Id;
+            part.Category = category;
 
             await _unitOfWork.Repository<PartMaster>().UpdateAsync(part);
-            await _unitOfWork.CompleteAsync();
+
+            // Handle Stock Adjustment if InitialQuantity is provided in update
+            var branch = (await _unitOfWork.Repository<Branch>().GetAsync(b => b.CompanyId == companyId)).FirstOrDefault();
+            if (branch != null)
+            {
+                var stock = (await _unitOfWork.Repository<BranchStock>()
+                    .GetAsync(s => s.PartMasterId == part.Id && s.BranchId == branch.Id)).FirstOrDefault();
+
+                int currentTotal = stock?.AvailableQuantity ?? 0;
+                
+                if (dto.InitialQuantity != currentTotal)
+                {
+                    int delta = dto.InitialQuantity - currentTotal;
+
+                    if (stock == null)
+                    {
+                        stock = new BranchStock
+                        {
+                            CompanyId = companyId,
+                            PartMaster = part,
+                            BranchId = branch.Id,
+                            AvailableQuantity = dto.InitialQuantity,
+                            MinimumStockLevel = part.MinimumStockLevel,
+                            CreatedAt = System.DateTime.UtcNow,
+                            RowVersion = new byte[8]
+                        };
+                        await _unitOfWork.Repository<BranchStock>().AddAsync(stock);
+                    }
+                    else
+                    {
+                        stock.AvailableQuantity = dto.InitialQuantity;
+                        await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
+                    }
+
+                    // Create Adjustment Transaction
+                    var transaction = new StockTransaction
+                    {
+                        CompanyId = companyId,
+                        BranchId = branch.Id,
+                        PartMaster = part,
+                        DeltaQuantity = delta,
+                        Quantity = dto.InitialQuantity,
+                        Type = TransactionType.Adjustment,
+                        TransactionDate = System.DateTime.UtcNow,
+                        Remarks = "Manual adjustment during part master update",
+                        UnitCost = part.WeightedAverageCost,
+                        UnitPrice = part.SellingPrice,
+                        CreatedById = 1
+                    };
+                    await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
+                }
+            }
+
+            await _unitOfWork.CompleteAsync(); // Single atomic save
             return Ok(part);
         }
 

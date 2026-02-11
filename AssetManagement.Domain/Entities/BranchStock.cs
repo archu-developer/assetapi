@@ -7,13 +7,13 @@ namespace AssetManagement.Domain.Entities
     public class BranchStock : BaseEntity
     {
         public int CompanyId { get; set; }
-        public Company Company { get; set; } = null!;
+        public Company? Company { get; set; }
 
         public int PartMasterId { get; set; }
-        public PartMaster PartMaster { get; set; } = null!;
+        public PartMaster? PartMaster { get; set; }
 
         public int BranchId { get; set; }
-        public Branch Branch { get; set; } = null!;
+        public Branch? Branch { get; set; }
 
         // Quantity Buckets - STRICT ACCOUNTING
         public int AvailableQuantity { get; set; }  // Sellable
@@ -26,7 +26,7 @@ namespace AssetManagement.Domain.Entities
         public string? Location { get; set; } // Aisle/Shelf
         public string? SubLocation { get; set; } // Bin Number
 
-        [Timestamp]
-        public byte[] RowVersion { get; set; } = null!;
+        public byte[] RowVersion { get; set; } = new byte[8];
+
     }
 }

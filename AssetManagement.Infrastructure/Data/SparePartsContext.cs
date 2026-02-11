@@ -94,6 +94,10 @@ namespace AssetManagement.Infrastructure.Data
                 .WithMany(b => b.Stocks)
                 .HasForeignKey(s => s.BranchId);
 
+            modelBuilder.Entity<BranchStock>()
+                .Property(s => s.RowVersion)
+                .ValueGeneratedNever();
+
             // Customer Relationships
             modelBuilder.Entity<Customer>()
                 .HasOne(c => c.Company)

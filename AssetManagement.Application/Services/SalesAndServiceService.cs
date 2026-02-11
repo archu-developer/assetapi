@@ -35,6 +35,50 @@ namespace AssetManagement.Application.Services
         public async Task<SalesInvoice> CreateSalesInvoiceAsync(SalesInvoice invoice)
         {
             invoice.CompanyId = _tenantService.GetCompanyId() ?? 0;
+            
+            // Validate Branch exists
+            var branch = await _unitOfWork.Repository<Branch>().GetByIdAsync(invoice.BranchId);
+            if (branch == null)
+            {
+                throw new InvalidOperationException($"Branch with ID {invoice.BranchId} does not exist.");
+            }
+            
+            // Safe-guard: Ensure Customer exists, else default to Walk-in
+            if (invoice.CustomerId > 0)
+            {
+                var customer = await _unitOfWork.Repository<Customer>().GetByIdAsync(invoice.CustomerId);
+                if (customer == null)
+                {
+                    // If specific ID was requested but not found, create a default Walk-in
+                    var walkIn = new Customer
+                    {
+                        CompanyId = invoice.CompanyId,
+                        Name = "Walk-in Customer",
+                        ContactPerson = "General",
+                        Phone = "0000000000",
+                        Email = "walkin@store.local"
+                    };
+                    await _unitOfWork.Repository<Customer>().AddAsync(walkIn);
+                    await _unitOfWork.CompleteAsync(); // Save to get ID
+                    invoice.CustomerId = walkIn.Id;
+                }
+            }
+            else
+            {
+                // If no customer specified, create walk-in
+                var walkIn = new Customer
+                {
+                    CompanyId = invoice.CompanyId,
+                    Name = "Walk-in Customer",
+                    ContactPerson = "General",
+                    Phone = "0000000000",
+                    Email = "walkin@store.local"
+                };
+                await _unitOfWork.Repository<Customer>().AddAsync(walkIn);
+                await _unitOfWork.CompleteAsync(); // Save to get ID
+                invoice.CustomerId = walkIn.Id;
+            }
+
             invoice.InvoiceNumber = $"INV-{DateTime.UtcNow:yyyyMMdd}-{new Random().Next(1000, 9999)}";
             invoice.InvoiceDate = DateTime.UtcNow;
             
@@ -45,7 +89,8 @@ namespace AssetManagement.Application.Services
 
         public async Task<IEnumerable<SalesInvoice>> GetAllInvoicesAsync()
         {
-            return await _unitOfWork.Repository<SalesInvoice>().GetAllAsync();
+            var invoices = await _unitOfWork.Repository<SalesInvoice>().GetAllAsync();
+            return invoices.OrderByDescending(x => x.Id); // Newest first
         }
 
         public async Task<SalesInvoice?> GetInvoiceByIdAsync(int id)
@@ -69,17 +114,28 @@ namespace AssetManagement.Application.Services
                 var branchStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(bs => bs.PartMasterId == partMasterId && bs.BranchId == invoice.BranchId);
                 var stock = branchStocks.FirstOrDefault();
 
-                if (stock == null || stock.AvailableQuantity < quantityRequested)
-                    return false; 
+                if (stock == null)
+                {
+                    // No stock record exists for this part in this branch
+                    var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(partMasterId);
+                    throw new InvalidOperationException($"No stock found for part '{part?.PartName ?? partMasterId.ToString()}' in the selected branch. Please add stock first.");
+                }
+                
+                if (stock.AvailableQuantity < quantityRequested)
+                {
+                    var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(partMasterId);
+                    throw new InvalidOperationException($"Insufficient stock for part '{part?.PartName ?? partMasterId.ToString()}'. Available: {stock.AvailableQuantity}, Requested: {quantityRequested}");
+                }
 
                 // Move from Available to Reserved
                 stock.AvailableQuantity -= quantityRequested;
                 stock.ReservedQuantity += quantityRequested;
                 
-                // No EarliestReservationExpiry in new Strict Model (or add if needed, skipping for now based on strict buckets)
-                // If the field was removed from BranchStock, we remove logic here. 
-                // checked BranchStock.cs -> removed EarliestReservationExpiry.
-                // Logic removed.
+                // Ensure RowVersion is initialized for concurrency control
+                if (stock.RowVersion == null || stock.RowVersion.Length == 0)
+                {
+                    stock.RowVersion = new byte[8];
+                }
 
                 await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
             }
@@ -110,6 +166,13 @@ namespace AssetManagement.Application.Services
 
                 // Finalize movement out of system
                 stock.ReservedQuantity -= item.Quantity;
+                
+                // Ensure RowVersion is initialized for concurrency control
+                if (stock.RowVersion == null || stock.RowVersion.Length == 0)
+                {
+                    stock.RowVersion = new byte[8];
+                }
+                
                 await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
 
                 // Audit Trail
