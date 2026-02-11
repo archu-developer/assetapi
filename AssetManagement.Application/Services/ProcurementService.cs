@@ -112,8 +112,6 @@ namespace AssetManagement.Application.Services
             if (nextStage == null)
             {
                 request.Status = "APPROVED";
-                await ProcessStockUpdateAsync(request, "AUTO-GRN-APPROVAL");
-                request.Status = "RECEIVED"; // Mark as received after stock update
             }
             else
             {
@@ -136,12 +134,37 @@ namespace AssetManagement.Application.Services
 
             if (partMaster == null && !string.IsNullOrEmpty(request.ItemDescription))
             {
-                var masters = await _unitOfWork.Repository<PartMaster>().GetAsync(p => p.PartName == request.ItemDescription);
+                var masters = await _unitOfWork.Repository<PartMaster>().GetAsync(p => p.PartName == request.ItemDescription && p.CompanyId == companyId);
                 partMaster = masters.FirstOrDefault();
             }
 
             if (partMaster == null)
             {
+                // Resolve or create a Category
+                var categories = await _unitOfWork.Repository<PartCategory>().GetAsync(c => c.CompanyId == companyId);
+                var category = categories.FirstOrDefault();
+                if (category == null)
+                {
+                    category = new PartCategory { CompanyId = companyId, Name = "General", Description = "Auto-created Category" };
+                    await _unitOfWork.Repository<PartCategory>().AddAsync(category);
+                    await _unitOfWork.CompleteAsync();
+                }
+
+                // Resolve or create a Supplier
+                int supplierId = request.SupplierId ?? 0;
+                if (supplierId == 0)
+                {
+                    var suppliers = await _unitOfWork.Repository<Supplier>().GetAsync(s => s.CompanyId == companyId);
+                    var supplier = suppliers.FirstOrDefault();
+                    if (supplier == null)
+                    {
+                        supplier = new Supplier { CompanyId = companyId, Name = "Default Supplier", SupplierCode = "SUP-DEF" };
+                        await _unitOfWork.Repository<Supplier>().AddAsync(supplier);
+                        await _unitOfWork.CompleteAsync();
+                    }
+                    supplierId = supplier.Id;
+                }
+
                 partMaster = new PartMaster
                 {
                     CompanyId = companyId,
@@ -149,11 +172,11 @@ namespace AssetManagement.Application.Services
                     PartNumber = $"PN-{Guid.NewGuid().ToString().ToUpper().Substring(0, 8)}",
                     WeightedAverageCost = request.EstimatedCost / (request.Quantity == 0 ? 1 : request.Quantity),
                     SellingPrice = (request.EstimatedCost / (request.Quantity == 0 ? 1 : request.Quantity)) * 1.25m, 
-                    CategoryId = 1,
-                    PreferredSupplierId = request.SupplierId ?? 1
+                    CategoryId = category.Id,
+                    PreferredSupplierId = supplierId
                 };
                 await _unitOfWork.Repository<PartMaster>().AddAsync(partMaster);
-                await _unitOfWork.CompleteAsync(); 
+                await _unitOfWork.CompleteAsync(); // Commit to get the ID for related entities
             }
             else
             {
@@ -171,7 +194,31 @@ namespace AssetManagement.Application.Services
             }
 
             // 2. Handle BranchStock
-            int targetBranchId = 1; // Default branch
+            int targetBranchId = 0;
+
+            if (request.DepartmentId.HasValue)
+            {
+                var dept = await _unitOfWork.Repository<Department>().GetByIdAsync(request.DepartmentId.Value);
+                if (dept != null) targetBranchId = dept.BranchId;
+            }
+            
+            if (targetBranchId == 0)
+            {
+                var requester = await _unitOfWork.Repository<User>().GetByIdAsync(request.RequestedById);
+                if (requester != null && requester.Scope == "BRANCH" && requester.ScopeTargetId.HasValue)
+                {
+                    targetBranchId = requester.ScopeTargetId.Value;
+                }
+            }
+            
+            if (targetBranchId == 0)
+            {
+                var branches = await _unitOfWork.Repository<Branch>().GetAsync(b => b.CompanyId == companyId);
+                var firstBranch = branches.FirstOrDefault();
+                if (firstBranch != null) targetBranchId = firstBranch.Id;
+            }
+
+            if (targetBranchId == 0) targetBranchId = 1; // absolute fallback
             
             var branchStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(bs => bs.PartMasterId == partMaster.Id && bs.BranchId == targetBranchId);
             var branchStock = branchStocks.FirstOrDefault();
@@ -185,13 +232,14 @@ namespace AssetManagement.Application.Services
                     BranchId = targetBranchId,
                     AvailableQuantity = request.Quantity,
                     MinimumStockLevel = 5,
-                    RowVersion = new byte[0] 
+                    RowVersion = new byte[8]
                 };
                 await _unitOfWork.Repository<BranchStock>().AddAsync(branchStock);
             }
             else
             {
                 branchStock.AvailableQuantity += request.Quantity;
+                if (branchStock.RowVersion == null || branchStock.RowVersion.Length == 0) branchStock.RowVersion = new byte[8];
                 await _unitOfWork.Repository<BranchStock>().UpdateAsync(branchStock);
             }
 
@@ -202,9 +250,10 @@ namespace AssetManagement.Application.Services
                 BranchId = targetBranchId,
                 PartMasterId = partMaster.Id,
                 Quantity = request.Quantity,
+                DeltaQuantity = request.Quantity,
                 Type = TransactionType.Purchase,
                 TransactionDate = DateTime.UtcNow,
-                Remarks = $"Auto-update from Approval: {grnNumber} (REQ: {request.RequestNumber})",
+                Remarks = $"Auto-update from Delivery: {grnNumber} (REQ: {request.RequestNumber ?? request.Id.ToString()})",
                 UnitCost = partMaster.WeightedAverageCost,
                 UnitPrice = 0,
                 CreatedById = request.RequestedById
@@ -214,21 +263,40 @@ namespace AssetManagement.Application.Services
 
         public async Task<bool> RecordGRNAsync(int requestId, string grnNumber)
         {
-            var request = await _unitOfWork.Repository<ProcurementRequest>().GetByIdAsync(requestId);
-            if (request == null) return false;
+            try 
+            {
+                var request = await _unitOfWork.Repository<ProcurementRequest>().GetByIdAsync(requestId);
+                if (request == null) return false;
 
-            // If already received, don't update stock again but update GRN number if needed
-            if (request.Status == "RECEIVED") return true;
-            
-            if (request.Status != "APPROVED") return false;
+                var currentStatus = request.Status?.Trim().ToUpper() ?? string.Empty;
 
-            await ProcessStockUpdateAsync(request, grnNumber);
+                // If already received, don't update stock again
+                if (currentStatus == "RECEIVED") return true;
+                
+                // Be more permissive if user is stuck in a weird state, but primarily target APPROVED
+                if (currentStatus != "APPROVED" && !currentStatus.StartsWith("ORDERED")) 
+                    return false;
 
-            request.Status = "RECEIVED";
-            await _unitOfWork.Repository<ProcurementRequest>().UpdateAsync(request);
-            await _unitOfWork.CompleteAsync();
+                // Perform the stock update
+                await ProcessStockUpdateAsync(request, grnNumber);
 
-            return true;
+                // Update Request Status
+                request.Status = "RECEIVED";
+                request.LastModifiedAt = DateTime.UtcNow;
+                
+                await _unitOfWork.Repository<ProcurementRequest>().UpdateAsync(request);
+                
+                // Final commit for all changes (BranchStock, StockTransaction, ProcurementRequest)
+                var completed = await _unitOfWork.CompleteAsync();
+                
+                return completed > 0 || true; // Return true if we reached this point successfully
+            }
+            catch (Exception ex)
+            {
+                // In a real app we'd log this properly
+                Console.WriteLine($"Error in RecordGRNAsync: {ex.Message}");
+                throw; // Re-throw to show 500 or handle in controller
+            }
         }
 
         public async Task<ProcurementRequest?> GetRequestByIdAsync(int id)
@@ -236,10 +304,27 @@ namespace AssetManagement.Application.Services
             return await _unitOfWork.Repository<ProcurementRequest>().GetByIdAsync(id);
         }
 
-        public async Task<IEnumerable<ProcurementRequest>> GetPendingRequestsAsync()
+        public async Task<bool> DeclineRequestAsync(int requestId, string reason)
+        {
+            var request = await _unitOfWork.Repository<ProcurementRequest>().GetByIdAsync(requestId);
+            if (request == null) return false;
+
+            var currentStatus = request.Status?.Trim().ToUpper() ?? string.Empty;
+            if (currentStatus == "APPROVED" || currentStatus == "RECEIVED")
+                return false;
+
+            request.Status = "REJECTED";
+            request.LastModifiedAt = DateTime.UtcNow;
+            
+            await _unitOfWork.Repository<ProcurementRequest>().UpdateAsync(request);
+            await _unitOfWork.CompleteAsync();
+            return true;
+        }
+
+        public async Task<IEnumerable<ProcurementRequest>> GetAllRequestsAsync()
         {
             return await _unitOfWork.Repository<ProcurementRequest>()
-                .GetAsync(r => r.Status != "RECEIVED" && r.Status != "REJECTED");
+                .GetAsync(r => true);
         }
     }
 }

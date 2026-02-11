@@ -10,7 +10,8 @@ namespace AssetManagement.Application.Interfaces
         Task<ProcurementRequest> CreateRequestAsync(CreateProcurementRequestDto dto);
         Task<ProcurementRequest?> ApproveStageAsync(int requestId, int userId, string comments);
         Task<ProcurementRequest?> GetRequestByIdAsync(int id);
-        Task<IEnumerable<ProcurementRequest>> GetPendingRequestsAsync();
+        Task<IEnumerable<ProcurementRequest>> GetAllRequestsAsync();
         Task<bool> RecordGRNAsync(int requestId, string grnNumber);
+        Task<bool> DeclineRequestAsync(int requestId, string reason);
     }
 }

@@ -107,8 +107,17 @@ namespace AssetManagement.API.Controllers
             // Handle Initial Quantity if specified
             if (dto.InitialQuantity > 0)
             {
-                // Find first available branch to put the opening stock
-                var branch = (await _unitOfWork.Repository<Branch>().GetAsync(b => b.CompanyId == companyId)).FirstOrDefault();
+                // Use InitialBranchId or find first available branch
+                Branch? branch = null;
+                if (dto.InitialBranchId.HasValue)
+                {
+                    branch = await _unitOfWork.Repository<Branch>().GetByIdAsync(dto.InitialBranchId.Value);
+                }
+                
+                if (branch == null)
+                {
+                    branch = (await _unitOfWork.Repository<Branch>().GetAsync(b => b.CompanyId == companyId)).FirstOrDefault();
+                }
                 
                 if (branch != null)
                 {

@@ -25,7 +25,7 @@ namespace AssetManagement.API.Controllers
         [HttpGet]
         public async Task<IActionResult> GetRequests()
         {
-            var requests = await _procurementService.GetPendingRequestsAsync();
+            var requests = await _procurementService.GetAllRequestsAsync();
             return Ok(requests);
         }
 
@@ -53,12 +53,38 @@ namespace AssetManagement.API.Controllers
         }
 
         [HttpPost("{id}/grn")]
-        public async Task<IActionResult> RecordGRN(int id, [FromBody] GRNRequest request)
+        public async Task<IActionResult> RecordGRN(int id, [FromBody] GRNRequest? request)
         {
-            var success = await _procurementService.RecordGRNAsync(id, request.GRNNumber);
-            if (!success) return BadRequest("Unable to record GRN. Ensure request is APPROVED.");
-            return Ok(new { Message = "Inventory updated successfully from GRN." });
+            try 
+            {
+                var grnNumber = request?.GRNNumber;
+                if (string.IsNullOrEmpty(grnNumber))
+                {
+                    grnNumber = $"DEL-{DateTime.Now.Ticks.ToString().Substring(10)}"; // Automatic Delivery Note
+                }
+                
+                var success = await _procurementService.RecordGRNAsync(id, grnNumber);
+                if (!success) return BadRequest("Unable to record delivery. Ensure request is APPROVED.");
+                return Ok(new { Message = "Inventory updated successfully.", DeliveryNumber = grnNumber });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Message = "Internal Server Error during GRN", Details = ex.Message, Inner = ex.InnerException?.Message });
+            }
         }
+
+        [HttpPost("{id}/decline")]
+        public async Task<IActionResult> DeclineRequest(int id, [FromBody] DeclineRequest? request)
+        {
+            var success = await _procurementService.DeclineRequestAsync(id, request?.Reason ?? "Declined by user");
+            if (!success) return NotFound();
+            return Ok(new { Message = "Request declined successfully." });
+        }
+    }
+
+    public class DeclineRequest
+    {
+        public string? Reason { get; set; }
     }
 
     public class ApprovalRequest
@@ -68,6 +94,6 @@ namespace AssetManagement.API.Controllers
 
     public class GRNRequest
     {
-        public string GRNNumber { get; set; } = string.Empty;
+        public string? GRNNumber { get; set; }
     }
 }
