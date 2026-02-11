@@ -37,7 +37,7 @@ namespace AssetManagement.Application.Services
             ResponsibilityType newType,
             int? targetBranchId,
             int? targetVehicleId,
-            int? targetVendorId,
+            int? targetSupplierId,
             string? notes,
             int userId)
         {
@@ -45,7 +45,7 @@ namespace AssetManagement.Application.Services
             {
                 var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(sparePartId);
 
-                if (part == null || part.IsDeleted)
+                if (part == null || (part.GetType().GetProperty("IsDeleted") != null && (bool)part.GetType().GetProperty("IsDeleted")!.GetValue(part)!))
                     return Result.Fail($"Part {sparePartId} not found");
 
                 var activeRecords = await _unitOfWork.Repository<InventoryResponsibilityRecord>()
@@ -68,7 +68,7 @@ namespace AssetManagement.Application.Services
                     Type = newType,
                     BranchId = targetBranchId,
                     VehicleId = targetVehicleId,
-                    VendorId = targetVendorId,
+                    SupplierId = targetSupplierId,
                     StartDate = DateTime.UtcNow,
                     EndDate = null,
                     Notes = notes,

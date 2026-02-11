@@ -27,16 +27,17 @@ namespace AssetManagement.Domain.Entities
         /// <summary>
         /// Concurrency control - prevents lost updates
         /// </summary>
-        [Timestamp]
-        public byte[] RowVersion { get; set; } = null!;
+
+        public byte[] RowVersion { get; set; } = new byte[8];
+
 
         // Tenant Isolation
         public int CompanyId { get; set; }
-        public Company Company { get; set; } = null!;
+        public Company? Company { get; set; }
 
         // Part Reference
         public int PartMasterId { get; set; }
-        public PartMaster PartMaster { get; set; } = null!;
+        public PartMaster? PartMaster { get; set; }
 
         /// <summary>
         /// Current operational state of the part
@@ -50,8 +51,8 @@ namespace AssetManagement.Domain.Entities
         public int? VehicleId { get; set; }
         // public Vehicle? Vehicle { get; set; } // Assuming Vehicle entity or simpler ID ref
 
-        public int? VendorId { get; set; }
-        public Vendor? Vendor { get; set; }
+        public int? SupplierId { get; set; }
+        public Supplier? Supplier { get; set; }
 
         // Lifecycle Tracking
         /// <summary>

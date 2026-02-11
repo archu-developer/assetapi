@@ -67,13 +67,13 @@ namespace AssetManagement.Domain.Entities
         public DateTime? RefreshTokenExpiryTime { get; set; }
     }
 
-    public class Vendor : BaseEntity
+    public class Supplier : BaseEntity
     {
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
         
         public string Name { get; set; } = string.Empty;
-        public string VendorCode { get; set; } = string.Empty;
+        public string SupplierCode { get; set; } = string.Empty;
         public string ContactPerson { get; set; } = string.Empty;
         public string Phone { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;

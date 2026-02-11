@@ -35,6 +35,50 @@ namespace AssetManagement.Application.Services
         public async Task<SalesInvoice> CreateSalesInvoiceAsync(SalesInvoice invoice)
         {
             invoice.CompanyId = _tenantService.GetCompanyId() ?? 0;
+            
+            // Validate Branch exists
+            var branch = await _unitOfWork.Repository<Branch>().GetByIdAsync(invoice.BranchId);
+            if (branch == null)
+            {
+                throw new InvalidOperationException($"Branch with ID {invoice.BranchId} does not exist.");
+            }
+            
+            // Safe-guard: Ensure Customer exists, else default to Walk-in
+            if (invoice.CustomerId > 0)
+            {
+                var customer = await _unitOfWork.Repository<Customer>().GetByIdAsync(invoice.CustomerId);
+                if (customer == null)
+                {
+                    // If specific ID was requested but not found, create a default Walk-in
+                    var walkIn = new Customer
+                    {
+                        CompanyId = invoice.CompanyId,
+                        Name = "Walk-in Customer",
+                        ContactPerson = "General",
+                        Phone = "0000000000",
+                        Email = "walkin@store.local"
+                    };
+                    await _unitOfWork.Repository<Customer>().AddAsync(walkIn);
+                    await _unitOfWork.CompleteAsync(); // Save to get ID
+                    invoice.CustomerId = walkIn.Id;
+                }
+            }
+            else
+            {
+                // If no customer specified, create walk-in
+                var walkIn = new Customer
+                {
+                    CompanyId = invoice.CompanyId,
+                    Name = "Walk-in Customer",
+                    ContactPerson = "General",
+                    Phone = "0000000000",
+                    Email = "walkin@store.local"
+                };
+                await _unitOfWork.Repository<Customer>().AddAsync(walkIn);
+                await _unitOfWork.CompleteAsync(); // Save to get ID
+                invoice.CustomerId = walkIn.Id;
+            }
+
             invoice.InvoiceNumber = $"INV-{DateTime.UtcNow:yyyyMMdd}-{new Random().Next(1000, 9999)}";
             invoice.InvoiceDate = DateTime.UtcNow;
             
@@ -43,9 +87,17 @@ namespace AssetManagement.Application.Services
             return invoice;
         }
 
+        public async Task<IEnumerable<SalesInvoice>> GetAllInvoicesAsync()
+        {
+            var invoices = await _unitOfWork.Repository<SalesInvoice>().GetAllAsync();
+            return invoices.OrderByDescending(x => x.Id); // Newest first
+        }
+
         public async Task<SalesInvoice?> GetInvoiceByIdAsync(int id)
         {
-            return await _unitOfWork.Repository<SalesInvoice>().GetByIdAsync(id);
+            var invoices = await _unitOfWork.Repository<SalesInvoice>()
+                .GetAsync(i => i.Id == id, includeProperties: "Customer,Branch,LineItems.PartMaster");
+            return invoices.FirstOrDefault();
         }
 
         public async Task<bool> ReservePartsForInvoiceAsync(int invoiceId, Dictionary<int, int> partQuantities)
@@ -64,16 +116,28 @@ namespace AssetManagement.Application.Services
                 var branchStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(bs => bs.PartMasterId == partMasterId && bs.BranchId == invoice.BranchId);
                 var stock = branchStocks.FirstOrDefault();
 
-                if (stock == null || stock.AvailableQuantity < quantityRequested)
-                    return false; 
+                if (stock == null)
+                {
+                    // No stock record exists for this part in this branch
+                    var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(partMasterId);
+                    throw new InvalidOperationException($"No stock found for part '{part?.PartName ?? partMasterId.ToString()}' in the selected branch. Please add stock first.");
+                }
+                
+                if (stock.AvailableQuantity < quantityRequested)
+                {
+                    var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(partMasterId);
+                    throw new InvalidOperationException($"Insufficient stock for part '{part?.PartName ?? partMasterId.ToString()}'. Available: {stock.AvailableQuantity}, Requested: {quantityRequested}");
+                }
 
                 // Move from Available to Reserved
                 stock.AvailableQuantity -= quantityRequested;
                 stock.ReservedQuantity += quantityRequested;
                 
-                // Set/Update Expiry Flag on Stock for quick lookup by background job
-                if (!stock.EarliestReservationExpiry.HasValue || invoice.ReservationExpiryDate < stock.EarliestReservationExpiry)
-                    stock.EarliestReservationExpiry = invoice.ReservationExpiryDate;
+                // Ensure RowVersion is initialized for concurrency control
+                if (stock.RowVersion == null || stock.RowVersion.Length == 0)
+                {
+                    stock.RowVersion = new byte[8];
+                }
 
                 await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
             }
@@ -95,15 +159,34 @@ namespace AssetManagement.Application.Services
                 var branchStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(bs => bs.PartMasterId == item.PartMasterId && bs.BranchId == invoice.BranchId);
                 var stock = branchStocks.FirstOrDefault();
 
-                if (stock == null || stock.ReservedQuantity < item.Quantity)
-                    return false; 
+                if (stock == null)
+                    return false;
+
+                // Determine deduction strategy: Reserved first, then Available
+                int quantityToDeduct = item.Quantity;
+                int reservedDeduction = Math.Min(stock.ReservedQuantity, quantityToDeduct);
+                
+                stock.ReservedQuantity -= reservedDeduction;
+                quantityToDeduct -= reservedDeduction;
+
+                if (quantityToDeduct > 0)
+                {
+                    if (stock.AvailableQuantity < quantityToDeduct)
+                        return false; // Still insufficient total stock
+                    
+                    stock.AvailableQuantity -= quantityToDeduct;
+                }
 
                 // Snapshot WAC to CostAtSale for profit reporting
                 item.CostAtSale = partMaster?.WeightedAverageCost ?? 0;
                 await _unitOfWork.Repository<SalesInvoiceItem>().UpdateAsync(item);
-
-                // Finalize movement out of system
-                stock.ReservedQuantity -= item.Quantity;
+                
+                // Ensure RowVersion is initialized for concurrency control
+                if (stock.RowVersion == null || stock.RowVersion.Length == 0)
+                {
+                    stock.RowVersion = new byte[8];
+                }
+                
                 await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
 
                 // Audit Trail
@@ -114,9 +197,12 @@ namespace AssetManagement.Application.Services
                     PartMasterId = item.PartMasterId,
                     SalesInvoiceId = invoiceId,
                     Quantity = -item.Quantity, 
-                    Type = TransactionType.SalesCustomerOutgoing,
+                    Type = TransactionType.Sale, // Updated Enum
                     TransactionDate = DateTime.UtcNow,
-                    Remarks = $"Finalized Sale on Invoice {invoice.InvoiceNumber}. Cost snapshot: {item.CostAtSale}"
+                    Remarks = $"Finalized Sale on Invoice {invoice.InvoiceNumber}. Cost snapshot: {item.CostAtSale}",
+                    UnitCost = item.CostAtSale,
+                    UnitPrice = item.UnitPrice,
+                    CreatedById = 0 // Needs User Context
                 };
                 await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
             }
@@ -161,9 +247,6 @@ namespace AssetManagement.Application.Services
             }
 
             await _unitOfWork.CompleteAsync();
-            
-            // Clean up EarliestReservationExpiry flag on stocks that no longer have reservations
-            // (Simplified: real worker would recalculate or reset)
             return true;
         }
 
@@ -172,20 +255,20 @@ namespace AssetManagement.Application.Services
             return await _unitOfWork.Repository<StockTransaction>().GetAllAsync();
         }
 
-        public async Task<ServiceJobCard> CreateJobCardAsync(ServiceJobCard jobCard)
+        public async Task<ServiceJob> CreateJobCardAsync(ServiceJob jobCard) // Renamed Type
         {
             jobCard.CompanyId = _tenantService.GetCompanyId() ?? 0;
             jobCard.ReportedDate = DateTime.UtcNow;
             jobCard.Status = JobStatus.Reported;
             
-            await _unitOfWork.Repository<ServiceJobCard>().AddAsync(jobCard);
+            await _unitOfWork.Repository<ServiceJob>().AddAsync(jobCard); // Updated Repo
             await _unitOfWork.CompleteAsync();
             return jobCard;
         }
 
         public async Task<bool> ConsumePartsForJobCardAsync(int jobCardId, Dictionary<int, int> partQuantities)
         {
-            var jobCard = await _unitOfWork.Repository<ServiceJobCard>().GetByIdAsync(jobCardId);
+            var jobCard = await _unitOfWork.Repository<ServiceJob>().GetByIdAsync(jobCardId); // Updated Repo
             if (jobCard == null) return false;
 
             foreach (var kvp in partQuantities)
@@ -206,26 +289,29 @@ namespace AssetManagement.Application.Services
                 stock.AvailableQuantity -= quantityRequested;
                 await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
 
-                var jobPart = new JobCardPart
+                var jobPart = new ServiceJobItem // Renamed Type
                 {
-                    ServiceJobCardId = jobCardId,
+                    ServiceJobId = jobCardId, // Updated Prop
                     PartMasterId = partMasterId,
                     Quantity = quantityRequested,
-                    UnitPrice = partMaster?.BaseSellingPrice ?? 0,
+                    UnitPrice = partMaster?.SellingPrice ?? 0, // Updated Prop
                     CostAtUsage = currentCost
                 };
-                await _unitOfWork.Repository<JobCardPart>().AddAsync(jobPart);
+                await _unitOfWork.Repository<ServiceJobItem>().AddAsync(jobPart); // Updated Repo
 
                 var transaction = new StockTransaction
                 {
                     CompanyId = jobCard.CompanyId,
                     BranchId = jobCard.BranchId,
                     PartMasterId = partMasterId,
-                    ServiceJobCardId = jobCardId,
+                    ServiceJobId = jobCardId, // Updated Prop
                     Quantity = -quantityRequested,
-                    Type = TransactionType.ServiceUsageOutgoing,
+                    Type = TransactionType.ServiceConsumption, // Updated Enum
                     TransactionDate = DateTime.UtcNow,
-                    Remarks = $"Consumed for Job Card {jobCard.Id}. Cost snapshot: {currentCost}"
+                    Remarks = $"Consumed for Job Card {jobCard.Id}. Cost snapshot: {currentCost}",
+                    UnitCost = currentCost, // Added
+                    UnitPrice = partMaster?.SellingPrice ?? 0, // Added
+                    CreatedById = 0
                 };
                 await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
             }
@@ -236,14 +322,14 @@ namespace AssetManagement.Application.Services
 
         public async Task<bool> ResolveJobCardAsync(int jobCardId, string resolutionDetails)
         {
-            var jobCard = await _unitOfWork.Repository<ServiceJobCard>().GetByIdAsync(jobCardId);
+            var jobCard = await _unitOfWork.Repository<ServiceJob>().GetByIdAsync(jobCardId); // Updated Repo
             if (jobCard == null) return false;
 
             jobCard.Status = JobStatus.Completed;
             jobCard.CompletedDate = DateTime.UtcNow;
             jobCard.WorkDone = resolutionDetails;
             
-            await _unitOfWork.Repository<ServiceJobCard>().UpdateAsync(jobCard);
+            await _unitOfWork.Repository<ServiceJob>().UpdateAsync(jobCard); // Updated Repo
             await _unitOfWork.CompleteAsync();
             return true;
         }
@@ -276,16 +362,19 @@ namespace AssetManagement.Application.Services
                 await _unitOfWork.Repository<BranchStock>().UpdateAsync(stock);
             }
 
-            // 3. Audit Trail (Internal movement to defective)
+            // 3. Audit Trail
             var transaction = new StockTransaction
             {
                 CompanyId = companyId,
                 BranchId = invoice.BranchId,
                 PartMasterId = partMasterId,
                 Quantity = quantity, 
-                Type = TransactionType.WarrantyReturnIncoming,
+                Type = TransactionType.Return, // Updated Enum: Return
                 TransactionDate = DateTime.UtcNow,
-                Remarks = $"Warranty Return from Invoice {invoice.InvoiceNumber}. NO COST RECALC."
+                Remarks = $"Warranty Return from Invoice {invoice.InvoiceNumber}. NO COST RECALC.",
+                UnitCost = 0, // No cost change logic for now
+                UnitPrice = 0,
+                CreatedById = 0
             };
             await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
 
@@ -318,9 +407,12 @@ namespace AssetManagement.Application.Services
                 BranchId = invoice.BranchId,
                 PartMasterId = replacementPartMasterId,
                 Quantity = -quantity,
-                Type = TransactionType.StockAdjustmentNegative,
+                Type = TransactionType.Adjustment, // Updated Enum: Adjustment
                 TransactionDate = DateTime.UtcNow,
-                Remarks = $"Warranty Replacement for Claim {claimId}. NO COST RECALC."
+                Remarks = $"Warranty Replacement for Claim {claimId}. NO COST RECALC.",
+                UnitCost = 0,
+                UnitPrice = 0,
+                CreatedById = 0
             };
             await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
 

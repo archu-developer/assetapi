@@ -12,6 +12,7 @@ namespace AssetManagement.Application.Interfaces
         
         // Sales Management
         Task<SalesInvoice> CreateSalesInvoiceAsync(SalesInvoice invoice);
+        Task<IEnumerable<SalesInvoice>> GetAllInvoicesAsync();
         Task<SalesInvoice?> GetInvoiceByIdAsync(int id);
         
         // Operations & Stock Control
@@ -21,9 +22,9 @@ namespace AssetManagement.Application.Interfaces
         Task<IEnumerable<StockTransaction>> GetRecentTransactionsAsync();
 
         // Job Card & Service
-        Task<ServiceJobCard> CreateJobCardAsync(ServiceJobCard jobCard);
-        Task<bool> ConsumePartsForJobCardAsync(int jobCardId, Dictionary<int, int> partQuantities);
-        Task<bool> ResolveJobCardAsync(int jobCardId, string resolutionDetails);
+        Task<ServiceJob> CreateJobCardAsync(ServiceJob jobCard);
+        Task<bool> ConsumePartsForJobCardAsync(int jobId, Dictionary<int, int> partQuantities);
+        Task<bool> ResolveJobCardAsync(int jobId, string resolutionDetails);
 
         // Warranty & Defective Parts
         Task<bool> LogWarrantyReturnAsync(int originalInvoiceId, int partMasterId, int quantity, string reason);
