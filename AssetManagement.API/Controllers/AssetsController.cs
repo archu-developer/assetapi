@@ -43,6 +43,15 @@ namespace AssetManagement.API.Controllers
             return Ok(asset);
         }
 
+        [HttpGet("id/{id}")]
+        public async Task<ActionResult<Asset>> GetAssetById(int id)
+        {
+            var asset = await _assetService.GetAssetByIdAsync(id);
+            if (asset == null)
+                return NotFound();
+            return Ok(asset);
+        }
+
         // POST api/assets/procure/{requestId}
         [HttpPost("procure/{requestId}")]
         public async Task<ActionResult<List<Asset>>> CreateFromProcurement(int requestId, [FromBody] List<AssetCreationDto> assets)

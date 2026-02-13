@@ -10,6 +10,7 @@ namespace AssetManagement.Application.Interfaces
         Task<List<Asset>> CreateAssetsFromProcurementAsync(int procurementRequestId, List<AssetCreationDto> assets, int receivedById);
         Task TransferAssetsAsync(AssetTransferDto transferDto, int performedById);
         Task<Asset?> GetAssetByCodeAsync(string assetCode);
+        Task<Asset?> GetAssetByIdAsync(int id);
         Task<List<Asset>> GetAssetsAsync(int? locationType, int? locationId);
         Task<IEnumerable<Asset>> GetExpiringAssetsAsync(int days);
     }

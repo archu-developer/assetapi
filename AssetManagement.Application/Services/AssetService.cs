@@ -318,10 +318,18 @@ namespace AssetManagement.Application.Services
             await _unitOfWork.CompleteAsync();
         }
 
+        public async Task<Asset?> GetAssetByIdAsync(int id)
+        {
+            var assets = await _unitOfWork.Repository<Asset>()
+                .GetAsync(a => a.Id == id, false, "PartMaster,ProcurementRequest,Movements");
+            
+            return assets.FirstOrDefault();
+        }
+
         public async Task<Asset?> GetAssetByCodeAsync(string assetCode)
         {
             var assets = await _unitOfWork.Repository<Asset>()
-                .GetAsync(a => a.AssetCode == assetCode, false, "PartMaster,Movements");
+                .GetAsync(a => a.AssetCode == assetCode, false, "PartMaster,ProcurementRequest,Movements");
             return assets.FirstOrDefault();
         }
 
