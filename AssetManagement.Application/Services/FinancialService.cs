@@ -92,9 +92,9 @@ namespace AssetManagement.Application.Services
                 {
                     assetList.Add(new { 
                         AssetId = part.Id,
-                        AssetCode = part.PartCode,
+                        AssetCode = part.PartNumber,
                         Name = part.PartName,
-                        OriginalCost = part.BaseCost,
+                        OriginalCost = part.WeightedAverageCost,
                         CurrentValue = part.WeightedAverageCost,
                         TotalValue = partValuation,
                         StockLevel = partQty
