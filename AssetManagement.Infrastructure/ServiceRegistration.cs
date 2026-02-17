@@ -23,6 +23,7 @@ namespace AssetManagement.Infrastructure
             services.AddScoped<ITenantService, TenantService>();
             services.AddScoped<IProcurementService, Application.Services.ProcurementService>();
             services.AddScoped<IPartMovementService, Application.Services.PartMovementService>();
+            services.AddScoped<IAssetService, Application.Services.AssetService>();
             services.AddScoped<IInventoryAuditService, Application.Services.InventoryAuditService>();
             services.AddScoped<IFinancialService, Application.Services.FinancialService>();
             services.AddScoped<IIntelligenceService, Application.Services.InventoryIntelligenceService>();

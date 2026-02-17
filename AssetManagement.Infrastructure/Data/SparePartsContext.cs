@@ -46,6 +46,11 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<StockTransaction> StockTransactions { get; set; }
         public DbSet<ServiceJob> ServiceJobs { get; set; }
         public DbSet<ServiceJobItem> ServiceJobItems { get; set; }
+        
+        // Asset Tracking
+        public DbSet<Asset> Assets { get; set; }
+        public DbSet<AssetMovement> AssetMovements { get; set; }
+
         public DbSet<WarrantyClaim> WarrantyClaims { get; set; }
         public DbSet<Settlement> Settlements { get; set; }
 
@@ -146,6 +151,23 @@ namespace AssetManagement.Infrastructure.Data
                 .WithMany(d => d.Branches)
                 .HasForeignKey(b => b.DistrictId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // Asset Management Configuration
+            modelBuilder.Entity<Asset>().HasQueryFilter(a => a.CompanyId == _tenantService.GetCompanyId() && !a.IsDeleted);
+            modelBuilder.Entity<AssetMovement>().HasQueryFilter(m => m.CompanyId == _tenantService.GetCompanyId() && !m.IsDeleted);
+
+            modelBuilder.Entity<Asset>()
+                .HasIndex(a => new { a.CompanyId, a.SerialNumber }) // Unique per tenant
+                .IsUnique();
+            
+            modelBuilder.Entity<Asset>()
+                .HasIndex(a => new { a.CompanyId, a.AssetCode }) // Index for search, maybe unique too? Let's keep it indexed for now.
+                .IsUnique();
+
+            modelBuilder.Entity<AssetMovement>()
+                .HasOne(m => m.Asset)
+                .WithMany(a => a.Movements)
+                .HasForeignKey(m => m.AssetId);
         }
     }
 }
