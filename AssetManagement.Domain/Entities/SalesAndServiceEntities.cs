@@ -140,6 +140,12 @@ namespace AssetManagement.Domain.Entities
 
         public ICollection<ServiceJobItem> UsedParts { get; set; } = new List<ServiceJobItem>();
         public ICollection<StockTransaction> PartTransactions { get; set; } = new List<StockTransaction>();
+
+        [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+        public string? VehicleNumberInput { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+        public string? VehicleModelInput { get; set; }
     }
 
     public class ServiceJobItem : BaseEntity // Renamed from JobCardPart

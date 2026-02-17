@@ -257,6 +257,33 @@ namespace AssetManagement.Application.Services
 
         public async Task<ServiceJob> CreateJobCardAsync(ServiceJob jobCard) // Renamed Type
         {
+            // Handle Vehicle Input (Text Box Scenario)
+            if (jobCard.VehicleId == 0 && !string.IsNullOrEmpty(jobCard.VehicleNumberInput) && jobCard.CustomerId > 0)
+            {
+                var existingVehicles = await _unitOfWork.Repository<Vehicle>().GetAsync(v => v.VehicleNumber == jobCard.VehicleNumberInput && v.CustomerId == jobCard.CustomerId);
+                var vehicle = existingVehicles.FirstOrDefault();
+
+                if (vehicle != null)
+                {
+                    jobCard.VehicleId = vehicle.Id;
+                }
+                else
+                {
+                    // Create new vehicle
+                    var newVehicle = new Vehicle
+                    {
+                        CustomerId = jobCard.CustomerId,
+                        VehicleNumber = jobCard.VehicleNumberInput,
+                        Model = jobCard.VehicleModelInput ?? "Unknown Model",
+                        ChassisNumber = "N/A",
+                        EngineNumber = "N/A"
+                    };
+                    await _unitOfWork.Repository<Vehicle>().AddAsync(newVehicle);
+                    await _unitOfWork.CompleteAsync();
+                    jobCard.VehicleId = newVehicle.Id;
+                }
+            }
+
             jobCard.CompanyId = _tenantService.GetCompanyId() ?? 0;
             jobCard.ReportedDate = DateTime.UtcNow;
             jobCard.Status = JobStatus.Reported;
