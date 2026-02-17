@@ -3,6 +3,7 @@ using AssetManagement.API.Middleware;
 using AssetManagement.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,7 +23,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("CorsPolicy",
-        b => b.WithOrigins("http://localhost:7777")
+        b => b.WithOrigins("http://localhost:7777", "https://assetmgapi.conprgtech.com")
               .AllowAnyMethod()
               .AllowAnyHeader()
               .AllowCredentials());
@@ -77,24 +78,20 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-    // Ensure DB Created and Seeded
-    // Temporarily disabled to isolate startup issue
-    using (var scope = app.Services.CreateScope())
+// Ensure DB Created and Seeded
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+    try 
     {
-        var services = scope.ServiceProvider;
-        try 
-        {
-            var context = services.GetRequiredService<AssetManagement.Infrastructure.Data.SparePartsContext>();
-            AssetManagement.Infrastructure.Data.DbInitializer.Initialize(context);
-        }
-        catch (Exception ex)
-        {
-            var logger = services.GetRequiredService<ILogger<Program>>();
-            logger.LogError(ex, "An error occurred while seeding the database.");
-            // Also log to console for visibility
-            Console.WriteLine($"[ERROR] Database Seeding Failed: {ex.Message}");
-        }
+        var context = services.GetRequiredService<AssetManagement.Infrastructure.Data.SparePartsContext>();
+        AssetManagement.Infrastructure.Data.DbInitializer.Initialize(context);
     }
+    catch (Exception ex)
+    {
+        var logger = services.GetRequiredService<ILogger<Program>>();
+        logger.LogError(ex, "An error occurred while seeding the database.");
+    }
+}
 
 app.Run("http://localhost:8888");
-
