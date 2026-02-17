@@ -14,7 +14,7 @@ namespace AssetManagement.Application.Interfaces
         Task<T> AddAsync(T entity);
         Task UpdateAsync(T entity);
         Task DeleteAsync(T entity);
-        Task<int> CountAsync(Expression<Func<T, bool>> predicate);
+        Task<int> CountAsync(Expression<Func<T, bool>> predicate, bool ignoreQueryFilters = false);
     }
 }
 
