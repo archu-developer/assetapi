@@ -77,27 +77,48 @@ namespace AssetManagement.Application.Services
             var stocks = await _unitOfWork.Repository<BranchStock>().GetAllAsync();
             var totalQty = stocks.Sum(s => s.AvailableQuantity + s.ReservedQuantity);
             
-            // Total Inventory Valuation
-            decimal totalValuation = 0;
+            // 2. Fetch Parts and calculate valuations
             var parts = await _unitOfWork.Repository<PartMaster>().GetAllAsync();
+            decimal totalValuation = 0;
+            var assetList = new List<object>();
+
             foreach(var part in parts)
             {
                 int partQty = stocks.Where(s => s.PartMasterId == part.Id).Sum(s => s.AvailableQuantity + s.ReservedQuantity);
-                totalValuation += partQty * part.WeightedAverageCost;
+                decimal partValuation = partQty * part.WeightedAverageCost;
+                totalValuation += partValuation;
+
+                if (partQty > 0)
+                {
+                    assetList.Add(new { 
+                        AssetId = part.Id,
+                        AssetCode = part.PartCode,
+                        Name = part.PartName,
+                        OriginalCost = part.BaseCost,
+                        CurrentValue = part.WeightedAverageCost,
+                        TotalValue = partValuation,
+                        StockLevel = partQty
+                    });
+                }
             }
 
-            // 2. Sales Stats - Fetch Paid Invoices
+            // Top 5 Assets by Valuation
+            var topAssets = assetList
+                .OrderByDescending(a => (decimal)((dynamic)a).TotalValue)
+                .Take(5)
+                .ToList();
+
+            // 3. Sales Stats - Fetch Paid Invoices
             var paidInvoices = await _unitOfWork.Repository<SalesInvoice>()
                 .GetAsync(i => i.Status == InvoiceStatus.Paid, includeProperties: "LineItems");
 
             var totalRevenue = paidInvoices.Sum(i => i.TotalAmount);
             var totalUnitsSold = paidInvoices.SelectMany(i => i.LineItems).Sum(item => item.Quantity);
 
-            // 3. Revenue Chart (Last 7 Days)
+            // 4. Revenue Chart (Last 7 Days)
             var endDate = DateTime.UtcNow.Date;
-            var startDate = endDate.AddDays(-6); // Last 7 days including today
+            var startDate = endDate.AddDays(-6); 
 
-            // Prepare empty dictionary for all dates
             var chartPoints = new List<object>();
             for (var day = startDate; day <= endDate; day = day.AddDays(1))
             {
@@ -108,17 +129,20 @@ namespace AssetManagement.Application.Services
                 chartPoints.Add(new { Date = day.ToString("MMM dd"), Revenue = revenue });
             }
 
-            var lowStockCount = stocks.Count(s => s.AvailableQuantity < 10);
+            decimal avgCost = totalQty > 0 ? parts.Where(p => parts.Any(part => stocks.Any(s => s.PartMasterId == part.Id))).Average(p => p.WeightedAverageCost) : 0;
+            // More resilient average cost calculation across all held stock
+            decimal totalUnitAvgCost = totalQty > 0 ? totalValuation / totalQty : 0;
 
             return new
             {
                 TotalUnitsInStock = totalQty,
-                NetworkValuation = totalValuation,
-                BranchCount = stocks.Select(s => s.BranchId).Distinct().Count(),
+                NetworkValuation = totalValuation, // totalCapitalEngaged
                 TotalRevenue = totalRevenue,
                 TotalUnitsSold = totalUnitsSold,
                 RevenueChart = chartPoints,
-                LowStockCount = lowStockCount
+                AvgWeightedCost = totalUnitAvgCost,
+                TopAssets = topAssets,
+                BranchCount = stocks.Select(s => s.BranchId).Distinct().Count()
             };
         }
 
