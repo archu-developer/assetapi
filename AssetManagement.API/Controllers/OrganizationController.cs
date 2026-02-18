@@ -13,7 +13,7 @@ namespace AssetManagement.API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    [Authorize]
+    // [Authorize]
     public class OrganizationController : ControllerBase
     {
         private readonly IUnitOfWork _unitOfWork;

@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace AssetManagement.API.Controllers
 {
-    [Authorize]
+    // [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class AssetsController : ControllerBase

@@ -22,6 +22,7 @@ namespace AssetManagement.Application.Interfaces
         Task<IEnumerable<StockTransaction>> GetRecentTransactionsAsync();
 
         // Job Card & Service
+        Task<IEnumerable<ServiceJob>> GetAllJobCardsAsync();
         Task<ServiceJob> CreateJobCardAsync(ServiceJob jobCard);
         Task<bool> ConsumePartsForJobCardAsync(int jobId, Dictionary<int, int> partQuantities);
         Task<bool> ResolveJobCardAsync(int jobId, string resolutionDetails);

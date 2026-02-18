@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using AssetManagement.Application.Interfaces;
 using AssetManagement.Domain.Entities;
@@ -7,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace AssetManagement.API.Controllers
 {
-    [Authorize]
+    // [Authorize]
     [ApiController]
     [Route("api/sales-service")]
     public class SalesAndServiceController : ControllerBase
@@ -79,9 +80,56 @@ namespace AssetManagement.API.Controllers
         }
 
         // Service & Job Cards
-        [HttpPost("job-cards")]
-        public async Task<IActionResult> CreateJobCard(ServiceJob job)
+        [HttpGet("job-cards")]
+        public async Task<IActionResult> GetJobCards()
         {
+            try
+            {
+                var jobs = await _salesAndService.GetAllJobCardsAsync();
+                var jobDtos = jobs.Select(j => new AssetManagement.Application.DTOs.Sales.JobCardDto
+                {
+                    Id = j.Id,
+                    BranchId = j.BranchId,
+                    BranchName = j.Branch?.Name ?? "Unknown",
+                    CustomerId = j.CustomerId,
+                    CustomerName = j.Customer?.Name ?? "Unknown",
+                    VehicleId = j.VehicleId ?? 0,
+                    VehicleNumber = j.Vehicle?.VehicleNumber ?? j.VehicleNumberInput ?? "N/A",
+                    VehicleModel = j.Vehicle?.Model ?? j.VehicleModelInput ?? "N/A",
+                    Complaint = j.Complaint,
+                    Diagnosis = j.Diagnosis,
+                    WorkDone = j.WorkDone,
+                    ReportedDate = j.ReportedDate,
+                    Status = j.Status.ToString(),
+                    LaborCharges = j.LaborCharges,
+                    PartsTotal = j.PartsTotal,
+                    PromisedDate = j.PromisedDate,
+                    CompletedDate = j.CompletedDate
+                }).ToList();
+                return Ok(jobDtos);
+            }
+            catch (System.Exception ex)
+            {
+                return StatusCode(500, new { Message = ex.Message, StackTrace = ex.StackTrace, Details = "Failed to retrieve job cards." });
+            }
+        }
+
+        [HttpPost("job-cards")]
+        public async Task<IActionResult> CreateJobCard([FromBody] AssetManagement.Application.DTOs.Sales.CreateJobCardDto jobDto)
+        {
+            var job = new ServiceJob
+            {
+                BranchId = jobDto.BranchId,
+                CustomerId = jobDto.CustomerId,
+                VehicleId = jobDto.VehicleId,
+                VehicleNumberInput = jobDto.VehicleNumberInput,
+                VehicleModelInput = jobDto.VehicleModelInput,
+                Complaint = jobDto.Complaint,
+                Diagnosis = jobDto.Diagnosis,
+                ReportedDate = jobDto.ReportedDate,
+                Status = (ServiceJobStatus)jobDto.Status
+            };
+
             var result = await _salesAndService.CreateJobCardAsync(job);
             return Ok(result);
         }

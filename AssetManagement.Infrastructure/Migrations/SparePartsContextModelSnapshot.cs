@@ -1338,8 +1338,17 @@ namespace AssetManagement.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("AssetId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("BranchId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<int>("ClaimType")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ClosedDate")
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("CompanyId")
                         .HasColumnType("INTEGER");
@@ -1363,6 +1372,9 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<string>("Diagnosis")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("FailureCategory")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("INTEGER");
 
@@ -1378,13 +1390,26 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<decimal>("PartsTotal")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PhysicalCondition")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("PromisedDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProtocolNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("ReportedDate")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("TechnicianId")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("VehicleId")
@@ -1394,6 +1419,8 @@ namespace AssetManagement.Infrastructure.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssetId");
 
                     b.HasIndex("BranchId");
 
@@ -1449,6 +1476,49 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("ServiceJobId");
 
                     b.ToTable("ServiceJobItems");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.ServiceJobLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ChangedDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("NewStatus")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("OldStatus")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Remarks")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ServiceJobId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceJobId");
+
+                    b.ToTable("ServiceJobLogs");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Settlement", b =>
@@ -2257,6 +2327,10 @@ namespace AssetManagement.Infrastructure.Migrations
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.ServiceJob", b =>
                 {
+                    b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
+                        .WithMany()
+                        .HasForeignKey("AssetId");
+
                     b.HasOne("AssetManagement.Domain.Entities.Branch", "Branch")
                         .WithMany()
                         .HasForeignKey("BranchId")
@@ -2280,6 +2354,8 @@ namespace AssetManagement.Infrastructure.Migrations
                         .HasForeignKey("VehicleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Asset");
 
                     b.Navigation("Branch");
 
@@ -2305,6 +2381,17 @@ namespace AssetManagement.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("PartMaster");
+
+                    b.Navigation("ServiceJob");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.ServiceJobLog", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.ServiceJob", "ServiceJob")
+                        .WithMany("Logs")
+                        .HasForeignKey("ServiceJobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("ServiceJob");
                 });
@@ -2540,6 +2627,8 @@ namespace AssetManagement.Infrastructure.Migrations
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.ServiceJob", b =>
                 {
+                    b.Navigation("Logs");
+
                     b.Navigation("PartTransactions");
 
                     b.Navigation("UsedParts");
