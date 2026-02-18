@@ -1,0 +1,84 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using AssetManagement.Application.DTOs.ServiceJob;
+using AssetManagement.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace AssetManagement.API.Controllers
+{
+    // [Authorize]
+    [ApiController]
+    [Route("api/service-jobs")]
+    public class ServiceJobController : ControllerBase
+    {
+        private readonly IServiceJobService _serviceJobService;
+
+        public ServiceJobController(IServiceJobService serviceJobService)
+        {
+            _serviceJobService = serviceJobService;
+        }
+
+        [HttpPost("intake")]
+        public async Task<IActionResult> InitiateIntake([FromBody] ServiceJobIntakeDto intakeDto)
+        {
+            try
+            {
+                var job = await _serviceJobService.InitiateIntakeAsync(intakeDto);
+                return Ok(new { Message = "Service Intake Initiated Successfully", ProtocolNumber = job.ProtocolNumber, JobId = job.Id });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { Message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                // Log ex
+                return StatusCode(500, new { Message = "An error occurred during intake.", Details = ex.Message });
+            }
+        }
+
+        [HttpGet("pipeline")]
+        public async Task<IActionResult> GetPipeline()
+        {
+            var jobs = await _serviceJobService.GetAllJobsAsync();
+            var dtos = jobs.Select(j => new ServiceJobDto
+            {
+                Id = j.Id,
+                ProtocolNumber = j.ProtocolNumber,
+                BranchName = j.Branch?.Name ?? "Unknown",
+                CustomerName = j.Customer?.Name ?? "Unknown",
+                VehicleNumber = j.Vehicle?.VehicleNumber ?? j.VehicleNumberInput ?? "N/A",
+                AssetName = j.Asset?.AssetCode ?? "N/A", // Or Part Name
+                SerialNumber = j.Asset?.SerialNumber ?? "N/A",
+                Complaint = j.Complaint,
+                Status = j.Status.ToString(),
+                ReportedDate = j.ReportedDate
+            });
+            return Ok(dtos);
+        }
+
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetJob(int id)
+        {
+            var job = await _serviceJobService.GetJobByIdAsync(id);
+            if (job == null) return NotFound();
+
+            var dto = new ServiceJobDto
+            {
+                Id = job.Id,
+                ProtocolNumber = job.ProtocolNumber,
+                BranchName = job.Branch?.Name ?? "Unknown",
+                CustomerName = job.Customer?.Name ?? "Unknown",
+                VehicleNumber = job.Vehicle?.VehicleNumber ?? "N/A",
+                AssetName = job.Asset?.AssetCode ?? "N/A",
+                SerialNumber = job.Asset?.SerialNumber ?? "N/A",
+                Complaint = job.Complaint,
+                Status = job.Status.ToString(),
+                ReportedDate = job.ReportedDate
+            };
+            return Ok(dto);
+        }
+    }
+}

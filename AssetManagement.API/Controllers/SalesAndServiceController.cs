@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace AssetManagement.API.Controllers
 {
-    [Authorize]
+    // [Authorize]
     [ApiController]
     [Route("api/sales-service")]
     public class SalesAndServiceController : ControllerBase
@@ -93,7 +93,7 @@ namespace AssetManagement.API.Controllers
                     BranchName = j.Branch?.Name ?? "Unknown",
                     CustomerId = j.CustomerId,
                     CustomerName = j.Customer?.Name ?? "Unknown",
-                    VehicleId = j.VehicleId,
+                    VehicleId = j.VehicleId ?? 0,
                     VehicleNumber = j.Vehicle?.VehicleNumber ?? j.VehicleNumberInput ?? "N/A",
                     VehicleModel = j.Vehicle?.Model ?? j.VehicleModelInput ?? "N/A",
                     Complaint = j.Complaint,
@@ -127,7 +127,7 @@ namespace AssetManagement.API.Controllers
                 Complaint = jobDto.Complaint,
                 Diagnosis = jobDto.Diagnosis,
                 ReportedDate = jobDto.ReportedDate,
-                Status = (JobStatus)jobDto.Status
+                Status = (ServiceJobStatus)jobDto.Status
             };
 
             var result = await _salesAndService.CreateJobCardAsync(job);

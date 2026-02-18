@@ -293,8 +293,12 @@ namespace AssetManagement.Application.Services
 
             jobCard.CompanyId = _tenantService.GetCompanyId() ?? 0;
             jobCard.ReportedDate = DateTime.UtcNow;
-            jobCard.Status = JobStatus.Reported;
+            jobCard.Status = ServiceJobStatus.Requested; // Updated Enum
             
+            // Generate Protocol Number
+            var jobCount = await _unitOfWork.Repository<ServiceJob>().CountAsync(j => true, ignoreQueryFilters: true); 
+            jobCard.ProtocolNumber = $"SJ-{jobCount + 1:D5}";
+
             await _unitOfWork.Repository<ServiceJob>().AddAsync(jobCard); // Updated Repo
             await _unitOfWork.CompleteAsync();
             return jobCard;
@@ -359,7 +363,7 @@ namespace AssetManagement.Application.Services
             var jobCard = await _unitOfWork.Repository<ServiceJob>().GetByIdAsync(jobCardId); // Updated Repo
             if (jobCard == null) return false;
 
-            jobCard.Status = JobStatus.Completed;
+            jobCard.Status = ServiceJobStatus.Completed; // Updated Enum
             jobCard.CompletedDate = DateTime.UtcNow;
             jobCard.WorkDone = resolutionDetails;
             

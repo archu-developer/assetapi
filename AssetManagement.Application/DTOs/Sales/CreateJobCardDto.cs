@@ -11,7 +11,7 @@ namespace AssetManagement.Application.DTOs.Sales
         [Required]
         public int CustomerId { get; set; }
 
-        public int VehicleId { get; set; }
+        public int? VehicleId { get; set; }
 
         public string? VehicleNumberInput { get; set; }
 

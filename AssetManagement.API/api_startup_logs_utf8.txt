@@ -1,0 +1,22 @@
+﻿MSBUILD : error MSB1009: Project file does not exist.
+Switch: AssetManagement.API/AssetManagement.API.csproj
+dotnet : 
+At line:1 char:76
++ ... net.exe /T; dotnet 
+run --project AssetManagem
+ent.API/AssetManagement. 
+...
++                 ~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo        
+      : NotSpecified: (:  
+  String) [], RemoteExc   
+ eption
+    + FullyQualifiedError 
+   Id : NativeCommandErr  
+  or
+ 
+The build failed. Fix the 
+build errors and run 
+again.

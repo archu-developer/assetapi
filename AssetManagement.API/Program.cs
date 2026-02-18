@@ -1,6 +1,9 @@
 using System.Text;
 using AssetManagement.API.Middleware;
+using Microsoft.EntityFrameworkCore;
 using AssetManagement.Infrastructure;
+using AssetManagement.Infrastructure.Data;
+
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.Extensions.Configuration;
@@ -85,13 +88,23 @@ using (var scope = app.Services.CreateScope())
     try 
     {
         var context = services.GetRequiredService<AssetManagement.Infrastructure.Data.SparePartsContext>();
-        AssetManagement.Infrastructure.Data.DbInitializer.Initialize(context);
+        Console.WriteLine($"[INFO] Connection String: {context.Database.GetDbConnection().ConnectionString}");
+        // Console.WriteLine("[INFO] Step 0: Deleting existing DB (Fresh Start)...");
+        // context.Database.EnsureDeleted();
+        Console.WriteLine("[INFO] Step 1: Migration Started.");
+        context.Database.Migrate();
+        Console.WriteLine("[INFO] Step 2: Migration Finished.");
+        // Console.WriteLine("[INFO] Step 3: Initialization Started.");
+        // AssetManagement.Infrastructure.Data.DbInitializer.Initialize(context);
+        // Console.WriteLine("[INFO] Step 4: Initialization Finished.");
     }
     catch (Exception ex)
     {
         var logger = services.GetRequiredService<ILogger<Program>>();
+        Console.WriteLine($"[ERROR] DB Initialization failed: {ex.Message}");
+        Console.WriteLine(ex.StackTrace);
         logger.LogError(ex, "An error occurred while seeding the database.");
     }
 }
 
-app.Run("http://localhost:8888");
+app.Run();

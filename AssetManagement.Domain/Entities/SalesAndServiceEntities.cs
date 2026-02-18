@@ -107,9 +107,38 @@ namespace AssetManagement.Domain.Entities
 
     // StockTransaction moved to StockTransaction.cs
 
-    public enum JobStatus { Reported, InProgress, AwaitingParts, Completed, Delivered, Cancelled }
+    public enum ServiceJobStatus
+    {
+        Requested,
+        Received,
+        Inspecting,
+        Approved,
+        Rejected,
+        Replaced,
+        Scrapped,
+        Returned,
+        Completed // For legacy support
+    }
 
-    public class ServiceJob : BaseEntity // Renamed from ServiceJobCard
+    public enum ClaimType
+    {
+        Inspection,
+        Warranty,
+        Insurance,
+        Paid
+    }
+
+    public enum FailureCategory
+    {
+        WearAndTear,
+        ManufacturingDefect,
+        AccidentalDamage,
+        SoftwareIssue,
+        ElectricalFailure,
+        Other
+    }
+
+    public class ServiceJob : BaseEntity 
     {
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
@@ -117,29 +146,49 @@ namespace AssetManagement.Domain.Entities
         public int BranchId { get; set; }
         public Branch Branch { get; set; } = null!;
 
+        [Required]
+        [MaxLength(20)]
+        public string ProtocolNumber { get; set; } = string.Empty; // Auto-generated: SJ-0001
+        
         public int CustomerId { get; set; }
         public Customer Customer { get; set; } = null!;
 
-        public int VehicleId { get; set; }
+        public int? VehicleId { get; set; }
         public Vehicle Vehicle { get; set; } = null!;
+
+        public int? AssetId { get; set; } // The serialized part being serviced
+        public Asset? Asset { get; set; }
 
         [Required]
         public string Complaint { get; set; } = string.Empty;
         
+        public FailureCategory FailureCategory { get; set; }
+
+        [MaxLength(200)]
+        public string PhysicalCondition { get; set; } = string.Empty;
+
+        public ClaimType ClaimType { get; set; }
+
         public string? Diagnosis { get; set; }
         public string? WorkDone { get; set; }
         
         public DateTime ReportedDate { get; set; }
-        public JobStatus Status { get; set; } = JobStatus.Reported;
+        public DateTime? ClosedDate { get; set; }
+
+        public ServiceJobStatus Status { get; set; } = ServiceJobStatus.Requested;
         
+        // Costs & Timeline
         public decimal LaborCharges { get; set; }
         public decimal PartsTotal { get; set; }
         
         public DateTime? PromisedDate { get; set; }
         public DateTime? CompletedDate { get; set; }
 
+        public int? TechnicianId { get; set; }
+
         public ICollection<ServiceJobItem> UsedParts { get; set; } = new List<ServiceJobItem>();
         public ICollection<StockTransaction> PartTransactions { get; set; } = new List<StockTransaction>();
+        public ICollection<ServiceJobLog> Logs { get; set; } = new List<ServiceJobLog>();
 
         [System.ComponentModel.DataAnnotations.Schema.NotMapped]
         public string? VehicleNumberInput { get; set; }
@@ -148,7 +197,19 @@ namespace AssetManagement.Domain.Entities
         public string? VehicleModelInput { get; set; }
     }
 
-    public class ServiceJobItem : BaseEntity // Renamed from JobCardPart
+    public class ServiceJobLog : BaseEntity
+    {
+        public int ServiceJobId { get; set; }
+        public ServiceJob ServiceJob { get; set; } = null!;
+
+        public ServiceJobStatus OldStatus { get; set; }
+        public ServiceJobStatus NewStatus { get; set; }
+
+        public string? Remarks { get; set; }
+        public DateTime ChangedDate { get; set; } = DateTime.UtcNow;
+    }
+
+    public class ServiceJobItem : BaseEntity 
     {
         public int ServiceJobId { get; set; }
         public ServiceJob ServiceJob { get; set; } = null!;
@@ -158,7 +219,7 @@ namespace AssetManagement.Domain.Entities
 
         public int Quantity { get; set; }
         public decimal UnitPrice { get; set; }
-        public decimal CostAtUsage { get; set; } // Financial Snapshot
+        public decimal CostAtUsage { get; set; } 
     }
 
     public class WarrantyClaim : BaseEntity

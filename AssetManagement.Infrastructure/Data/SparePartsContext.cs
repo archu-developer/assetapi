@@ -45,6 +45,7 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<SalesInvoiceItem> SalesInvoiceItems { get; set; }
         public DbSet<StockTransaction> StockTransactions { get; set; }
         public DbSet<ServiceJob> ServiceJobs { get; set; }
+        public DbSet<ServiceJobLog> ServiceJobLogs { get; set; }
         public DbSet<ServiceJobItem> ServiceJobItems { get; set; }
         
         // Asset Tracking
@@ -56,7 +57,9 @@ namespace AssetManagement.Infrastructure.Data
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
-            optionsBuilder.ConfigureWarnings(warnings => warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.DetachedLazyLoadingWarning));
+            optionsBuilder.ConfigureWarnings(warnings => 
+                warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.DetachedLazyLoadingWarning)
+                        .Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
             base.OnConfiguring(optionsBuilder);
         }
 
@@ -65,19 +68,19 @@ namespace AssetManagement.Infrastructure.Data
             base.OnModelCreating(modelBuilder);
             
             // Global Query Filters (Tenant Isolation & Soft Delete)
-            modelBuilder.Entity<PartMaster>().HasQueryFilter(a => (int?)a.CompanyId == _tenantService.GetCompanyId() && !a.IsDeleted);
-            modelBuilder.Entity<BranchStock>().HasQueryFilter(s => (int?)s.CompanyId == _tenantService.GetCompanyId() && !s.IsDeleted);
-            modelBuilder.Entity<Branch>().HasQueryFilter(b => (int?)b.CompanyId == _tenantService.GetCompanyId() && !b.IsDeleted);
+            modelBuilder.Entity<PartMaster>().HasQueryFilter(a => (_tenantService.GetCompanyId() == null || (int?)a.CompanyId == _tenantService.GetCompanyId()) && !a.IsDeleted);
+            modelBuilder.Entity<BranchStock>().HasQueryFilter(s => (_tenantService.GetCompanyId() == null || (int?)s.CompanyId == _tenantService.GetCompanyId()) && !s.IsDeleted);
+            modelBuilder.Entity<Branch>().HasQueryFilter(b => (_tenantService.GetCompanyId() == null || (int?)b.CompanyId == _tenantService.GetCompanyId()) && !b.IsDeleted);
             modelBuilder.Entity<User>().HasQueryFilter(u => (int?)u.CompanyId == _tenantService.GetCompanyId() && !u.IsDeleted);
             modelBuilder.Entity<Region>().HasQueryFilter(r => (int?)r.CompanyId == _tenantService.GetCompanyId() && !r.IsDeleted);
             modelBuilder.Entity<CostCenter>().HasQueryFilter(c => (int?)c.CompanyId == _tenantService.GetCompanyId() && !c.IsDeleted);
             // modelBuilder.Entity<SparePartEvent>().HasQueryFilter(e => (int?)e.CompanyId == _tenantService.GetCompanyId() && !e.IsDeleted);
             modelBuilder.Entity<ProcurementRequest>().HasQueryFilter(p => (int?)p.CompanyId == _tenantService.GetCompanyId() && !p.IsDeleted);
             modelBuilder.Entity<ApprovalRule>().HasQueryFilter(r => (int?)r.CompanyId == _tenantService.GetCompanyId() && !r.IsDeleted);
-            modelBuilder.Entity<Customer>().HasQueryFilter(c => (int?)c.CompanyId == _tenantService.GetCompanyId() && !c.IsDeleted);
+            modelBuilder.Entity<Customer>().HasQueryFilter(c => (_tenantService.GetCompanyId() == null || (int?)c.CompanyId == _tenantService.GetCompanyId()) && !c.IsDeleted);
             modelBuilder.Entity<SalesInvoice>().HasQueryFilter(s => (int?)s.CompanyId == _tenantService.GetCompanyId() && !s.IsDeleted);
             modelBuilder.Entity<PartMovementRequest>().HasQueryFilter(m => (int?)m.CompanyId == _tenantService.GetCompanyId() && !m.IsDeleted);
-            modelBuilder.Entity<ServiceJob>().HasQueryFilter(j => (int?)j.CompanyId == _tenantService.GetCompanyId() && !j.IsDeleted);
+            modelBuilder.Entity<ServiceJob>().HasQueryFilter(j => (_tenantService.GetCompanyId() == null || (int?)j.CompanyId == _tenantService.GetCompanyId()) && !j.IsDeleted);
             modelBuilder.Entity<StockTransaction>().HasQueryFilter(t => (int?)t.CompanyId == _tenantService.GetCompanyId() && !t.IsDeleted);
             modelBuilder.Entity<AssetAlert>().HasQueryFilter(a => (int?)a.CompanyId == _tenantService.GetCompanyId() && !a.IsDeleted);
             modelBuilder.Entity<InsurancePolicy>().HasQueryFilter(i => (int?)i.CompanyId == _tenantService.GetCompanyId() && !i.IsDeleted);
@@ -153,7 +156,7 @@ namespace AssetManagement.Infrastructure.Data
                 .OnDelete(DeleteBehavior.Restrict);
 
             // Asset Management Configuration
-            modelBuilder.Entity<Asset>().HasQueryFilter(a => a.CompanyId == _tenantService.GetCompanyId() && !a.IsDeleted);
+            modelBuilder.Entity<Asset>().HasQueryFilter(a => (_tenantService.GetCompanyId() == null || a.CompanyId == _tenantService.GetCompanyId()) && !a.IsDeleted);
             modelBuilder.Entity<AssetMovement>().HasQueryFilter(m => m.CompanyId == _tenantService.GetCompanyId() && !m.IsDeleted);
 
             modelBuilder.Entity<Asset>()

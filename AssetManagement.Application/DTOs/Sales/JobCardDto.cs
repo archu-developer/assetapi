@@ -11,7 +11,7 @@ namespace AssetManagement.Application.DTOs.Sales
         public int CustomerId { get; set; }
         public string CustomerName { get; set; } = string.Empty;
 
-        public int VehicleId { get; set; }
+        public int? VehicleId { get; set; }
         public string VehicleNumber { get; set; } = string.Empty;
         public string VehicleModel { get; set; } = string.Empty;
 
