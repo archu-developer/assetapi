@@ -11,7 +11,8 @@ namespace AssetManagement.Domain.Entities
         Employee = 3,
         Vendor = 4,
         Scrap = 5,
-        Customer = 6 // Only if sold, but tracking usually stops there or moves to "Sold" status
+        Customer = 6,
+        ServiceCenter = 7 // Central Service Center
     }
 
     public enum AssetStatus
@@ -21,7 +22,8 @@ namespace AssetManagement.Domain.Entities
         Assigned = 3,
         Repair = 4,
         Scrap = 5,
-        Sold = 6
+        Sold = 6,
+        UnderInspection = 7 // At Service Center for intake/claim
     }
 
     public class Asset : BaseEntity

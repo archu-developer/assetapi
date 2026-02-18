@@ -12,7 +12,7 @@ namespace AssetManagement.API.Controllers
 {
     [Route("api/inventory")]
     [ApiController]
-    [Authorize]
+    // [Authorize]
     public class InventoryController : ControllerBase
     {
         private readonly IUnitOfWork _unitOfWork;

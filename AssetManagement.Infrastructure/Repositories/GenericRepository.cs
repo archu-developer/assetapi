@@ -46,7 +46,12 @@ namespace AssetManagement.Infrastructure.Repositories
                 }
             }
 
-            return await query.Where(predicate).ToListAsync();
+            if (predicate != null)
+            {
+                query = query.Where(predicate);
+            }
+
+            return await query.ToListAsync();
         }
 
         public async Task<T> AddAsync(T entity)
