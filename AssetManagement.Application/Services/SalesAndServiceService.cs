@@ -255,6 +255,13 @@ namespace AssetManagement.Application.Services
             return await _unitOfWork.Repository<StockTransaction>().GetAllAsync();
         }
 
+        public async Task<IEnumerable<ServiceJob>> GetAllJobCardsAsync()
+        {
+            var jobs = await _unitOfWork.Repository<ServiceJob>()
+                .GetAsync(null, includeProperties: "Customer,Vehicle,Branch");
+            return jobs.OrderByDescending(j => j.ReportedDate);
+        }
+
         public async Task<ServiceJob> CreateJobCardAsync(ServiceJob jobCard) // Renamed Type
         {
             // Handle Vehicle Input (Text Box Scenario)
