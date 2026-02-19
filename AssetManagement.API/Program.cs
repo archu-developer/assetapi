@@ -26,7 +26,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("CorsPolicy",
-        b => b.WithOrigins("http://localhost:7777", "https://assetmgapi.conprgtech.com")
+        b => b.WithOrigins("http://localhost:7777", "https://assetmg.conprgtech.com")
               .AllowAnyMethod()
               .AllowAnyHeader()
               .AllowCredentials());
