@@ -46,7 +46,12 @@ namespace AssetManagement.Infrastructure.Repositories
                 }
             }
 
-            return await query.Where(predicate).ToListAsync();
+            if (predicate != null)
+            {
+                query = query.Where(predicate);
+            }
+
+            return await query.ToListAsync();
         }
 
         public async Task<T> AddAsync(T entity)
@@ -67,9 +72,14 @@ namespace AssetManagement.Infrastructure.Repositories
             await Task.CompletedTask;
         }
 
-        public async Task<int> CountAsync(Expression<Func<T, bool>> predicate)
+        public async Task<int> CountAsync(Expression<Func<T, bool>> predicate, bool ignoreQueryFilters = false)
         {
-            return await _context.Set<T>().CountAsync(predicate);
+            IQueryable<T> query = _context.Set<T>().AsQueryable();
+            if (ignoreQueryFilters)
+            {
+                query = query.IgnoreQueryFilters();
+            }
+            return await query.CountAsync(predicate);
         }
     }
 }

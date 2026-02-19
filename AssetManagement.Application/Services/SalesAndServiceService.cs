@@ -255,12 +255,50 @@ namespace AssetManagement.Application.Services
             return await _unitOfWork.Repository<StockTransaction>().GetAllAsync();
         }
 
+        public async Task<IEnumerable<ServiceJob>> GetAllJobCardsAsync()
+        {
+            var jobs = await _unitOfWork.Repository<ServiceJob>()
+                .GetAsync(null, includeProperties: "Customer,Vehicle,Branch");
+            return jobs.OrderByDescending(j => j.ReportedDate);
+        }
+
         public async Task<ServiceJob> CreateJobCardAsync(ServiceJob jobCard) // Renamed Type
         {
+            // Handle Vehicle Input (Text Box Scenario)
+            if (jobCard.VehicleId == 0 && !string.IsNullOrEmpty(jobCard.VehicleNumberInput) && jobCard.CustomerId > 0)
+            {
+                var existingVehicles = await _unitOfWork.Repository<Vehicle>().GetAsync(v => v.VehicleNumber == jobCard.VehicleNumberInput && v.CustomerId == jobCard.CustomerId);
+                var vehicle = existingVehicles.FirstOrDefault();
+
+                if (vehicle != null)
+                {
+                    jobCard.VehicleId = vehicle.Id;
+                }
+                else
+                {
+                    // Create new vehicle
+                    var newVehicle = new Vehicle
+                    {
+                        CustomerId = jobCard.CustomerId,
+                        VehicleNumber = jobCard.VehicleNumberInput,
+                        Model = jobCard.VehicleModelInput ?? "Unknown Model",
+                        ChassisNumber = "N/A",
+                        EngineNumber = "N/A"
+                    };
+                    await _unitOfWork.Repository<Vehicle>().AddAsync(newVehicle);
+                    await _unitOfWork.CompleteAsync();
+                    jobCard.VehicleId = newVehicle.Id;
+                }
+            }
+
             jobCard.CompanyId = _tenantService.GetCompanyId() ?? 0;
             jobCard.ReportedDate = DateTime.UtcNow;
-            jobCard.Status = JobStatus.Reported;
+            jobCard.Status = ServiceJobStatus.Requested; // Updated Enum
             
+            // Generate Protocol Number
+            var jobCount = await _unitOfWork.Repository<ServiceJob>().CountAsync(j => true, ignoreQueryFilters: true); 
+            jobCard.ProtocolNumber = $"SJ-{jobCount + 1:D5}";
+
             await _unitOfWork.Repository<ServiceJob>().AddAsync(jobCard); // Updated Repo
             await _unitOfWork.CompleteAsync();
             return jobCard;
@@ -325,7 +363,7 @@ namespace AssetManagement.Application.Services
             var jobCard = await _unitOfWork.Repository<ServiceJob>().GetByIdAsync(jobCardId); // Updated Repo
             if (jobCard == null) return false;
 
-            jobCard.Status = JobStatus.Completed;
+            jobCard.Status = ServiceJobStatus.Completed; // Updated Enum
             jobCard.CompletedDate = DateTime.UtcNow;
             jobCard.WorkDone = resolutionDetails;
             

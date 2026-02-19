@@ -60,5 +60,3 @@ xunit.runner.json
 *.exe
 
 # AppSettings secrets
-appsettings.json
-appsettings.Development.json

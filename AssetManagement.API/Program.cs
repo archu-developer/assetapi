@@ -1,8 +1,12 @@
 using System.Text;
 using AssetManagement.API.Middleware;
+using Microsoft.EntityFrameworkCore;
 using AssetManagement.Infrastructure;
+using AssetManagement.Infrastructure.Data;
+
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,7 +26,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("CorsPolicy",
-        b => b.WithOrigins("http://localhost:7777")
+        b => b.WithOrigins("http://localhost:7777", "https://assetmg.conprgtech.com")
               .AllowAnyMethod()
               .AllowAnyHeader()
               .AllowCredentials());
@@ -77,24 +81,30 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-    // Ensure DB Created and Seeded
-    // Temporarily disabled to isolate startup issue
-    using (var scope = app.Services.CreateScope())
+// Ensure DB Created and Seeded
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+    try 
     {
-        var services = scope.ServiceProvider;
-        try 
-        {
-            var context = services.GetRequiredService<AssetManagement.Infrastructure.Data.SparePartsContext>();
-            AssetManagement.Infrastructure.Data.DbInitializer.Initialize(context);
-        }
-        catch (Exception ex)
-        {
-            var logger = services.GetRequiredService<ILogger<Program>>();
-            logger.LogError(ex, "An error occurred while seeding the database.");
-            // Also log to console for visibility
-            Console.WriteLine($"[ERROR] Database Seeding Failed: {ex.Message}");
-        }
+        var context = services.GetRequiredService<AssetManagement.Infrastructure.Data.SparePartsContext>();
+        Console.WriteLine($"[INFO] Connection String: {context.Database.GetDbConnection().ConnectionString}");
+        // Console.WriteLine("[INFO] Step 0: Deleting existing DB (Fresh Start)...");
+        // context.Database.EnsureDeleted();
+        Console.WriteLine("[INFO] Step 1: Migration Started.");
+        context.Database.Migrate();
+        Console.WriteLine("[INFO] Step 2: Migration Finished.");
+        // Console.WriteLine("[INFO] Step 3: Initialization Started.");
+        // AssetManagement.Infrastructure.Data.DbInitializer.Initialize(context);
+        // Console.WriteLine("[INFO] Step 4: Initialization Finished.");
     }
+    catch (Exception ex)
+    {
+        var logger = services.GetRequiredService<ILogger<Program>>();
+        Console.WriteLine($"[ERROR] DB Initialization failed: {ex.Message}");
+        Console.WriteLine(ex.StackTrace);
+        logger.LogError(ex, "An error occurred while seeding the database.");
+    }
+}
 
-app.Run("http://localhost:8888");
-
+app.Run();
