@@ -1412,7 +1412,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<int?>("TechnicianId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("VehicleId")
+                    b.Property<int?>("VehicleId")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("WorkDone")
@@ -2351,9 +2351,7 @@ namespace AssetManagement.Infrastructure.Migrations
 
                     b.HasOne("AssetManagement.Domain.Entities.Vehicle", "Vehicle")
                         .WithMany("ServiceHistory")
-                        .HasForeignKey("VehicleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("VehicleId");
 
                     b.Navigation("Asset");
 
