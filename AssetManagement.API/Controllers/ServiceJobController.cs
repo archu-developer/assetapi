@@ -65,18 +65,35 @@ namespace AssetManagement.API.Controllers
             var job = await _serviceJobService.GetJobByIdAsync(id);
             if (job == null) return NotFound();
 
-            var dto = new ServiceJobDto
+            var dto = new ServiceJobDetailDto
             {
                 Id = job.Id,
                 ProtocolNumber = job.ProtocolNumber,
                 BranchName = job.Branch?.Name ?? "Unknown",
                 CustomerName = job.Customer?.Name ?? "Unknown",
-                VehicleNumber = job.Vehicle?.VehicleNumber ?? "N/A",
-                AssetName = job.Asset?.AssetCode ?? "N/A",
+                VehicleNumber = job.Vehicle?.VehicleNumber ?? job.VehicleNumberInput ?? "N/A",
+                AssetCode = job.Asset?.AssetCode ?? "N/A",
                 SerialNumber = job.Asset?.SerialNumber ?? "N/A",
                 Complaint = job.Complaint,
+                FailureCategory = job.FailureCategory.ToString(),
+                PhysicalCondition = job.PhysicalCondition,
+                Diagnosis = job.Diagnosis,
+                WorkDone = job.WorkDone,
+                ClaimType = job.ClaimType.ToString(),
                 Status = job.Status.ToString(),
-                ReportedDate = job.ReportedDate
+                ReportedDate = job.ReportedDate,
+                PromisedDate = job.PromisedDate,
+                CompletedDate = job.CompletedDate,
+                ClosedDate = job.ClosedDate,
+                LaborCharges = job.LaborCharges,
+                PartsTotal = job.PartsTotal,
+                Logs = job.Logs?.OrderByDescending(l => l.ChangedDate).Select(l => new ServiceJobLogDto
+                {
+                    OldStatus = l.OldStatus.ToString(),
+                    NewStatus = l.NewStatus.ToString(),
+                    Remarks = l.Remarks,
+                    ChangedDate = l.ChangedDate
+                }).ToList() ?? new()
             };
             return Ok(dto);
         }
