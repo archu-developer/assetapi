@@ -55,7 +55,7 @@ namespace AssetManagement.Application.Services
                 CompanyId = companyId,
                 BranchId = intakeDto.BranchId,
                 CustomerId = intakeDto.CustomerId,
-                VehicleId = intakeDto.VehicleId,
+                VehicleId = intakeDto.VehicleId is null or 0 ? null : intakeDto.VehicleId,
                 AssetId = intakeDto.AssetId,
                 ProtocolNumber = protocolNumber,
                 Complaint = intakeDto.Complaint,
