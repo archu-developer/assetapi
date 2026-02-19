@@ -84,26 +84,31 @@ namespace AssetManagement.Infrastructure.Data
                     context.SaveChanges();
                 }
 
-                // 9. User
-                var user = new User 
-                { 
-                    Username = "admin", 
-                    Email = "admin@gmail.com", 
-                    PasswordHash = "l8lOvl12ejU7d/PAzi1Cl0Hy6MmUc8PBUOL6o9FMnaY=", // Password: Pa$$w0rd
-                    RoleId = platformRole.Id, 
-                    CompanyId = company.Id,
-                    Scope = "GLOBAL"
-                };
-                if (!context.Users.Any(u => u.Username == "admin"))
-                {
-                    context.Users.Add(user);
-                    context.SaveChanges();
-                }
+                // 9. User - moved seeding outside company check below
             }
 
             if (company == null)
             {
                company = context.Companies.First();
+            }
+
+            // Seed admin user independently - must use IgnoreQueryFilters() because
+            // the User entity has a strict query filter on CompanyId that returns null
+            // during startup (no HTTP context), which causes .Any() to always return false.
+            var adminRole = context.Roles.IgnoreQueryFilters().FirstOrDefault(r => r.Name == "PlatformAdmin");
+            if (adminRole != null && !context.Users.IgnoreQueryFilters().Any(u => u.Email == "admin@gmail.com"))
+            {
+                var user = new User 
+                { 
+                    Username = "admin", 
+                    Email = "admin@gmail.com", 
+                    PasswordHash = "l8lOvl12ejU7d/PAzi1Cl0Hy6MmUc8PBUOL6o9FMnaY=", // Password: Pa$$w0rd
+                    RoleId = adminRole.Id, 
+                    CompanyId = company.Id,
+                    Scope = "GLOBAL"
+                };
+                context.Users.Add(user);
+                context.SaveChanges();
             }
 
             // 10. Part Category & Part Master
