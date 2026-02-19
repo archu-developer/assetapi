@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using AssetManagement.Domain.Entities;
 
 namespace AssetManagement.Application.DTOs.ServiceJob
@@ -33,6 +34,44 @@ namespace AssetManagement.Application.DTOs.ServiceJob
         public string Status { get; set; } = string.Empty;
         
         public DateTime ReportedDate { get; set; }
+    }
+
+    public class ServiceJobDetailDto
+    {
+        public int Id { get; set; }
+        public string ProtocolNumber { get; set; } = string.Empty;
+
+        // Location & People
+        public string BranchName { get; set; } = string.Empty;
+        public string CustomerName { get; set; } = string.Empty;
+        public string VehicleNumber { get; set; } = string.Empty;
+
+        // Asset Info
+        public string AssetCode { get; set; } = string.Empty;
+        public string SerialNumber { get; set; } = string.Empty;
+
+        // Complaint & Diagnosis
+        public string Complaint { get; set; } = string.Empty;
+        public string FailureCategory { get; set; } = string.Empty;
+        public string PhysicalCondition { get; set; } = string.Empty;
+        public string? Diagnosis { get; set; }
+        public string? WorkDone { get; set; }
+        public string ClaimType { get; set; } = string.Empty;
+
+        // Status & Dates
+        public string Status { get; set; } = string.Empty;
+        public DateTime ReportedDate { get; set; }
+        public DateTime? PromisedDate { get; set; }
+        public DateTime? CompletedDate { get; set; }
+        public DateTime? ClosedDate { get; set; }
+
+        // Costs
+        public decimal LaborCharges { get; set; }
+        public decimal PartsTotal { get; set; }
+        public decimal TotalCost => LaborCharges + PartsTotal;
+
+        // Audit Trail
+        public List<ServiceJobLogDto> Logs { get; set; } = new();
     }
 
     public class ServiceJobLogDto

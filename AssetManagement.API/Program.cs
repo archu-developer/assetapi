@@ -94,9 +94,9 @@ using (var scope = app.Services.CreateScope())
         Console.WriteLine("[INFO] Step 1: Migration Started.");
         context.Database.Migrate();
         Console.WriteLine("[INFO] Step 2: Migration Finished.");
-        // Console.WriteLine("[INFO] Step 3: Initialization Started.");
-        // AssetManagement.Infrastructure.Data.DbInitializer.Initialize(context);
-        // Console.WriteLine("[INFO] Step 4: Initialization Finished.");
+        Console.WriteLine("[INFO] Step 3: Initialization Started.");
+        AssetManagement.Infrastructure.Data.DbInitializer.Initialize(context);
+        Console.WriteLine("[INFO] Step 4: Initialization Finished.");
     }
     catch (Exception ex)
     {
