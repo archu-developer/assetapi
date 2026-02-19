@@ -88,8 +88,8 @@ namespace AssetManagement.Infrastructure.Data
                 var user = new User 
                 { 
                     Username = "admin", 
-                    Email = "admin@portal.local", 
-                    PasswordHash = "XohImNooBHFR0OVvjcYpJ3NgPQ1qq73WKhHvch0VQtg=", // Password: password
+                    Email = "admin@gmail.com", 
+                    PasswordHash = "l8lOvl12ejU7d/PAzi1Cl0Hy6MmUc8PBUOL6o9FMnaY=", // Password: Pa$$w0rd
                     RoleId = platformRole.Id, 
                     CompanyId = company.Id,
                     Scope = "GLOBAL"
