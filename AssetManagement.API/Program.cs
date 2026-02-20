@@ -95,7 +95,9 @@ using (var scope = app.Services.CreateScope())
         context.Database.Migrate();
         Console.WriteLine("[INFO] Step 2: Migration Finished.");
         Console.WriteLine("[INFO] Step 3: Initialization Started.");
-        AssetManagement.Infrastructure.Data.DbInitializer.Initialize(context);
+        bool forceSeed = builder.Configuration["FORCE_SEED"] == "true";
+        if (forceSeed) Console.WriteLine("[WARNING] FORCE_SEED is enabled. Re-seeding database...");
+        AssetManagement.Infrastructure.Data.DbInitializer.Initialize(context, forceSeed);
         Console.WriteLine("[INFO] Step 4: Initialization Finished.");
     }
     catch (Exception ex)
