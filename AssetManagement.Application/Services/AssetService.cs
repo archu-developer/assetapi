@@ -377,5 +377,27 @@ namespace AssetManagement.Application.Services
             
             return assets;
         }
+
+        public async Task<Asset> UpdateAssetAsync(int id, UpdateAssetDto dto)
+        {
+            var asset = await _unitOfWork.Repository<Asset>().GetByIdAsync(id);
+            if (asset == null)
+                throw new Exception($"Asset with ID {id} not found.");
+
+            // Update Fields
+            asset.WarrantyProvider = dto.WarrantyProvider;
+            asset.WarrantyStartDate = dto.WarrantyStartDate;
+            asset.WarrantyEndDate = dto.WarrantyEndDate;
+
+            asset.InsuranceProvider = dto.InsuranceProvider;
+            asset.InsurancePolicyNumber = dto.InsurancePolicyNumber;
+            asset.InsuranceStartDate = dto.InsuranceStartDate;
+            asset.InsuranceEndDate = dto.InsuranceEndDate;
+
+            await _unitOfWork.Repository<Asset>().UpdateAsync(asset);
+            await _unitOfWork.CompleteAsync();
+
+            return asset;
+        }
     }
 }
