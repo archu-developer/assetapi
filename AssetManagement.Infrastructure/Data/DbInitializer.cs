@@ -1,6 +1,7 @@
 using AssetManagement.Domain.Entities;
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 
 namespace AssetManagement.Infrastructure.Data
@@ -11,157 +12,258 @@ namespace AssetManagement.Infrastructure.Data
         {
             // Apply any pending migrations
             context.Database.Migrate();
-            Company company = null;
 
+            // Clear existing data (handled by EnsureDeleted in Program.cs for a hard reset, 
+            // but for safety in Initialize we check if data exists if not forced)
+            if (context.Companies.Any()) return;
 
-            // Look for any Companies.
-            if (!context.Companies.Any())
+            // 1. Roles
+            var roles = new Role[]
             {
-                // 1. Roles
-                if (!context.Roles.Any())
-                {
-                    var roles = new Role[]
-                    {
-                        new Role { Name = "PlatformAdmin", Description = "Global Platform Administrator", AccessLevel = 100 },
-                        new Role { Name = "CompanyAdmin", Description = "Distributor Level Administrator", AccessLevel = 80 },
-                        new Role { Name = "BranchManager", Description = "Branch / Store Manager", AccessLevel = 50 },
-                        new Role { Name = "StoreKeeper", Description = "Inventory In-charge", AccessLevel = 30 },
-                        new Role { Name = "Technician", Description = "Service Center Mechanic", AccessLevel = 10 }
-                    };
-                    context.Roles.AddRange(roles);
-                    context.SaveChanges();
-                }
+                new Role { Name = "PlatformAdmin", Description = "Global Platform Administrator", AccessLevel = 100 },
+                new Role { Name = "CompanyAdmin", Description = "Distributor Level Administrator", AccessLevel = 80 },
+                new Role { Name = "BranchManager", Description = "Branch / Store Manager", AccessLevel = 50 },
+                new Role { Name = "StoreKeeper", Description = "Inventory In-charge", AccessLevel = 30 },
+                new Role { Name = "Technician", Description = "Service Center Mechanic", AccessLevel = 10 }
+            };
+            context.Roles.AddRange(roles);
+            context.SaveChanges();
 
-                var platformRole = context.Roles.FirstOrDefault(r => r.Name == "PlatformAdmin");
-                if (platformRole == null)
-                {
-                     // Should not happen if seeding worked, but failsafe
-                     platformRole = new Role { Name = "PlatformAdmin", Description = "Global Platform Administrator", AccessLevel = 100 };
-                     context.Roles.Add(platformRole);
-                     context.SaveChanges();
-                }
+            var adminRole = context.Roles.First(r => r.Name == "PlatformAdmin");
 
-                // 2. Company
-                company = new Company 
+            // 2. Company
+            var company = new Company 
+            { 
+                Name = "RK Bajaj Enterprise Group", 
+                RegistrationNumber = "BAJAJ-IND-001", 
+                Industry = "Automotive", 
+                Domain = "rkbajaj.com" 
+            };
+            context.Companies.Add(company);
+            context.SaveChanges();
+
+            // 3. Admin User
+            var adminUser = new User 
+            { 
+                Username = "admin", 
+                Email = "admin@gmail.com", 
+                PasswordHash = "l8lOvl12ejU7d/PAzi1Cl0Hy6MmUc8PBUOL6o9FMnaY=", // Password: Pa$$w0rd
+                RoleId = adminRole.Id, 
+                CompanyId = company.Id,
+                Scope = "GLOBAL"
+            };
+            context.Users.Add(adminUser);
+            context.SaveChanges();
+
+            // 4. Region & District
+            var region = new Region { Name = "South India", CompanyId = company.Id };
+            context.Regions.Add(region);
+            context.SaveChanges();
+
+            var district = new District { Name = "Tamil Nadu", CompanyId = company.Id, RegionId = region.Id };
+            context.Districts.Add(district);
+            context.SaveChanges();
+
+            // 5. Branches (Organizations)
+            var branchNames = new[] { "Chennai Central", "Madurai Hub", "Trichy Square", "Namakkal Depot", "Vellore Fort" };
+            var branches = new List<Branch>();
+            int bCode = 1;
+            foreach (var name in branchNames)
+            {
+                var b = new Branch 
                 { 
-                    Name = "Default Organization", 
-                    RegistrationNumber = "ORG-001", 
-                    Industry = "General", 
-                    Domain = "portal.local" 
+                    Name = name, 
+                    Code = $"BR-{bCode:D3}", 
+                    Location = name.Split(' ')[0], 
+                    CompanyId = company.Id, 
+                    DistrictId = district.Id,
+                    ContactPerson = "Regional Manager",
+                    PhoneNumber = $"900000000{bCode}",
+                    Email = $"{name.ToLower().Replace(" ", ".")}@rkbajaj.com"
                 };
-                context.Companies.Add(company);
-                context.SaveChanges();
+                branches.Add(b);
+                bCode++;
+            }
+            context.Branches.AddRange(branches);
+            context.SaveChanges();
 
-                // 5. Region & District
-                if (!context.Regions.Any())
+            // 6. Departments
+            foreach (var b in branches)
+            {
+                context.Departments.Add(new Department { Name = "Sales & Service", BranchId = b.Id });
+            }
+            context.SaveChanges();
+
+            // 7. Customers & Vehicles
+            var customers = new List<Customer>();
+            for (int i = 1; i <= 5; i++)
+            {
+                var c = new Customer
                 {
-                    var region = new Region { Name = "Default Region", CompanyId = company.Id };
-                    context.Regions.Add(region);
-                    context.SaveChanges();
-
-                    var district = new District { Name = "Default District", CompanyId = company.Id, RegionId = region.Id };
-                    context.Districts.Add(district);
-                    context.SaveChanges();
-
-                    // 6. Branch
-                    var branch = new Branch 
-                    { 
-                        Name = "Main Branch", 
-                        Code = "BR-001", 
-                        Location = "Headquarters", 
-                        CompanyId = company.Id, 
-                        DistrictId = district.Id,
-                        ContactPerson = "Manager",
-                        PhoneNumber = "1234567890",
-                        Email = "branch@portal.local"
-                    };
-                    context.Branches.Add(branch);
-                    context.SaveChanges();
-
-                    // 7. Department
-                    var dept = new Department { Name = "Procurement", BranchId = branch.Id };
-                    context.Departments.Add(dept);
-                    context.SaveChanges();
-                }
-
-                // 9. User - moved seeding outside company check below
-            }
-
-            if (company == null)
-            {
-               company = context.Companies.First();
-            }
-
-            // Seed admin user independently - must use IgnoreQueryFilters() because
-            // the User entity has a strict query filter on CompanyId that returns null
-            // during startup (no HTTP context), which causes .Any() to always return false.
-            var adminRole = context.Roles.IgnoreQueryFilters().FirstOrDefault(r => r.Name == "PlatformAdmin");
-            if (adminRole != null && !context.Users.IgnoreQueryFilters().Any(u => u.Email == "admin@gmail.com"))
-            {
-                var user = new User 
-                { 
-                    Username = "admin", 
-                    Email = "admin@gmail.com", 
-                    PasswordHash = "l8lOvl12ejU7d/PAzi1Cl0Hy6MmUc8PBUOL6o9FMnaY=", // Password: Pa$$w0rd
-                    RoleId = adminRole.Id, 
                     CompanyId = company.Id,
-                    Scope = "GLOBAL"
+                    Name = $"Customer {i}",
+                    Email = $"customer{i}@gmail.com",
+                    Phone = $"987654321{i-1}",
+                    BillingAddress = $"{i * 10}, Main Street, {branches[i-1].Location}"
                 };
-                context.Users.Add(user);
-                context.SaveChanges();
+                customers.Add(c);
             }
+            context.Customers.AddRange(customers);
+            context.SaveChanges();
 
-            // 10. Part Category & Part Master
-            if (!context.Categories.Any())
+            var vehicles = new List<Vehicle>();
+            for (int i = 0; i < 5; i++)
             {
-                var category = new PartCategory { Name = "Engine Parts", CompanyId = company.Id };
-                context.Categories.Add(category);
-                context.SaveChanges();
+                var v = new Vehicle
+                {
+                    CustomerId = customers[i].Id,
+                    VehicleNumber = $"TN-0{i+1}-BJ-{1234+i}",
+                    Model = i % 2 == 0 ? "Pulsar 150" : "Dominar 400",
+                    ChassisNumber = $"CH-{Guid.NewGuid().ToString().Substring(0, 8).ToUpper()}",
+                    EngineNumber = $"ENG-{Guid.NewGuid().ToString().Substring(0, 8).ToUpper()}"
+                };
+                vehicles.Add(v);
+            }
+            context.Vehicles.AddRange(vehicles);
+            context.SaveChanges();
 
-                var part = new PartMaster
+            // 8. Part Category & Part Masters
+            var category = new PartCategory { Name = "Genuine Spares", CompanyId = company.Id };
+            context.Categories.Add(category);
+            context.SaveChanges();
+
+            var parts = new List<PartMaster>();
+            var partNames = new[] { "Engine Oil 4T", "Brake Pad Front", "Spark Plug", "Chain Kit", "Air Filter" };
+            for (int i = 0; i < 5; i++)
+            {
+                var p = new PartMaster
                 {
                     CompanyId = company.Id,
                     CategoryId = category.Id,
-                    PartNumber = "BK-ENG-001",
-                    PartName = "Engine Block",
-                    Description = "Main Engine Block for Pulsar 150",
-                    CompatibleModels = "Pulsar 150",
-                    SellingPrice = 5000,
-                    WeightedAverageCost = 3500,
+                    PartNumber = $"BJ-PRT-{i+1:D3}",
+                    PartName = partNames[i],
+                    Description = $"{partNames[i]} for Bajaj Motorcycles",
+                    SellingPrice = 500 + (i * 200),
+                    WeightedAverageCost = 350 + (i * 150),
                     IsActive = true
                 };
-                context.PartMasters.Add(part);
-                context.SaveChanges();
+                parts.Add(p);
+            }
+            context.PartMasters.AddRange(parts);
+            context.SaveChanges();
 
-                // 11. Asset
-                var asset = new Asset
+            // 9. Assets (Stock)
+            var assets = new List<Asset>();
+            for (int i = 0; i < 5; i++)
+            {
+                var a = new Asset
                 {
                     CompanyId = company.Id,
-                    AssetCode = "BJ-AST-001",
-                    PartMasterId = part.Id,
-                    SerialNumber = "SN-ENG-12345",
-                    PurchaseDate = DateTime.UtcNow.AddMonths(-6),
+                    AssetCode = $"BJ-AST-{i+1:D6}",
+                    PartMasterId = parts[i].Id,
+                    SerialNumber = $"SN-{Guid.NewGuid().ToString().Substring(0, 10).ToUpper()}",
+                    PurchaseDate = DateTime.UtcNow.AddDays(-i * 10),
                     Status = AssetStatus.InStock,
                     CurrentLocationType = AssetLocationType.Branch,
-                    CurrentLocationId = context.Branches.First().Id
+                    CurrentLocationId = branches[i].Id,
+                    WarrantyProvider = "Bajaj Auto",
+                    WarrantyEndDate = DateTime.UtcNow.AddYears(1),
+                    InsuranceProvider = "Reliance General",
+                    InsurancePolicyNumber = $"POL-{1000 + i}",
+                    InsuranceEndDate = DateTime.UtcNow.AddYears(1)
                 };
-                context.Assets.Add(asset);
-                context.SaveChanges();
+                assets.Add(a);
             }
+            context.Assets.AddRange(assets);
+            context.SaveChanges();
 
-            // 12. Customer
-            if (!context.Customers.Any())
+            // 10. Asset Movements (Transfers)
+            for (int i = 0; i < 5; i++)
             {
-                var customer = new Customer
+                var move = new AssetMovement
                 {
                     CompanyId = company.Id,
-                    Name = "Test Customer",
-                    Email = "test@customer.com",
-                    Phone = "9876543210"
+                    AssetId = assets[i].Id,
+                    FromLocationType = AssetLocationType.Vendor,
+                    FromLocationId = 0,
+                    ToLocationType = AssetLocationType.Branch,
+                    ToLocationId = branches[i].Id,
+                    MovementDate = DateTime.UtcNow.AddDays(-i * 5),
+                    ActionType = AssetMovementAction.Procured,
+                    Remarks = "Initial Induction",
+                    CreatedById = adminUser.Id
                 };
-                context.Customers.Add(customer);
-                context.SaveChanges();
+                context.AssetMovements.Add(move);
             }
+            context.SaveChanges();
+
+            // 11. Procurement Requests
+            for (int i = 0; i < 5; i++)
+            {
+                var req = new ProcurementRequest
+                {
+                    CompanyId = company.Id,
+                    RequestNumber = $"PR-{20260001 + i}",
+                    ItemDescription = parts[i].PartName,
+                    Quantity = 10 + (i * 5),
+                    EstimatedCost = parts[i].WeightedAverageCost * (10 + (i * 5)),
+                    Status = i % 2 == 0 ? "APPROVED" : "PENDING",
+                    RequestedById = adminUser.Id,
+                    PartMasterId = parts[i].Id
+                };
+                context.ProcurementRequests.Add(req);
+            }
+            context.SaveChanges();
+
+            // 12. Service Jobs
+            for (int i = 0; i < 5; i++)
+            {
+                var job = new ServiceJob
+                {
+                    CompanyId = company.Id,
+                    BranchId = branches[i].Id,
+                    ProtocolNumber = $"SJ-{1001 + i}",
+                    CustomerId = customers[i].Id,
+                    VehicleId = vehicles[i].Id,
+                    Complaint = i % 2 == 0 ? "Engine making noise" : "Brakes not effective",
+                    ReportedDate = DateTime.UtcNow.AddDays(-i),
+                    Status = ServiceJobStatus.Requested,
+                    ClaimType = ClaimType.Paid,
+                    PhysicalCondition = "Good"
+                };
+                context.ServiceJobs.Add(job);
+            }
+            context.SaveChanges();
+
+            // 13. Sales Invoices
+            for (int i = 0; i < 5; i++)
+            {
+                var inv = new SalesInvoice
+                {
+                    CompanyId = company.Id,
+                    BranchId = branches[i].Id,
+                    InvoiceNumber = $"INV-{20260001 + i}",
+                    CustomerId = customers[i].Id,
+                    InvoiceDate = DateTime.UtcNow.AddDays(-i),
+                    Status = InvoiceStatus.Paid,
+                    TotalAmount = parts[i].SellingPrice,
+                    TaxAmount = parts[i].SellingPrice * 0.18m
+                };
+                context.SalesInvoices.Add(inv);
+                context.SaveChanges(); // Save to get inv.Id
+
+                var item = new SalesInvoiceItem
+                {
+                    SalesInvoiceId = inv.Id,
+                    PartMasterId = parts[i].Id,
+                    Quantity = 1,
+                    UnitPrice = parts[i].SellingPrice,
+                    TotalLineAmount = parts[i].SellingPrice,
+                    CostAtSale = parts[i].WeightedAverageCost
+                };
+                context.SalesInvoiceItems.Add(item);
+            }
+            context.SaveChanges();
         }
     }
 }
