@@ -34,6 +34,41 @@ namespace AssetManagement.API.Controllers
             return Ok(result);
         }
 
+        [HttpGet("customers/{id}")]
+        public async Task<IActionResult> GetCustomer(int id)
+        {
+            var result = await _salesAndService.GetCustomerByIdAsync(id);
+            if (result == null) return NotFound();
+            return Ok(result);
+        }
+
+        [HttpPut("customers/{id}")]
+        public async Task<IActionResult> UpdateCustomer(int id, Customer customer)
+        {
+            if (id != customer.Id) return BadRequest();
+            var result = await _salesAndService.UpdateCustomerAsync(customer);
+            return Ok(result);
+        }
+
+        [HttpDelete("customers/{id}")]
+        public async Task<IActionResult> DeleteCustomer(int id)
+        {
+            try 
+            {
+                var result = await _salesAndService.DeleteCustomerAsync(id);
+                if (!result) return NotFound();
+                return Ok(new { Message = "Customer deleted successfully" });
+            }
+            catch (System.InvalidOperationException ex)
+            {
+                return BadRequest(new { Message = ex.Message });
+            }
+            catch (System.Exception ex)
+            {
+                return StatusCode(500, new { Message = "An error occurred while deleting the customer.", Details = ex.Message });
+            }
+        }
+
         [HttpPost("invoices")]
         public async Task<IActionResult> CreateInvoice(SalesInvoice invoice)
         {
