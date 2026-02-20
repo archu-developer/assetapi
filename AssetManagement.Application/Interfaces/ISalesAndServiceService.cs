@@ -9,6 +9,9 @@ namespace AssetManagement.Application.Interfaces
         // Customer Management
         Task<Customer> CreateCustomerAsync(Customer customer);
         Task<IEnumerable<Customer>> GetAllCustomersAsync();
+        Task<Customer> GetCustomerByIdAsync(int id);
+        Task<bool> UpdateCustomerAsync(Customer customer);
+        Task<bool> DeleteCustomerAsync(int id);
         
         // Sales Management
         Task<SalesInvoice> CreateSalesInvoiceAsync(SalesInvoice invoice);

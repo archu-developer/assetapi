@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using AssetManagement.Application.DTOs;
@@ -79,6 +80,20 @@ namespace AssetManagement.API.Controllers
                 int userId = 1; 
                 await _assetService.TransferAssetsAsync(transferDto, userId);
                 return Ok(new { message = "Transfer successful" });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpPut("{id}")]
+        public async Task<IActionResult> UpdateAsset(int id, [FromBody] UpdateAssetDto dto)
+        {
+            try
+            {
+                var asset = await _assetService.UpdateAssetAsync(id, dto);
+                return Ok(asset);
             }
             catch (Exception ex)
             {

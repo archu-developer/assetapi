@@ -13,5 +13,6 @@ namespace AssetManagement.Application.Interfaces
         Task<Asset?> GetAssetByIdAsync(int id);
         Task<List<Asset>> GetAssetsAsync(int? locationType, int? locationId);
         Task<IEnumerable<Asset>> GetExpiringAssetsAsync(int days);
+        Task<Asset> UpdateAssetAsync(int id, UpdateAssetDto dto);
     }
 }

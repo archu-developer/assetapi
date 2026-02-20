@@ -29,7 +29,127 @@ namespace AssetManagement.Application.Services
 
         public async Task<IEnumerable<Customer>> GetAllCustomersAsync()
         {
-            return await _unitOfWork.Repository<Customer>().GetAllAsync();
+            var customers = await _unitOfWork.Repository<Customer>().GetAllAsync();
+            return customers.OrderByDescending(c => c.Id);
+        }
+
+        public async Task<Customer> GetCustomerByIdAsync(int id)
+        {
+            return await _unitOfWork.Repository<Customer>().GetByIdAsync(id);
+        }
+
+        public async Task<bool> UpdateCustomerAsync(Customer customer)
+        {
+            var existingCustomer = await _unitOfWork.Repository<Customer>().GetByIdAsync(customer.Id);
+            if (existingCustomer == null) return false;
+
+            // Map updated fields
+            existingCustomer.Name = customer.Name;
+            existingCustomer.Email = customer.Email;
+            existingCustomer.Phone = customer.Phone;
+            existingCustomer.BillingAddress = customer.BillingAddress;
+            // existingCustomer.ContactPerson = customer.ContactPerson; // Add if exposed in UI
+            // existingCustomer.TaxId = customer.TaxId; // Add if exposed in UI
+
+            await _unitOfWork.Repository<Customer>().UpdateAsync(existingCustomer);
+            await _unitOfWork.CompleteAsync();
+            return true;
+        }
+
+        public async Task<bool> DeleteCustomerAsync(int id)
+        {
+            var customer = await _unitOfWork.Repository<Customer>()
+                .GetAsync(c => c.Id == id, includeProperties: "Invoices,Vehicles");
+            var customerEntity = customer.FirstOrDefault();
+            
+            if (customerEntity == null) return false;
+
+            // 1. Delete Sales Invoices and related functional data
+            if (customerEntity.Invoices.Any())
+            {
+                foreach (var invoice in customerEntity.Invoices.ToList())
+                {
+                    // Delete Invoice Items
+                    var items = await _unitOfWork.Repository<SalesInvoiceItem>().GetAsync(i => i.SalesInvoiceId == invoice.Id);
+                    foreach (var item in items.ToList())
+                    {
+                        await _unitOfWork.Repository<SalesInvoiceItem>().DeleteAsync(item);
+                    }
+
+                    // Delete Settlements (Payments)
+                    var settlements = await _unitOfWork.Repository<Settlement>().GetAsync(s => s.SalesInvoiceId == invoice.Id);
+                    foreach (var settlement in settlements.ToList())
+                    {
+                        await _unitOfWork.Repository<Settlement>().DeleteAsync(settlement);
+                    }
+
+                    // Delete Warranty Claims
+                    var claims = await _unitOfWork.Repository<WarrantyClaim>().GetAsync(w => w.OriginalInvoiceId == invoice.Id);
+                    foreach (var claim in claims.ToList())
+                    {
+                        await _unitOfWork.Repository<WarrantyClaim>().DeleteAsync(claim);
+                    }
+
+                    // Delete Stock Transactions linked to this invoice
+                    var transactions = await _unitOfWork.Repository<StockTransaction>().GetAsync(t => t.SalesInvoiceId == invoice.Id);
+                    foreach (var trans in transactions.ToList())
+                    {
+                        await _unitOfWork.Repository<StockTransaction>().DeleteAsync(trans);
+                    }
+
+                    await _unitOfWork.Repository<SalesInvoice>().DeleteAsync(invoice);
+                }
+            }
+
+            // 2. Delete Service History (via Vehicles)
+            if (customerEntity.Vehicles.Any())
+            {
+                var vehicleIds = customerEntity.Vehicles.Select(v => v.Id).ToList();
+                var serviceJobs = await _unitOfWork.Repository<ServiceJob>()
+                    .GetAsync(j => j.VehicleId.HasValue && vehicleIds.Contains(j.VehicleId.Value), includeProperties: "UsedParts,Logs,PartTransactions");
+                
+                foreach (var job in serviceJobs.ToList())
+                {
+                    // Delete Job Items
+                    if (job.UsedParts != null)
+                    {
+                        foreach (var part in job.UsedParts.ToList())
+                        {
+                             await _unitOfWork.Repository<ServiceJobItem>().DeleteAsync(part);
+                        }
+                    }
+
+                    // Delete Logs
+                    if (job.Logs != null)
+                    {
+                        foreach (var log in job.Logs.ToList())
+                        {
+                            await _unitOfWork.Repository<ServiceJobLog>().DeleteAsync(log);
+                        }
+                    }
+
+                    // Delete Stock Transactions linked to this Job
+                    // Note: Included prop might fill this, or check manually if repository didn't include
+                    var jobTransactions = await _unitOfWork.Repository<StockTransaction>().GetAsync(t => t.ServiceJobId == job.Id);
+                    foreach (var trans in jobTransactions.ToList())
+                    {
+                        await _unitOfWork.Repository<StockTransaction>().DeleteAsync(trans);
+                    }
+
+                    await _unitOfWork.Repository<ServiceJob>().DeleteAsync(job);
+                }
+
+                // 3. Delete Vehicles
+                foreach (var vehicle in customerEntity.Vehicles.ToList())
+                {
+                    await _unitOfWork.Repository<Vehicle>().DeleteAsync(vehicle);
+                }
+            }
+            
+            // 4. Delete Customer
+            await _unitOfWork.Repository<Customer>().DeleteAsync(customerEntity);
+            await _unitOfWork.CompleteAsync();
+            return true;
         }
 
         public async Task<SalesInvoice> CreateSalesInvoiceAsync(SalesInvoice invoice)

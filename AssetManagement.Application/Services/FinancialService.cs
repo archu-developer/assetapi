@@ -133,6 +133,14 @@ namespace AssetManagement.Application.Services
             // More resilient average cost calculation across all held stock
             decimal totalUnitAvgCost = totalQty > 0 ? totalValuation / totalQty : 0;
 
+            var lowStockItems = parts.Select(p => new 
+            {
+                p.Id,
+                p.PartNumber,
+                p.PartName,
+                StockLevel = stocks.Where(s => s.PartMasterId == p.Id).Sum(s => s.AvailableQuantity + s.ReservedQuantity)
+            }).Where(p => p.StockLevel < 10).ToList();
+
             return new
             {
                 TotalUnitsInStock = totalQty,
@@ -142,7 +150,9 @@ namespace AssetManagement.Application.Services
                 RevenueChart = chartPoints,
                 AvgWeightedCost = totalUnitAvgCost,
                 TopAssets = topAssets,
-                BranchCount = stocks.Select(s => s.BranchId).Distinct().Count()
+                BranchCount = stocks.Select(s => s.BranchId).Distinct().Count(),
+                LowStockCount = lowStockItems.Count,
+                LowStockItems = lowStockItems
             };
         }
 

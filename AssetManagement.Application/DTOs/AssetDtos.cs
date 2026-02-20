@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AssetManagement.Application.DTOs
 {
@@ -27,5 +28,17 @@ namespace AssetManagement.Application.DTOs
         public int ToLocationId { get; set; } // BranchId, EmployeeId, etc.
         
         public string? Remarks { get; set; }
+    }
+
+    public class UpdateAssetDto
+    {
+        public string? WarrantyProvider { get; set; }
+        public DateTime? WarrantyStartDate { get; set; }
+        public DateTime? WarrantyEndDate { get; set; }
+
+        public string? InsuranceProvider { get; set; }
+        public string? InsurancePolicyNumber { get; set; }
+        public DateTime? InsuranceStartDate { get; set; }
+        public DateTime? InsuranceEndDate { get; set; }
     }
 }
