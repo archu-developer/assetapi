@@ -8,14 +8,13 @@ namespace AssetManagement.Infrastructure.Data
 {
     public static class DbInitializer
     {
-        public static void Initialize(SparePartsContext context)
+        public static void Initialize(SparePartsContext context, bool force = false)
         {
             // Apply any pending migrations
             context.Database.Migrate();
 
-            // Clear existing data (handled by EnsureDeleted in Program.cs for a hard reset, 
-            // but for safety in Initialize we check if data exists if not forced)
-            if (context.Companies.Any()) return;
+            // Check if our specific seed data exists or if forced
+            if (!force && context.Companies.Any(c => c.Name == "RK Bajaj Enterprise Group")) return;
 
             // 1. Roles
             var roles = new Role[]
