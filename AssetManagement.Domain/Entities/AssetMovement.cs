@@ -14,7 +14,8 @@ namespace AssetManagement.Domain.Entities
         Scrapped = 7,
         AuditAdjustment = 8,
         Sold = 9,
-        ServiceIntake = 10 // Branch to Service Center
+        ServiceIntake = 10, // Branch to Service Center
+        Replaced = 11
     }
 
     public class AssetMovement : BaseEntity

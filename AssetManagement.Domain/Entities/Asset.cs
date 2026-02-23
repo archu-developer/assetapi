@@ -23,7 +23,8 @@ namespace AssetManagement.Domain.Entities
         Repair = 4,
         Scrap = 5,
         Sold = 6,
-        UnderInspection = 7 // At Service Center for intake/claim
+        UnderInspection = 7, // At Service Center for intake/claim
+        Replaced = 8
     }
 
     public class Asset : BaseEntity
@@ -68,6 +69,8 @@ namespace AssetManagement.Domain.Entities
         
         [MaxLength(250)]
         public string? StatusReason { get; set; } // e.g., "Motherboard failure", "Screen broken"
+
+        public bool IsLockedForService { get; set; }
 
         // Navigations
         public ICollection<AssetMovement> Movements { get; set; } = new List<AssetMovement>();
