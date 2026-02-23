@@ -112,6 +112,7 @@ namespace AssetManagement.Domain.Entities
         Requested,
         Received,
         Inspecting,
+        DecisionPending,
         Approved,
         Rejected,
         Replaced,
@@ -176,6 +177,20 @@ namespace AssetManagement.Domain.Entities
         public DateTime? ClosedDate { get; set; }
 
         public ServiceJobStatus Status { get; set; } = ServiceJobStatus.Requested;
+        
+        // Extended Workflow Fields
+        public string? InspectionNotes { get; set; }
+        public string? RootCause { get; set; }
+        
+        [MaxLength(20)]
+        public string? Decision { get; set; } // Pending | Approved | Rejected | Replaced | Scrapped
+        public string? DecisionRemarks { get; set; }
+        public DateTime? DecisionDate { get; set; }
+        
+        public int? ReplacementAssetId { get; set; }
+        public Asset? ReplacementAsset { get; set; }
+
+        public bool IsLockedForService { get; set; }
         
         // Costs & Timeline
         public decimal LaborCharges { get; set; }

@@ -170,6 +170,9 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsLockedForService")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime?>("LastModifiedAt")
                         .HasColumnType("TEXT");
 
@@ -1369,13 +1372,29 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<int>("CustomerId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Decision")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DecisionDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DecisionRemarks")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Diagnosis")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("FailureCategory")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("InspectionNotes")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsLockedForService")
                         .HasColumnType("INTEGER");
 
                     b.Property<decimal>("LaborCharges")
@@ -1403,7 +1422,13 @@ namespace AssetManagement.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("ReplacementAssetId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("ReportedDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RootCause")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Status")
@@ -1427,6 +1452,8 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("CompanyId");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("ReplacementAssetId");
 
                     b.HasIndex("VehicleId");
 
@@ -2349,6 +2376,10 @@ namespace AssetManagement.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("AssetManagement.Domain.Entities.Asset", "ReplacementAsset")
+                        .WithMany()
+                        .HasForeignKey("ReplacementAssetId");
+
                     b.HasOne("AssetManagement.Domain.Entities.Vehicle", "Vehicle")
                         .WithMany("ServiceHistory")
                         .HasForeignKey("VehicleId");
@@ -2360,6 +2391,8 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("Company");
 
                     b.Navigation("Customer");
+
+                    b.Navigation("ReplacementAsset");
 
                     b.Navigation("Vehicle");
                 });

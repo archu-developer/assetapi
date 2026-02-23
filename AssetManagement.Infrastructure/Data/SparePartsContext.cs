@@ -142,6 +142,11 @@ namespace AssetManagement.Infrastructure.Data
                 .WithMany()
                 .HasForeignKey(w => w.OriginalInvoiceId);
 
+            modelBuilder.Entity<ServiceJob>()
+                .HasOne(j => j.ReplacementAsset)
+                .WithMany()
+                .HasForeignKey(j => j.ReplacementAssetId);
+
             // District Relationships
             modelBuilder.Entity<District>()
                 .HasOne(d => d.Region)

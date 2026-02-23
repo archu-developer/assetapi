@@ -69,17 +69,32 @@ namespace AssetManagement.API.Controllers
             {
                 Id = job.Id,
                 ProtocolNumber = job.ProtocolNumber,
+                BranchId = job.BranchId,
                 BranchName = job.Branch?.Name ?? "Unknown",
+                CustomerId = job.CustomerId,
                 CustomerName = job.Customer?.Name ?? "Unknown",
+                VehicleId = job.VehicleId,
                 VehicleNumber = job.Vehicle?.VehicleNumber ?? job.VehicleNumberInput ?? "N/A",
+                AssetId = job.AssetId,
                 AssetCode = job.Asset?.AssetCode ?? "N/A",
                 SerialNumber = job.Asset?.SerialNumber ?? "N/A",
+                WarrantyProvider = job.Asset?.WarrantyProvider,
+                WarrantyEndDate = job.Asset?.WarrantyEndDate,
+                InsuranceProvider = job.Asset?.InsuranceProvider,
+                InsuranceEndDate = job.Asset?.InsuranceEndDate,
                 Complaint = job.Complaint,
                 FailureCategory = job.FailureCategory.ToString(),
                 PhysicalCondition = job.PhysicalCondition,
                 Diagnosis = job.Diagnosis,
                 WorkDone = job.WorkDone,
                 ClaimType = job.ClaimType.ToString(),
+                InspectionNotes = job.InspectionNotes,
+                RootCause = job.RootCause,
+                Decision = job.Decision,
+                DecisionRemarks = job.DecisionRemarks,
+                DecisionDate = job.DecisionDate,
+                ReplacementAssetId = job.ReplacementAssetId,
+                ReplacementSerialNumber = job.ReplacementAsset?.SerialNumber,
                 Status = job.Status.ToString(),
                 ReportedDate = job.ReportedDate,
                 PromisedDate = job.PromisedDate,
@@ -96,6 +111,48 @@ namespace AssetManagement.API.Controllers
                 }).ToList() ?? new()
             };
             return Ok(dto);
+        }
+
+        [HttpPost("{id}/status")]
+        public async Task<IActionResult> UpdateStatus(int id, [FromBody] ServiceJobStatusUpdateDto updateDto)
+        {
+            try
+            {
+                await _serviceJobService.UpdateStatusAsync(id, updateDto.NewStatus, updateDto.Remarks);
+                return Ok(new { Message = "Status updated successfully" });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { Message = ex.Message });
+            }
+        }
+
+        [HttpPost("{id}/inspection")]
+        public async Task<IActionResult> SubmitInspection(int id, [FromBody] ServiceJobInspectionDto inspectionDto)
+        {
+            try
+            {
+                await _serviceJobService.SubmitInspectionAsync(id, inspectionDto);
+                return Ok(new { Message = "Inspection submitted successfully" });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { Message = ex.Message });
+            }
+        }
+
+        [HttpPost("{id}/decision")]
+        public async Task<IActionResult> SubmitDecision(int id, [FromBody] ServiceJobDecisionDto decisionDto)
+        {
+            try
+            {
+                await _serviceJobService.SubmitDecisionAsync(id, decisionDto);
+                return Ok(new { Message = "Decision processed successfully" });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { Message = ex.Message });
+            }
         }
     }
 }
