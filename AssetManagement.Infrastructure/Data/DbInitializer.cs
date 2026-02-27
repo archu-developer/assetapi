@@ -42,14 +42,15 @@ namespace AssetManagement.Infrastructure.Data
             context.SaveChanges();
 
             // 3. Admin User
-            var adminUser = new User 
-            { 
-                Username = "admin", 
-                Email = "admin@gmail.com", 
+            var adminUser = new User
+            {
+                Username = "admin",
+                Email = "admin@gmail.com",
                 PasswordHash = "l8lOvl12ejU7d/PAzi1Cl0Hy6MmUc8PBUOL6o9FMnaY=", // Password: Pa$$w0rd
-                RoleId = adminRole.Id, 
+                RoleId = adminRole.Id,
                 CompanyId = company.Id,
-                Scope = "GLOBAL"
+                Scope = "GLOBAL",
+                MustChangePassword = false
             };
             context.Users.Add(adminUser);
             context.SaveChanges();
@@ -85,6 +86,33 @@ namespace AssetManagement.Infrastructure.Data
             }
             context.Branches.AddRange(branches);
             context.SaveChanges();
+
+            // 5b. Branch Users (one StoreKeeper per branch)
+            var storeKeeperRole = context.Roles.First(r => r.Name == "StoreKeeper");
+            for (int i = 0; i < branches.Count; i++)
+            {
+                var branchUser = new User
+                {
+                    Username = branches[i].Name.ToLower().Replace(" ", "."),
+                    Email = $"store.{branches[i].Code.ToLower()}@rkbajaj.com",
+                    PasswordHash = "l8lOvl12ejU7d/PAzi1Cl0Hy6MmUc8PBUOL6o9FMnaY=", // Password: Pa$$w0rd
+                    RoleId = storeKeeperRole.Id,
+                    CompanyId = company.Id,
+                    BranchId = branches[i].Id,
+                    Scope = "BRANCH",
+                    ScopeTargetId = branches[i].Id,
+                    MustChangePassword = true
+                };
+                context.Users.Add(branchUser);
+            }
+            context.SaveChanges();
+
+            // 5c. Branch Stock (initial inventory at head branch)
+            for (int i = 0; i < 5; i++)
+            {
+                // Give head branch (Chennai Central) initial stock for each part
+                // We'll add stock in step 8 after parts are created
+            }
 
             // 6. Departments
             foreach (var b in branches)
@@ -149,6 +177,37 @@ namespace AssetManagement.Infrastructure.Data
                 parts.Add(p);
             }
             context.PartMasters.AddRange(parts);
+            context.SaveChanges();
+
+            // 8b. Branch Stock (Head Branch gets initial inventory)
+            for (int i = 0; i < parts.Count; i++)
+            {
+                var stock = new BranchStock
+                {
+                    CompanyId = company.Id,
+                    PartMasterId = parts[i].Id,
+                    BranchId = branches[0].Id, // Chennai Central = Head Branch
+                    AvailableQuantity = 100 + (i * 20),
+                    MinimumStockLevel = 10,
+                    RowVersion = new byte[8]
+                };
+                context.BranchStocks.Add(stock);
+
+                // Also create StockTransaction for audit trail
+                context.StockTransactions.Add(new StockTransaction
+                {
+                    CompanyId = company.Id,
+                    BranchId = branches[0].Id,
+                    PartMasterId = parts[i].Id,
+                    Quantity = 100 + (i * 20),
+                    DeltaQuantity = 100 + (i * 20),
+                    Type = TransactionType.OpeningBalance,
+                    TransactionDate = DateTime.UtcNow,
+                    Remarks = "Initial stock at Head Branch",
+                    UnitCost = parts[i].WeightedAverageCost,
+                    CreatedById = adminUser.Id
+                });
+            }
             context.SaveChanges();
 
             // 9. Assets (Stock)

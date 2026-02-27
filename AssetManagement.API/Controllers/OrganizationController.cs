@@ -18,11 +18,13 @@ namespace AssetManagement.API.Controllers
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ITenantService _tenantService;
+        private readonly IUserManagementService _userService;
 
-        public OrganizationController(IUnitOfWork unitOfWork, ITenantService tenantService)
+        public OrganizationController(IUnitOfWork unitOfWork, ITenantService tenantService, IUserManagementService userService)
         {
             _unitOfWork = unitOfWork;
             _tenantService = tenantService;
+            _userService = userService;
         }
 
         [HttpPost("regions")]
@@ -119,9 +121,29 @@ namespace AssetManagement.API.Controllers
 
                 await _unitOfWork.Repository<Branch>().AddAsync(branch);
                 await _unitOfWork.CompleteAsync();
-                
+
                 System.Console.WriteLine($"[DEBUG] Branch created successfully: {branch.Id}");
-                return Ok(branch);
+
+                // Auto-create branch user if credentials provided
+                object? createdUser = null;
+                if (!string.IsNullOrWhiteSpace(dto.LoginEmail) && !string.IsNullOrWhiteSpace(dto.LoginPassword))
+                {
+                    var roles = await _unitOfWork.Repository<Role>().GetAllAsync();
+                    var storeKeeperRole = roles.FirstOrDefault(r => r.Name == "StoreKeeper");
+
+                    var userDto = new CreateUserDto
+                    {
+                        Username = branch.Name,
+                        Email = dto.LoginEmail,
+                        Password = dto.LoginPassword,
+                        RoleId = storeKeeperRole?.Id ?? 4,
+                        BranchId = branch.Id
+                    };
+
+                    createdUser = await _userService.CreateUserAsync(userDto);
+                }
+
+                return Ok(new { branch, user = createdUser });
             }
             catch (System.Exception ex)
             {
@@ -189,10 +211,45 @@ namespace AssetManagement.API.Controllers
             var branch = await _unitOfWork.Repository<Branch>().GetByIdAsync(id);
             if (branch == null) return NotFound("Branch not found");
 
+            await CleanupBranchDependencies(id);
             await _unitOfWork.Repository<Branch>().DeleteAsync(branch);
             await _unitOfWork.CompleteAsync();
 
             return Ok(new { message = "Branch deleted successfully" });
+        }
+
+        [HttpDelete("districts/{id}")]
+        public async Task<IActionResult> DeleteDistrict(int id)
+        {
+            var district = await _unitOfWork.Repository<District>().GetByIdAsync(id);
+            if (district == null) return NotFound("District not found");
+
+            // Delete all branches linked to this district first
+            var allBranches = await _unitOfWork.Repository<Branch>().GetAllAsync();
+            var linkedBranches = allBranches.Where(b => b.DistrictId == id).ToList();
+            foreach (var branch in linkedBranches)
+            {
+                await CleanupBranchDependencies(branch.Id);
+                await _unitOfWork.Repository<Branch>().DeleteAsync(branch);
+            }
+
+            await _unitOfWork.Repository<District>().DeleteAsync(district);
+            await _unitOfWork.CompleteAsync();
+
+            return Ok(new { message = "District deleted successfully" });
+        }
+
+        private async System.Threading.Tasks.Task CleanupBranchDependencies(int branchId)
+        {
+            // Delete users linked to this branch (Restrict FK)
+            var users = await _unitOfWork.Repository<User>().GetAllAsync();
+            foreach (var user in users.Where(u => u.BranchId == branchId))
+                await _unitOfWork.Repository<User>().DeleteAsync(user);
+
+            // Delete spare part requests linked to this branch (Restrict FK)
+            var requests = await _unitOfWork.Repository<SparePartRequest>().GetAllAsync();
+            foreach (var req in requests.Where(r => r.BranchId == branchId))
+                await _unitOfWork.Repository<SparePartRequest>().DeleteAsync(req);
         }
 
         [HttpGet("regions")]

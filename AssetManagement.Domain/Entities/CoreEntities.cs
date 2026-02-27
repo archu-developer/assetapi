@@ -46,21 +46,28 @@ namespace AssetManagement.Domain.Entities
         public string Username { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string PasswordHash { get; set; } = string.Empty;
-        
+
         // Multitenancy
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
-        
+
+        // Direct Branch Link (for branch-scoped users)
+        public int? BranchId { get; set; }
+        public Branch? Branch { get; set; }
+
         // Identity Link
         public int? EmployeeId { get; set; }
         public Employee? Employee { get; set; }
-        
+
         // Scope of Authority
         public int RoleId { get; set; }
         public Role Role { get; set; } = null!;
-        
+
         public string Scope { get; set; } = "BRANCH"; // GLOBAL, REGIONAL, BRANCH, DEPARTMENT
         public int? ScopeTargetId { get; set; } // ID of Region, Branch, or Dept based on Scope
+
+        // Password Management
+        public bool MustChangePassword { get; set; } = false;
 
         public string? PushToken { get; set; }
         public string? RefreshToken { get; set; }

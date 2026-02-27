@@ -27,37 +27,29 @@ namespace AssetManagement.Infrastructure.Identity
 
         public async Task<LoginResponseDto?> LoginAsync(LoginRequestDto request)
         {
-            Console.WriteLine($"[DEBUG] LoginAsync called for {request.Email}");
             var user = (await _unitOfWork.Repository<User>().GetAsync(u => u.Email == request.Email, true))
                        .FirstOrDefault();
 
-            if (user == null) 
-            {
-               Console.WriteLine("[DEBUG] User not found");
-               return null;
-            }
+            if (user == null) return null;
 
             if (!VerifyPassword(request.Password, user.PasswordHash))
-            {
-               Console.WriteLine("[DEBUG] Invalid password");
-               return null;
-            }
+                return null;
 
-            Console.WriteLine("[DEBUG] User found and verified. Getting role...");
-            // Load Role Implementation (simplistic, in real app use .Include)
-            // Ideally we should use Specification pattern or specific repo method for Includes
             var role = await _unitOfWork.Repository<Role>().GetByIdAsync(user.RoleId);
-            Console.WriteLine($"[DEBUG] Role found: {role?.Name}");
-            
-            Console.WriteLine("[DEBUG] Generating tokens...");
             var accessToken = GenerateAccessToken(user, role?.Name ?? "Employee");
             var refreshToken = GenerateRefreshToken();
 
-            Console.WriteLine("[DEBUG] Tokens generated. Updating user...");
             user.RefreshToken = refreshToken;
             user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(7);
             await _unitOfWork.CompleteAsync();
-            Console.WriteLine("[DEBUG] User updated. Returning response.");
+
+            // Resolve branch name if user is branch-scoped
+            string? branchName = null;
+            if (user.BranchId.HasValue)
+            {
+                var branch = await _unitOfWork.Repository<Branch>().GetByIdAsync(user.BranchId.Value);
+                branchName = branch?.Name;
+            }
 
             return new LoginResponseDto
             {
@@ -65,7 +57,12 @@ namespace AssetManagement.Infrastructure.Identity
                 Email = user.Email,
                 AccessToken = accessToken,
                 RefreshToken = refreshToken,
-                Role = role?.Name ?? "Employee"
+                Role = role?.Name ?? "Employee",
+                Scope = user.Scope ?? "BRANCH",
+                ScopeTargetId = user.ScopeTargetId,
+                BranchId = user.BranchId,
+                BranchName = branchName,
+                MustChangePassword = user.MustChangePassword
             };
         }
 
@@ -87,13 +84,25 @@ namespace AssetManagement.Infrastructure.Identity
             user.RefreshToken = newRefreshToken;
             await _unitOfWork.CompleteAsync();
 
+            string? branchName = null;
+            if (user.BranchId.HasValue)
+            {
+                var branch = await _unitOfWork.Repository<Branch>().GetByIdAsync(user.BranchId.Value);
+                branchName = branch?.Name;
+            }
+
             return new LoginResponseDto
             {
                 Id = user.Id,
                 Email = user.Email,
                 AccessToken = newAccessToken,
                 RefreshToken = newRefreshToken,
-                Role = role?.Name ?? "Employee"
+                Role = role?.Name ?? "Employee",
+                Scope = user.Scope ?? "BRANCH",
+                ScopeTargetId = user.ScopeTargetId,
+                BranchId = user.BranchId,
+                BranchName = branchName,
+                MustChangePassword = user.MustChangePassword
             };
         }
 

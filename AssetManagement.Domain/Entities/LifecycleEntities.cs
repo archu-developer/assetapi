@@ -90,9 +90,14 @@ namespace AssetManagement.Domain.Entities
         public string Status { get; set; } = "REQUESTED"; // REQUESTED, APPROVED, DISPATCHED, RECEIVED, LOST_RISK
         public string Reason { get; set; } = string.Empty;
 
+        // Transfer origin tracking
+        public string TransferType { get; set; } = "ADMIN_ALLOCATION"; // ADMIN_ALLOCATION, BRANCH_REQUEST
+        public int? SparePartRequestItemId { get; set; }
+        public SparePartRequestItem? SparePartRequestItem { get; set; }
+
         public DateTime? DispatchDate { get; set; }
         public DateTime? ReceivedDate { get; set; }
-        
+
         public int RequestedById { get; set; }
         public User RequestedBy { get; set; } = null!;
     }

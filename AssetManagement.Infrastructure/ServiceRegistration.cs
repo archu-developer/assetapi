@@ -24,11 +24,9 @@ namespace AssetManagement.Infrastructure
             services.AddScoped<IProcurementService, Application.Services.ProcurementService>();
             services.AddScoped<IPartMovementService, Application.Services.PartMovementService>();
             services.AddScoped<IAssetService, Application.Services.AssetService>();
-            services.AddScoped<IInventoryAuditService, Application.Services.InventoryAuditService>();
             services.AddScoped<IFinancialService, Application.Services.FinancialService>();
-            services.AddScoped<IIntelligenceService, Application.Services.InventoryIntelligenceService>();
-            services.AddScoped<ISalesAndServiceService, Application.Services.SalesAndServiceService>();
-            services.AddScoped<IServiceJobService, Application.Services.ServiceJobService>();
+            services.AddScoped<IUserManagementService, Application.Services.UserManagementService>();
+            services.AddScoped<ISparePartRequestService, Application.Services.SparePartRequestService>();
             services.AddHttpContextAccessor();
         }
     }

@@ -1044,6 +1044,9 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<int>("SourceBranchId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("SparePartRequestItemId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -1057,6 +1060,10 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<int?>("TargetEmployeeId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("TransferType")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId");
@@ -1064,6 +1071,8 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("PartMasterId");
 
                     b.HasIndex("RequestedById");
+
+                    b.HasIndex("SparePartRequestItemId");
 
                     b.ToTable("MovementRequests");
                 });
@@ -1598,6 +1607,135 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.ToTable("Settlements");
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.SparePartRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RequestNumber")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RequestedById")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ReviewRemarks")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ReviewedById")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("RequestedById");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.ToTable("SparePartRequests");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.SparePartRequestItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AdminRemarks")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ApprovedQuantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("FulfilledQuantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ItemStatus")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PartMasterId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RequestedQuantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SparePartRequestId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("PartMasterId");
+
+                    b.HasIndex("SparePartRequestId");
+
+                    b.ToTable("SparePartRequestItems");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.StockTransaction", b =>
                 {
                     b.Property<int>("Id")
@@ -1764,6 +1902,9 @@ namespace AssetManagement.Infrastructure.Migrations
 
                     b.Property<string>("LastModifiedBy")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("MustChangePassword")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -2251,11 +2392,18 @@ namespace AssetManagement.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("AssetManagement.Domain.Entities.SparePartRequestItem", "SparePartRequestItem")
+                        .WithMany()
+                        .HasForeignKey("SparePartRequestItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Company");
 
                     b.Navigation("PartMaster");
 
                     b.Navigation("RequestedBy");
+
+                    b.Navigation("SparePartRequestItem");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.ProcurementRequest", b =>
@@ -2446,6 +2594,67 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("SalesInvoice");
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.SparePartRequest", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.User", "RequestedBy")
+                        .WithMany()
+                        .HasForeignKey("RequestedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.User", "ReviewedBy")
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("Company");
+
+                    b.Navigation("RequestedBy");
+
+                    b.Navigation("ReviewedBy");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.SparePartRequestItem", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.PartMaster", "PartMaster")
+                        .WithMany()
+                        .HasForeignKey("PartMasterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.SparePartRequest", "SparePartRequest")
+                        .WithMany("Items")
+                        .HasForeignKey("SparePartRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("PartMaster");
+
+                    b.Navigation("SparePartRequest");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.StockTransaction", b =>
                 {
                     b.HasOne("AssetManagement.Domain.Entities.Branch", "Branch")
@@ -2498,9 +2707,10 @@ namespace AssetManagement.Infrastructure.Migrations
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.User", b =>
                 {
-                    b.HasOne("AssetManagement.Domain.Entities.Branch", null)
+                    b.HasOne("AssetManagement.Domain.Entities.Branch", "Branch")
                         .WithMany("Users")
-                        .HasForeignKey("BranchId");
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
                         .WithMany("Users")
@@ -2517,6 +2727,8 @@ namespace AssetManagement.Infrastructure.Migrations
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Branch");
 
                     b.Navigation("Company");
 
@@ -2663,6 +2875,11 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("PartTransactions");
 
                     b.Navigation("UsedParts");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.SparePartRequest", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Supplier", b =>

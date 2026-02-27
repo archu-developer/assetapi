@@ -55,6 +55,10 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<WarrantyClaim> WarrantyClaims { get; set; }
         public DbSet<Settlement> Settlements { get; set; }
 
+        // Spare Part Requests (Pull Model)
+        public DbSet<SparePartRequest> SparePartRequests { get; set; }
+        public DbSet<SparePartRequestItem> SparePartRequestItems { get; set; }
+
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             optionsBuilder.ConfigureWarnings(warnings => 
@@ -85,6 +89,57 @@ namespace AssetManagement.Infrastructure.Data
             modelBuilder.Entity<AssetAlert>().HasQueryFilter(a => (int?)a.CompanyId == _tenantService.GetCompanyId() && !a.IsDeleted);
             modelBuilder.Entity<InsurancePolicy>().HasQueryFilter(i => (int?)i.CompanyId == _tenantService.GetCompanyId() && !i.IsDeleted);
             modelBuilder.Entity<HandoverDocument>().HasQueryFilter(h => (int?)h.CompanyId == _tenantService.GetCompanyId() && !h.IsDeleted);
+
+            // Spare Part Request Filters & Config
+            modelBuilder.Entity<SparePartRequest>().HasQueryFilter(r => (int?)r.CompanyId == _tenantService.GetCompanyId() && !r.IsDeleted);
+            modelBuilder.Entity<SparePartRequestItem>().HasQueryFilter(i => (int?)i.CompanyId == _tenantService.GetCompanyId() && !i.IsDeleted);
+
+            modelBuilder.Entity<SparePartRequest>()
+                .HasOne(r => r.Branch)
+                .WithMany()
+                .HasForeignKey(r => r.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<SparePartRequest>()
+                .HasOne(r => r.RequestedBy)
+                .WithMany()
+                .HasForeignKey(r => r.RequestedById)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<SparePartRequest>()
+                .HasOne(r => r.ReviewedBy)
+                .WithMany()
+                .HasForeignKey(r => r.ReviewedById)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<SparePartRequestItem>()
+                .HasOne(i => i.SparePartRequest)
+                .WithMany(r => r.Items)
+                .HasForeignKey(i => i.SparePartRequestId);
+
+            modelBuilder.Entity<SparePartRequestItem>()
+                .HasOne(i => i.PartMaster)
+                .WithMany()
+                .HasForeignKey(i => i.PartMasterId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<SparePartRequest>()
+                .Property(r => r.RowVersion)
+                .ValueGeneratedNever();
+
+            // PartMovementRequest → SparePartRequestItem link
+            modelBuilder.Entity<PartMovementRequest>()
+                .HasOne(m => m.SparePartRequestItem)
+                .WithMany()
+                .HasForeignKey(m => m.SparePartRequestItemId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // User → Branch direct link
+            modelBuilder.Entity<User>()
+                .HasOne(u => u.Branch)
+                .WithMany(b => b.Users)
+                .HasForeignKey(u => u.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             // PartMaster Index
             modelBuilder.Entity<PartMaster>()

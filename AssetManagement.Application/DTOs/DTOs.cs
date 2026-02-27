@@ -16,6 +16,11 @@ namespace AssetManagement.Application.DTOs
         public string AccessToken { get; set; } = string.Empty;
         public string RefreshToken { get; set; } = string.Empty;
         public string Role { get; set; } = string.Empty;
+        public string Scope { get; set; } = string.Empty;
+        public int? ScopeTargetId { get; set; }
+        public int? BranchId { get; set; }
+        public string? BranchName { get; set; }
+        public bool MustChangePassword { get; set; }
     }
     
     public class RefreshTokenRequestDto
@@ -115,6 +120,9 @@ namespace AssetManagement.Application.DTOs
         public string? SecondaryContact { get; set; }
         public string? OrganizationType { get; set; }
         public string? Notes { get; set; }
+        // Login credentials — auto-create a BRANCH user when provided
+        public string? LoginEmail { get; set; }
+        public string? LoginPassword { get; set; }
     }
 
     public class UpdateBranchDto
