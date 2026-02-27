@@ -289,9 +289,55 @@ namespace AssetManagement.Application.Services
                     CreatedById = adminUserId
                 });
 
-                movement.Status = "DISPATCHED";
+                movement.Status = "DELIVERED";
                 movement.DispatchDate = DateTime.UtcNow;
+                movement.ReceivedDate = DateTime.UtcNow;
                 await _unitOfWork.Repository<PartMovementRequest>().UpdateAsync(movement);
+
+                // Release reserved quantity from source
+                sourceStock.ReservedQuantity -= fulfillItem.Quantity;
+                await _unitOfWork.Repository<BranchStock>().UpdateAsync(sourceStock);
+
+                // Add stock to target branch
+                var targetStocks = await _unitOfWork.Repository<BranchStock>()
+                    .GetAsync(s => s.PartMasterId == item.PartMasterId && s.BranchId == request.BranchId);
+                var targetStock = targetStocks.FirstOrDefault();
+
+                if (targetStock != null)
+                {
+                    targetStock.AvailableQuantity += fulfillItem.Quantity;
+                    await _unitOfWork.Repository<BranchStock>().UpdateAsync(targetStock);
+                }
+                else
+                {
+                    targetStock = new BranchStock
+                    {
+                        CompanyId = companyId,
+                        PartMasterId = item.PartMasterId,
+                        BranchId = request.BranchId,
+                        AvailableQuantity = fulfillItem.Quantity,
+                        MinimumStockLevel = part?.MinimumStockLevel ?? 0,
+                        CreatedAt = DateTime.UtcNow,
+                        RowVersion = new byte[8]
+                    };
+                    await _unitOfWork.Repository<BranchStock>().AddAsync(targetStock);
+                }
+
+                // Record TransferIn transaction for target branch
+                await _unitOfWork.Repository<StockTransaction>().AddAsync(new StockTransaction
+                {
+                    CompanyId = companyId,
+                    BranchId = request.BranchId,
+                    PartMasterId = item.PartMasterId,
+                    Quantity = fulfillItem.Quantity,
+                    DeltaQuantity = fulfillItem.Quantity,
+                    Type = TransactionType.TransferIn,
+                    TransactionDate = DateTime.UtcNow,
+                    Remarks = $"Received from Branch {dto.SourceBranchId} (SPR: {request.RequestNumber}, Item: {item.Id})",
+                    UnitCost = part?.WeightedAverageCost ?? 0,
+                    UnitPrice = 0,
+                    CreatedById = adminUserId
+                });
 
                 // Update fulfilled quantity
                 item.FulfilledQuantity += fulfillItem.Quantity;

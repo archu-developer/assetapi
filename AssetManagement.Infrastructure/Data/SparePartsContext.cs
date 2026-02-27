@@ -59,6 +59,10 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<SparePartRequest> SparePartRequests { get; set; }
         public DbSet<SparePartRequestItem> SparePartRequestItems { get; set; }
 
+        // Service Intakes (Damage Report & Replacement)
+        public DbSet<ServiceIntake> ServiceIntakes { get; set; }
+        public DbSet<ServiceIntakeItem> ServiceIntakeItems { get; set; }
+
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             optionsBuilder.ConfigureWarnings(warnings => 
@@ -124,6 +128,43 @@ namespace AssetManagement.Infrastructure.Data
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<SparePartRequest>()
+                .Property(r => r.RowVersion)
+                .ValueGeneratedNever();
+
+            // Service Intake Filters & Config
+            modelBuilder.Entity<ServiceIntake>().HasQueryFilter(r => (int?)r.CompanyId == _tenantService.GetCompanyId() && !r.IsDeleted);
+            modelBuilder.Entity<ServiceIntakeItem>().HasQueryFilter(i => (int?)i.CompanyId == _tenantService.GetCompanyId() && !i.IsDeleted);
+
+            modelBuilder.Entity<ServiceIntake>()
+                .HasOne(r => r.Branch)
+                .WithMany()
+                .HasForeignKey(r => r.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<ServiceIntake>()
+                .HasOne(r => r.ReportedBy)
+                .WithMany()
+                .HasForeignKey(r => r.ReportedById)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<ServiceIntake>()
+                .HasOne(r => r.ReviewedBy)
+                .WithMany()
+                .HasForeignKey(r => r.ReviewedById)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<ServiceIntakeItem>()
+                .HasOne(i => i.ServiceIntake)
+                .WithMany(r => r.Items)
+                .HasForeignKey(i => i.ServiceIntakeId);
+
+            modelBuilder.Entity<ServiceIntakeItem>()
+                .HasOne(i => i.PartMaster)
+                .WithMany()
+                .HasForeignKey(i => i.PartMasterId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<ServiceIntake>()
                 .Property(r => r.RowVersion)
                 .ValueGeneratedNever();
 

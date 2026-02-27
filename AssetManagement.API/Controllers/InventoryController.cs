@@ -28,7 +28,7 @@ namespace AssetManagement.API.Controllers
         public async Task<IActionResult> GetCatalog()
         {
             var parts = await _unitOfWork.Repository<PartMaster>()
-                .GetAsync(p => true, includeProperties: "Category,BranchStocks");
+                .GetAsync(p => true, includeProperties: "Category,BranchStocks.Branch");
             return Ok(parts);
         }
 
@@ -36,7 +36,7 @@ namespace AssetManagement.API.Controllers
         public async Task<IActionResult> GetBranchStock(int branchId)
         {
             var stocks = await _unitOfWork.Repository<BranchStock>()
-                .GetAsync(s => s.BranchId == branchId);
+                .GetAsync(s => s.BranchId == branchId, includeProperties: "PartMaster");
             return Ok(stocks);
         }
 

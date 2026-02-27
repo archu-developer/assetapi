@@ -1344,6 +1344,151 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.ToTable("SalesInvoiceItems");
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.ServiceIntake", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("IntakeNumber")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ReportedById")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ReviewRemarks")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ReviewedById")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("ReportedById");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.ToTable("ServiceIntakes");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.ServiceIntakeItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AdminRemarks")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ApprovedQuantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DamageDescription")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DamagedQuantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("FailureCategory")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InspectionNotes")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool?>("InsuranceCovered")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ItemStatus")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PartMasterId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ReplacedQuantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ServiceIntakeId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("WarrantyCovered")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("PartMasterId");
+
+                    b.HasIndex("ServiceIntakeId");
+
+                    b.ToTable("ServiceIntakeItems");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.ServiceJob", b =>
                 {
                     b.Property<int>("Id")
@@ -2500,6 +2645,67 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("SalesInvoice");
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.ServiceIntake", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.User", "ReportedBy")
+                        .WithMany()
+                        .HasForeignKey("ReportedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.User", "ReviewedBy")
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("Company");
+
+                    b.Navigation("ReportedBy");
+
+                    b.Navigation("ReviewedBy");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.ServiceIntakeItem", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.PartMaster", "PartMaster")
+                        .WithMany()
+                        .HasForeignKey("PartMasterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.ServiceIntake", "ServiceIntake")
+                        .WithMany("Items")
+                        .HasForeignKey("ServiceIntakeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("PartMaster");
+
+                    b.Navigation("ServiceIntake");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.ServiceJob", b =>
                 {
                     b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
@@ -2866,6 +3072,11 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("LineItems");
 
                     b.Navigation("Transactions");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.ServiceIntake", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.ServiceJob", b =>

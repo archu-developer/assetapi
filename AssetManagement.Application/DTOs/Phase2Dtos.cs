@@ -152,4 +152,92 @@ namespace AssetManagement.Application.DTOs
         public DateTime? ReceivedDate { get; set; }
         public DateTime CreatedAt { get; set; }
     }
+
+    // ── Service Intake DTOs ──
+
+    public class CreateServiceIntakeDto
+    {
+        public string Priority { get; set; } = "NORMAL";
+        public string? Notes { get; set; }
+        public List<CreateServiceIntakeItemDto> Items { get; set; } = new();
+    }
+
+    public class CreateServiceIntakeItemDto
+    {
+        public int PartMasterId { get; set; }
+        public int DamagedQuantity { get; set; }
+        public string FailureCategory { get; set; } = "Other";
+        public string? DamageDescription { get; set; }
+    }
+
+    public class UpdateServiceIntakeDto
+    {
+        public string? Priority { get; set; }
+        public string? Notes { get; set; }
+        public List<CreateServiceIntakeItemDto>? Items { get; set; }
+    }
+
+    public class ReviewServiceIntakeDto
+    {
+        public string Decision { get; set; } = string.Empty;
+        public string? ReviewRemarks { get; set; }
+        public List<ReviewServiceIntakeItemDto> Items { get; set; } = new();
+    }
+
+    public class ReviewServiceIntakeItemDto
+    {
+        public int ItemId { get; set; }
+        public int ApprovedQuantity { get; set; }
+        public string? InspectionNotes { get; set; }
+        public bool WarrantyCovered { get; set; }
+        public bool InsuranceCovered { get; set; }
+        public string? AdminRemarks { get; set; }
+    }
+
+    public class ReplaceServiceIntakeDto
+    {
+        public int SourceBranchId { get; set; }
+        public List<ReplaceServiceIntakeItemDto> Items { get; set; } = new();
+    }
+
+    public class ReplaceServiceIntakeItemDto
+    {
+        public int ItemId { get; set; }
+        public int Quantity { get; set; }
+    }
+
+    public class ServiceIntakeDto
+    {
+        public int Id { get; set; }
+        public string IntakeNumber { get; set; } = string.Empty;
+        public int BranchId { get; set; }
+        public string BranchName { get; set; } = string.Empty;
+        public string ReportedByName { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+        public string Priority { get; set; } = string.Empty;
+        public string? Notes { get; set; }
+        public string? ReviewRemarks { get; set; }
+        public string? ReviewedByName { get; set; }
+        public DateTime? ReviewedAt { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public List<ServiceIntakeItemDto> Items { get; set; } = new();
+    }
+
+    public class ServiceIntakeItemDto
+    {
+        public int Id { get; set; }
+        public int PartMasterId { get; set; }
+        public string PartNumber { get; set; } = string.Empty;
+        public string PartName { get; set; } = string.Empty;
+        public int DamagedQuantity { get; set; }
+        public int ApprovedQuantity { get; set; }
+        public int ReplacedQuantity { get; set; }
+        public string FailureCategory { get; set; } = string.Empty;
+        public string? DamageDescription { get; set; }
+        public string ItemStatus { get; set; } = string.Empty;
+        public string? InspectionNotes { get; set; }
+        public bool? WarrantyCovered { get; set; }
+        public bool? InsuranceCovered { get; set; }
+        public string? AdminRemarks { get; set; }
+    }
 }
