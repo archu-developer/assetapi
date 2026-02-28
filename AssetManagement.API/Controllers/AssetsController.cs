@@ -22,9 +22,9 @@ namespace AssetManagement.API.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAssets([FromQuery] int? locationType, [FromQuery] int? locationId)
+        public async Task<IActionResult> GetAssets([FromQuery] int? locationType, [FromQuery] int? locationId, [FromQuery] int? partMasterId)
         {
-            var assets = await _assetService.GetAssetsAsync(locationType, locationId);
+            var assets = await _assetService.GetAssetsAsync(locationType, locationId, partMasterId);
             return Ok(assets);
         }
 
