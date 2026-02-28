@@ -11,7 +11,7 @@ namespace AssetManagement.Application.Interfaces
         Task TransferAssetsAsync(AssetTransferDto transferDto, int performedById);
         Task<Asset?> GetAssetByCodeAsync(string assetCode);
         Task<Asset?> GetAssetByIdAsync(int id);
-        Task<List<Asset>> GetAssetsAsync(int? locationType, int? locationId);
+        Task<List<Asset>> GetAssetsAsync(int? locationType, int? locationId, int? partMasterId = null);
         Task<IEnumerable<Asset>> GetExpiringAssetsAsync(int days);
         Task<Asset> UpdateAssetAsync(int id, UpdateAssetDto dto);
     }

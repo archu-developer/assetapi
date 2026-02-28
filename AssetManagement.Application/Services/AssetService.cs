@@ -333,17 +333,14 @@ namespace AssetManagement.Application.Services
             return assets.FirstOrDefault();
         }
 
-        public async Task<List<Asset>> GetAssetsAsync(int? locationType, int? locationId)
+        public async Task<List<Asset>> GetAssetsAsync(int? locationType, int? locationId, int? partMasterId)
         {
             // Build predicate
             // GenericRepository GetAsync takes ONE predicate.
             // We need to combine them.
             
-            // Initial simple retrieval - fetch logic handled by specific repository usually, 
-            // but for Generic we pass expression.
-            
             // Short-circuit if no filters?
-            if (!locationType.HasValue && !locationId.HasValue)
+            if (!locationType.HasValue && !locationId.HasValue && !partMasterId.HasValue)
             {
                 var all = await _unitOfWork.Repository<Asset>().GetAsync(a => true, false, "PartMaster");
                 return all.ToList();
@@ -351,7 +348,8 @@ namespace AssetManagement.Application.Services
 
             var results = await _unitOfWork.Repository<Asset>().GetAsync(a => 
                 (!locationType.HasValue || (int)a.CurrentLocationType == locationType.Value) &&
-                (!locationId.HasValue || a.CurrentLocationId == locationId.Value),
+                (!locationId.HasValue || a.CurrentLocationId == locationId.Value) &&
+                (!partMasterId.HasValue || a.PartMasterId == partMasterId.Value),
                 false, "PartMaster");
                 
             return results.ToList();
