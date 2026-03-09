@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace AssetManagement.Domain.Entities
@@ -24,8 +24,8 @@ namespace AssetManagement.Domain.Entities
         public int AuditCycleId { get; set; }
         public AuditCycle AuditCycle { get; set; } = null!;
 
-        public int PartMasterId { get; set; }
-        public PartMaster PartMaster { get; set; } = null!;
+        public int AssetMasterId { get; set; }
+        public AssetMaster AssetMaster { get; set; } = null!;
 
         public int AuditorId { get; set; }
         public User Auditor { get; set; } = null!;

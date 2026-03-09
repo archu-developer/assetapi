@@ -71,7 +71,7 @@ namespace AssetManagement.Infrastructure.Migrations
                         .Annotation("Sqlite:Autoincrement", true),
                     CompanyId = table.Column<int>(type: "INTEGER", nullable: false),
                     ServiceIntakeId = table.Column<int>(type: "INTEGER", nullable: false),
-                    PartMasterId = table.Column<int>(type: "INTEGER", nullable: false),
+                    AssetMasterId = table.Column<int>(type: "INTEGER", nullable: false),
                     DamagedQuantity = table.Column<int>(type: "INTEGER", nullable: false),
                     ApprovedQuantity = table.Column<int>(type: "INTEGER", nullable: false),
                     ReplacedQuantity = table.Column<int>(type: "INTEGER", nullable: false),
@@ -98,9 +98,9 @@ namespace AssetManagement.Infrastructure.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_ServiceIntakeItems_PartMasters_PartMasterId",
-                        column: x => x.PartMasterId,
-                        principalTable: "PartMasters",
+                        name: "FK_ServiceIntakeItems_AssetMasters_AssetMasterId",
+                        column: x => x.AssetMasterId,
+                        principalTable: "AssetMasters",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
@@ -117,9 +117,9 @@ namespace AssetManagement.Infrastructure.Migrations
                 column: "CompanyId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ServiceIntakeItems_PartMasterId",
+                name: "IX_ServiceIntakeItems_AssetMasterId",
                 table: "ServiceIntakeItems",
-                column: "PartMasterId");
+                column: "AssetMasterId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ServiceIntakeItems_ServiceIntakeId",

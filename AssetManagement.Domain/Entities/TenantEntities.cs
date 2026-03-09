@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace AssetManagement.Domain.Entities
 {
@@ -11,7 +11,7 @@ namespace AssetManagement.Domain.Entities
         
         // Navigations
         public ICollection<Region> Regions { get; set; } = new List<Region>();
-        public ICollection<PartMaster> PartMasters { get; set; } = new List<PartMaster>();
+        public ICollection<AssetMaster> AssetMasters { get; set; } = new List<AssetMaster>();
         public ICollection<User> Users { get; set; } = new List<User>();
     }
 
@@ -43,7 +43,7 @@ namespace AssetManagement.Domain.Entities
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
         
-        public ICollection<PartMaster> PartMasters { get; set; } = new List<PartMaster>();
+        public ICollection<AssetMaster> AssetMasters { get; set; } = new List<AssetMaster>();
         public ICollection<Employee> Employees { get; set; } = new List<Employee>();
     }
 
@@ -55,7 +55,7 @@ namespace AssetManagement.Domain.Entities
         
         // Navigations
         public ICollection<Employee> Employees { get; set; } = new List<Employee>();
-        public ICollection<PartMaster> PartMasters { get; set; } = new List<PartMaster>();
+        public ICollection<AssetMaster> AssetMasters { get; set; } = new List<AssetMaster>();
     }
 
     public class Employee : BaseEntity
@@ -73,6 +73,6 @@ namespace AssetManagement.Domain.Entities
         public CostCenter? CostCenter { get; set; }
         
         // Navigations
-        public ICollection<PartMaster> AssignedParts { get; set; } = new List<PartMaster>();
+        public ICollection<AssetMaster> AssignedParts { get; set; } = new List<AssetMaster>();
     }
 }

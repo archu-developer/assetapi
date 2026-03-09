@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace AssetManagement.Application.DTOs
@@ -29,11 +29,11 @@ namespace AssetManagement.Application.DTOs
         public string RefreshToken { get; set; } = string.Empty;
     }
 
-    public class SparePartDto
+    public class AssetDto
     {
         public int Id { get; set; }
-        public string PartNumber { get; set; } = string.Empty;
-        public string PartName { get; set; } = string.Empty;
+        public string AssetNumber { get; set; } = string.Empty;
+        public string AssetName { get; set; } = string.Empty;
         public string Status { get; set; } = string.Empty;
         public string Condition { get; set; } = string.Empty;
         public string CategoryName { get; set; } = string.Empty;
@@ -43,10 +43,10 @@ namespace AssetManagement.Application.DTOs
         public string CompatibleModel { get; set; } = string.Empty;
     }
     
-    public class PartMasterCreateDto
+    public class AssetMasterCreateDto
     {
-        public string PartNumber { get; set; } = string.Empty;
-        public string PartName { get; set; } = string.Empty;
+        public string AssetNumber { get; set; } = string.Empty;
+        public string AssetName { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public string CategoryName { get; set; } = string.Empty;
         public string CompatibleModels { get; set; } = string.Empty;
@@ -57,14 +57,14 @@ namespace AssetManagement.Application.DTOs
         public int? InitialBranchId { get; set; }
     }
 
-    public class PartMasterUpdateDto : PartMasterCreateDto
+    public class AssetMasterUpdateDto : AssetMasterCreateDto
     {
         public int Id { get; set; }
     }
 
-    public class CreateSparePartDto
+    public class CreateAssetDto
     {
-        public string PartName { get; set; } = string.Empty;
+        public string AssetName { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public int CategoryId { get; set; }
         public int VendorId { get; set; }
@@ -79,9 +79,9 @@ namespace AssetManagement.Application.DTOs
 
     public class InventoryValuationDto
     {
-        public int PartId { get; set; }
-        public string PartNumber { get; set; } = string.Empty;
-        public string PartName { get; set; } = string.Empty;
+        public int AssetId { get; set; }
+        public string AssetNumber { get; set; } = string.Empty;
+        public string AssetName { get; set; } = string.Empty;
         public decimal PurchaseCost { get; set; }
         public decimal SellingPrice { get; set; }
         public int StockQuantity { get; set; }
@@ -141,7 +141,7 @@ namespace AssetManagement.Application.DTOs
 
     public class CreateProcurementRequestDto
     {
-        public int? PartMasterId { get; set; }
+        public int? AssetMasterId { get; set; }
         public string ItemDescription { get; set; } = string.Empty;
         public int Quantity { get; set; }
         public decimal EstimatedCost { get; set; }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace AssetManagement.Domain.Entities
@@ -23,8 +23,8 @@ namespace AssetManagement.Domain.Entities
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
 
-        public int PartMasterId { get; set; }
-        public PartMaster PartMaster { get; set; } = null!;
+        public int AssetMasterId { get; set; }
+        public AssetMaster AssetMaster { get; set; } = null!;
 
         public int? BranchId { get; set; } // Can be specific to a branch alert
         public Branch? Branch { get; set; }
@@ -42,8 +42,8 @@ namespace AssetManagement.Domain.Entities
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
 
-        public int PartMasterId { get; set; }
-        public PartMaster PartMaster { get; set; } = null!;
+        public int AssetMasterId { get; set; }
+        public AssetMaster AssetMaster { get; set; } = null!;
 
         public int Quantity { get; set; }
 

@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace AssetManagement.Infrastructure.Migrations
 {
-    [DbContext(typeof(SparePartsContext))]
+    [DbContext(typeof(AssetsContext))]
     [Migration("20260209070304_InitialSchema")]
     partial class InitialSchema
     {
@@ -293,12 +293,12 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<DateTime>("ReturnDate")
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("SparePartId")
+                    b.Property<int>("AssetId")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SparePartId");
+                    b.HasIndex("AssetId");
 
                     b.ToTable("DefectivePartLogs");
                 });
@@ -467,7 +467,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<int>("SalesInvoiceId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("SparePartId")
+                    b.Property<int>("AssetId")
                         .HasColumnType("INTEGER");
 
                     b.Property<decimal>("TotalLineAmount")
@@ -480,7 +480,7 @@ namespace AssetManagement.Infrastructure.Migrations
 
                     b.HasIndex("SalesInvoiceId");
 
-                    b.HasIndex("SparePartId");
+                    b.HasIndex("AssetId");
 
                     b.ToTable("InvoiceLines");
                 });
@@ -592,10 +592,10 @@ namespace AssetManagement.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("SparePartId")
+                    b.Property<int>("AssetId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("SparePartsUsed")
+                    b.Property<string>("AssetsUsed")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Status")
@@ -611,7 +611,7 @@ namespace AssetManagement.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SparePartId");
+                    b.HasIndex("AssetId");
 
                     b.HasIndex("TicketId");
 
@@ -662,7 +662,7 @@ namespace AssetManagement.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("SparePartId")
+                    b.Property<int>("AssetId")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Status")
@@ -677,12 +677,12 @@ namespace AssetManagement.Infrastructure.Migrations
 
                     b.HasIndex("ReportedById");
 
-                    b.HasIndex("SparePartId");
+                    b.HasIndex("AssetId");
 
                     b.ToTable("MaintenanceTicket");
                 });
 
-            modelBuilder.Entity("AssetManagement.Domain.Entities.PartCategory", b =>
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetCategory", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -725,7 +725,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.ToTable("Categories");
                 });
 
-            modelBuilder.Entity("AssetManagement.Domain.Entities.PartMovementRequest", b =>
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetMovementRequest", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -771,7 +771,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<int>("SourceBranchId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("SparePartId")
+                    b.Property<int>("AssetId")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Status")
@@ -793,7 +793,7 @@ namespace AssetManagement.Infrastructure.Migrations
 
                     b.HasIndex("RequestedById");
 
-                    b.HasIndex("SparePartId");
+                    b.HasIndex("AssetId");
 
                     b.ToTable("MovementRequests");
                 });
@@ -840,7 +840,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<int?>("SalesInvoiceId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("SparePartId")
+                    b.Property<int>("AssetId")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("TransactionDate")
@@ -857,7 +857,7 @@ namespace AssetManagement.Infrastructure.Migrations
 
                     b.HasIndex("SalesInvoiceId");
 
-                    b.HasIndex("SparePartId");
+                    b.HasIndex("AssetId");
 
                     b.ToTable("PartTransactions");
                 });
@@ -1113,7 +1113,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.ToTable("Settlements");
                 });
 
-            modelBuilder.Entity("AssetManagement.Domain.Entities.SparePart", b =>
+            modelBuilder.Entity("AssetManagement.Domain.Entities.Asset", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -1193,11 +1193,11 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<DateTime?>("NextStockAuditDate")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("PartName")
+                    b.Property<string>("AssetName")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("PartNumber")
+                    b.Property<string>("AssetNumber")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -1277,10 +1277,10 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("CompanyId", "SerialNumber")
                         .IsUnique();
 
-                    b.ToTable("SpareParts");
+                    b.ToTable("Assets");
                 });
 
-            modelBuilder.Entity("AssetManagement.Domain.Entities.SparePartEvent", b =>
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetEvent", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -1340,7 +1340,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<string>("SourceUser")
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("SparePartId")
+                    b.Property<int>("AssetId")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("TargetLocation")
@@ -1353,9 +1353,9 @@ namespace AssetManagement.Infrastructure.Migrations
 
                     b.HasIndex("CompanyId");
 
-                    b.HasIndex("SparePartId");
+                    b.HasIndex("AssetId");
 
-                    b.ToTable("SparePartEvents");
+                    b.ToTable("AssetEvents");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.User", b =>
@@ -1661,13 +1661,13 @@ namespace AssetManagement.Infrastructure.Migrations
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.DefectivePartLog", b =>
                 {
-                    b.HasOne("AssetManagement.Domain.Entities.SparePart", "SparePart")
+                    b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
                         .WithMany()
-                        .HasForeignKey("SparePartId")
+                        .HasForeignKey("AssetId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("SparePart");
+                    b.Navigation("Asset");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Department", b =>
@@ -1723,15 +1723,15 @@ namespace AssetManagement.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("AssetManagement.Domain.Entities.SparePart", "SparePart")
+                    b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
                         .WithMany()
-                        .HasForeignKey("SparePartId")
+                        .HasForeignKey("AssetId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("SalesInvoice");
 
-                    b.Navigation("SparePart");
+                    b.Navigation("Asset");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.JobCard", b =>
@@ -1763,9 +1763,9 @@ namespace AssetManagement.Infrastructure.Migrations
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.MaintenanceRecord", b =>
                 {
-                    b.HasOne("AssetManagement.Domain.Entities.SparePart", "SparePart")
+                    b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
                         .WithMany("MaintenanceRecords")
-                        .HasForeignKey("SparePartId")
+                        .HasForeignKey("AssetId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -1773,7 +1773,7 @@ namespace AssetManagement.Infrastructure.Migrations
                         .WithMany("ServiceRecords")
                         .HasForeignKey("TicketId");
 
-                    b.Navigation("SparePart");
+                    b.Navigation("Asset");
 
                     b.Navigation("Ticket");
                 });
@@ -1784,18 +1784,18 @@ namespace AssetManagement.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("ReportedById");
 
-                    b.HasOne("AssetManagement.Domain.Entities.SparePart", "SparePart")
+                    b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
                         .WithMany()
-                        .HasForeignKey("SparePartId")
+                        .HasForeignKey("AssetId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("ReportedBy");
 
-                    b.Navigation("SparePart");
+                    b.Navigation("Asset");
                 });
 
-            modelBuilder.Entity("AssetManagement.Domain.Entities.PartCategory", b =>
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetCategory", b =>
                 {
                     b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
                         .WithMany()
@@ -1806,7 +1806,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("Company");
                 });
 
-            modelBuilder.Entity("AssetManagement.Domain.Entities.PartMovementRequest", b =>
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetMovementRequest", b =>
                 {
                     b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
                         .WithMany()
@@ -1820,9 +1820,9 @@ namespace AssetManagement.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("AssetManagement.Domain.Entities.SparePart", "SparePart")
+                    b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
                         .WithMany()
-                        .HasForeignKey("SparePartId")
+                        .HasForeignKey("AssetId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -1830,7 +1830,7 @@ namespace AssetManagement.Infrastructure.Migrations
 
                     b.Navigation("RequestedBy");
 
-                    b.Navigation("SparePart");
+                    b.Navigation("Asset");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.PartTransaction", b =>
@@ -1849,9 +1849,9 @@ namespace AssetManagement.Infrastructure.Migrations
                         .WithMany("Transactions")
                         .HasForeignKey("SalesInvoiceId");
 
-                    b.HasOne("AssetManagement.Domain.Entities.SparePart", "SparePart")
+                    b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
                         .WithMany("PartTransactions")
-                        .HasForeignKey("SparePartId")
+                        .HasForeignKey("AssetId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -1861,7 +1861,7 @@ namespace AssetManagement.Infrastructure.Migrations
 
                     b.Navigation("SalesInvoice");
 
-                    b.Navigation("SparePart");
+                    b.Navigation("Asset");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.ProcurementRequest", b =>
@@ -1946,28 +1946,28 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("SalesInvoice");
                 });
 
-            modelBuilder.Entity("AssetManagement.Domain.Entities.SparePart", b =>
+            modelBuilder.Entity("AssetManagement.Domain.Entities.Asset", b =>
                 {
                     b.HasOne("AssetManagement.Domain.Entities.Branch", "Branch")
-                        .WithMany("SpareParts")
+                        .WithMany("Assets")
                         .HasForeignKey("BranchId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("AssetManagement.Domain.Entities.PartCategory", "Category")
-                        .WithMany("SpareParts")
+                    b.HasOne("AssetManagement.Domain.Entities.AssetCategory", "Category")
+                        .WithMany("Assets")
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
-                        .WithMany("SpareParts")
+                        .WithMany("Assets")
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("AssetManagement.Domain.Entities.CostCenter", "CostCenter")
-                        .WithMany("SpareParts")
+                        .WithMany("Assets")
                         .HasForeignKey("CostCenterId");
 
                     b.HasOne("AssetManagement.Domain.Entities.Customer", "CurrentCustomer")
@@ -1983,7 +1983,7 @@ namespace AssetManagement.Infrastructure.Migrations
                         .HasForeignKey("CurrentVehicleId");
 
                     b.HasOne("AssetManagement.Domain.Entities.Department", "Department")
-                        .WithMany("SpareParts")
+                        .WithMany("Assets")
                         .HasForeignKey("DepartmentId");
 
                     b.HasOne("AssetManagement.Domain.Entities.Employee", null)
@@ -1997,7 +1997,7 @@ namespace AssetManagement.Infrastructure.Migrations
                         .IsRequired();
 
                     b.HasOne("AssetManagement.Domain.Entities.Vendor", "Vendor")
-                        .WithMany("SpareParts")
+                        .WithMany("Assets")
                         .HasForeignKey("VendorId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -2023,7 +2023,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("Vendor");
                 });
 
-            modelBuilder.Entity("AssetManagement.Domain.Entities.SparePartEvent", b =>
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetEvent", b =>
                 {
                     b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
                         .WithMany()
@@ -2031,15 +2031,15 @@ namespace AssetManagement.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("AssetManagement.Domain.Entities.SparePart", "SparePart")
+                    b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
                         .WithMany("LifecycleEvents")
-                        .HasForeignKey("SparePartId")
+                        .HasForeignKey("AssetId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Company");
 
-                    b.Navigation("SparePart");
+                    b.Navigation("Asset");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.User", b =>
@@ -2101,7 +2101,7 @@ namespace AssetManagement.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("AssetManagement.Domain.Entities.SparePart", "DefectivePart")
+                    b.HasOne("AssetManagement.Domain.Entities.Asset", "DefectivePart")
                         .WithMany()
                         .HasForeignKey("DefectivePartId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -2113,7 +2113,7 @@ namespace AssetManagement.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("AssetManagement.Domain.Entities.SparePart", "ReplacementPart")
+                    b.HasOne("AssetManagement.Domain.Entities.Asset", "ReplacementPart")
                         .WithMany()
                         .HasForeignKey("ReplacementPartId");
 
@@ -2130,7 +2130,7 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     b.Navigation("Departments");
 
-                    b.Navigation("SpareParts");
+                    b.Navigation("Assets");
 
                     b.Navigation("Users");
                 });
@@ -2139,7 +2139,7 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     b.Navigation("Regions");
 
-                    b.Navigation("SpareParts");
+                    b.Navigation("Assets");
 
                     b.Navigation("Users");
                 });
@@ -2148,7 +2148,7 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     b.Navigation("Employees");
 
-                    b.Navigation("SpareParts");
+                    b.Navigation("Assets");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Customer", b =>
@@ -2162,7 +2162,7 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     b.Navigation("Employees");
 
-                    b.Navigation("SpareParts");
+                    b.Navigation("Assets");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.District", b =>
@@ -2185,9 +2185,9 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("ServiceRecords");
                 });
 
-            modelBuilder.Entity("AssetManagement.Domain.Entities.PartCategory", b =>
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetCategory", b =>
                 {
-                    b.Navigation("SpareParts");
+                    b.Navigation("Assets");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.ProcurementRequest", b =>
@@ -2212,7 +2212,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("Transactions");
                 });
 
-            modelBuilder.Entity("AssetManagement.Domain.Entities.SparePart", b =>
+            modelBuilder.Entity("AssetManagement.Domain.Entities.Asset", b =>
                 {
                     b.Navigation("LifecycleEvents");
 
@@ -2230,7 +2230,7 @@ namespace AssetManagement.Infrastructure.Migrations
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Vendor", b =>
                 {
-                    b.Navigation("SpareParts");
+                    b.Navigation("Assets");
                 });
 #pragma warning restore 612, 618
         }

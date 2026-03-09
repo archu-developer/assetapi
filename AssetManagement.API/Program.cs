@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using AssetManagement.API.Middleware;
 using Microsoft.EntityFrameworkCore;
 using AssetManagement.Infrastructure;
@@ -87,7 +87,7 @@ using (var scope = app.Services.CreateScope())
     var services = scope.ServiceProvider;
     try 
     {
-        var context = services.GetRequiredService<AssetManagement.Infrastructure.Data.SparePartsContext>();
+        var context = services.GetRequiredService<AssetManagement.Infrastructure.Data.AssetsContext>();
         Console.WriteLine($"[INFO] Connection String: {context.Database.GetDbConnection().ConnectionString}");
         // Console.WriteLine("[INFO] Step 0: Deleting existing DB (Fresh Start)...");
         // context.Database.EnsureDeleted();

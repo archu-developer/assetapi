@@ -8,7 +8,7 @@ namespace AssetManagement.Infrastructure.Data
 {
     public static class DbInitializer
     {
-        public static void Initialize(SparePartsContext context, bool force = false)
+        public static void Initialize(AssetsContext context, bool force = false)
         {
             // Apply any pending migrations
             context.Database.Migrate();
@@ -110,8 +110,8 @@ namespace AssetManagement.Infrastructure.Data
             // 5c. Branch Stock (initial inventory at head branch)
             for (int i = 0; i < 5; i++)
             {
-                // Give head branch (Chennai Central) initial stock for each part
-                // We'll add stock in step 8 after parts are created
+                // Give head branch (Chennai Central) initial stock for each asset
+                // We'll add stock in step 8 after assets are created
             }
 
             // 6. Departments
@@ -154,38 +154,38 @@ namespace AssetManagement.Infrastructure.Data
             context.Vehicles.AddRange(vehicles);
             context.SaveChanges();
 
-            // 8. Part Category & Part Masters
-            var category = new PartCategory { Name = "Genuine Spares", CompanyId = company.Id };
+            // 8. Asset Category & Asset Masters
+            var category = new AssetCategory { Name = "Genuine Spares", CompanyId = company.Id };
             context.Categories.Add(category);
             context.SaveChanges();
 
-            var parts = new List<PartMaster>();
-            var partNames = new[] { "Engine Oil 4T", "Brake Pad Front", "Spark Plug", "Chain Kit", "Air Filter" };
+            var assetMasters = new List<AssetMaster>();
+            var assetNames = new[] { "Engine Oil 4T", "Brake Pad Front", "Spark Plug", "Chain Kit", "Air Filter" };
             for (int i = 0; i < 5; i++)
             {
-                var p = new PartMaster
+                var p = new AssetMaster
                 {
                     CompanyId = company.Id,
                     CategoryId = category.Id,
-                    PartNumber = $"BJ-PRT-{i+1:D3}",
-                    PartName = partNames[i],
-                    Description = $"{partNames[i]} for Bajaj Motorcycles",
+                    AssetNumber = $"BJ-PRT-{i+1:D3}",
+                    AssetName = assetNames[i],
+                    Description = $"{assetNames[i]} for Bajaj Motorcycles",
                     SellingPrice = 500 + (i * 200),
                     WeightedAverageCost = 350 + (i * 150),
                     IsActive = true
                 };
-                parts.Add(p);
+                assetMasters.Add(p);
             }
-            context.PartMasters.AddRange(parts);
+            context.AssetMasters.AddRange(assetMasters);
             context.SaveChanges();
 
             // 8b. Branch Stock (Head Branch gets initial inventory)
-            for (int i = 0; i < parts.Count; i++)
+            for (int i = 0; i < assetMasters.Count; i++)
             {
                 var stock = new BranchStock
                 {
                     CompanyId = company.Id,
-                    PartMasterId = parts[i].Id,
+                    AssetMasterId = assetMasters[i].Id,
                     BranchId = branches[0].Id, // Chennai Central = Head Branch
                     AvailableQuantity = 100 + (i * 20),
                     MinimumStockLevel = 10,
@@ -198,13 +198,13 @@ namespace AssetManagement.Infrastructure.Data
                 {
                     CompanyId = company.Id,
                     BranchId = branches[0].Id,
-                    PartMasterId = parts[i].Id,
+                    AssetMasterId = assetMasters[i].Id,
                     Quantity = 100 + (i * 20),
                     DeltaQuantity = 100 + (i * 20),
                     Type = TransactionType.OpeningBalance,
                     TransactionDate = DateTime.UtcNow,
                     Remarks = "Initial stock at Head Branch",
-                    UnitCost = parts[i].WeightedAverageCost,
+                    UnitCost = assetMasters[i].WeightedAverageCost,
                     CreatedById = adminUser.Id
                 });
             }
@@ -218,7 +218,7 @@ namespace AssetManagement.Infrastructure.Data
                 {
                     CompanyId = company.Id,
                     AssetCode = $"BJ-AST-{i+1:D6}",
-                    PartMasterId = parts[i].Id,
+                    AssetMasterId = assetMasters[i].Id,
                     SerialNumber = $"SN-{Guid.NewGuid().ToString().Substring(0, 10).ToUpper()}",
                     PurchaseDate = DateTime.UtcNow.AddDays(-i * 10),
                     Status = AssetStatus.InStock,
@@ -262,12 +262,12 @@ namespace AssetManagement.Infrastructure.Data
                 {
                     CompanyId = company.Id,
                     RequestNumber = $"PR-{20260001 + i}",
-                    ItemDescription = parts[i].PartName,
+                    ItemDescription = assetMasters[i].AssetName,
                     Quantity = 10 + (i * 5),
-                    EstimatedCost = parts[i].WeightedAverageCost * (10 + (i * 5)),
+                    EstimatedCost = assetMasters[i].WeightedAverageCost * (10 + (i * 5)),
                     Status = i % 2 == 0 ? "APPROVED" : "PENDING",
                     RequestedById = adminUser.Id,
-                    PartMasterId = parts[i].Id
+                    AssetMasterId = assetMasters[i].Id
                 };
                 context.ProcurementRequests.Add(req);
             }
@@ -304,8 +304,8 @@ namespace AssetManagement.Infrastructure.Data
                     CustomerId = customers[i].Id,
                     InvoiceDate = DateTime.UtcNow.AddDays(-i),
                     Status = InvoiceStatus.Paid,
-                    TotalAmount = parts[i].SellingPrice,
-                    TaxAmount = parts[i].SellingPrice * 0.18m
+                    TotalAmount = assetMasters[i].SellingPrice,
+                    TaxAmount = assetMasters[i].SellingPrice * 0.18m
                 };
                 context.SalesInvoices.Add(inv);
                 context.SaveChanges(); // Save to get inv.Id
@@ -313,11 +313,11 @@ namespace AssetManagement.Infrastructure.Data
                 var item = new SalesInvoiceItem
                 {
                     SalesInvoiceId = inv.Id,
-                    PartMasterId = parts[i].Id,
+                    AssetMasterId = assetMasters[i].Id,
                     Quantity = 1,
-                    UnitPrice = parts[i].SellingPrice,
-                    TotalLineAmount = parts[i].SellingPrice,
-                    CostAtSale = parts[i].WeightedAverageCost
+                    UnitPrice = assetMasters[i].SellingPrice,
+                    TotalLineAmount = assetMasters[i].SellingPrice,
+                    CostAtSale = assetMasters[i].WeightedAverageCost
                 };
                 context.SalesInvoiceItems.Add(item);
             }

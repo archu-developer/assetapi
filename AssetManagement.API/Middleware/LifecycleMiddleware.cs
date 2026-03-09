@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using AssetManagement.Domain.Entities;
 using AssetManagement.Domain.Interfaces;
 using AssetManagement.Infrastructure.Data;
@@ -15,7 +15,7 @@ namespace AssetManagement.API.Middleware
             _next = next;
         }
 
-        public async Task InvokeAsync(HttpContext context, SparePartsContext dbContext, ITenantService tenantService)
+        public async Task InvokeAsync(HttpContext context, AssetsContext dbContext, ITenantService tenantService)
         {
             // Capture request details
             var method = context.Request.Method;
@@ -28,10 +28,10 @@ namespace AssetManagement.API.Middleware
             if ((method == "POST" || method == "PUT" || method == "DELETE") && context.Response.StatusCode < 400)
             {
                 // TODO: Implement refined audit logging for Bajaj ERP if needed.
-                // Legacy SparePartEvent was removed in favor of StockTransaction for inventory.
+                // Legacy AssetEvent was removed in favor of StockTransaction for inventory.
                 /*
                 var segments = path?.Split('/');
-                if (segments != null && segments.Length > 3 && segments[2].ToLower() == "spareparts" && int.TryParse(segments[3], out var sparePartId))
+                if (segments != null && segments.Length > 3 && segments[2].ToLower() == "spareparts" && int.TryParse(segments[3], out var assetId))
                 {
                     // Log...
                 }

@@ -1,14 +1,14 @@
-using System;
+﻿using System;
 using System.ComponentModel.DataAnnotations;
 
 namespace AssetManagement.Domain.Entities
 {
-    // --- Phase 1: Responsibility Ledger (Single Source of Truth for Part Status) ---
+    // --- Phase 1: Responsibility Ledger (Single Source of Truth for Asset Status) ---
 
     /// <summary>
-    /// Operational state of a spare part - where it physically is and who is responsible.
-    /// This is the SINGLE SOURCE OF TRUTH for part location and status.
-    /// Part.Status should be DERIVED from this table, never stored directly.
+    /// Operational state of a spare asset - where it physically is and who is responsible.
+    /// This is the SINGLE SOURCE OF TRUTH for asset location and status.
+    /// Asset.Status should be DERIVED from this table, never stored directly.
     /// </summary>
     public enum ResponsibilityType
     {
@@ -35,16 +35,16 @@ namespace AssetManagement.Domain.Entities
         public int CompanyId { get; set; }
         public Company? Company { get; set; }
 
-        // Part Reference
-        public int PartMasterId { get; set; }
-        public PartMaster? PartMaster { get; set; }
+        // Asset Reference
+        public int AssetMasterId { get; set; }
+        public AssetMaster? AssetMaster { get; set; }
 
         /// <summary>
-        /// Current operational state of the part
+        /// Current operational state of the asset
         /// </summary>
         public ResponsibilityType Type { get; set; }
 
-        // Operational Location (where the part physically is)
+        // Operational Location (where the asset physically is)
         public int? BranchId { get; set; }
         public Branch? Branch { get; set; }
 
@@ -63,7 +63,7 @@ namespace AssetManagement.Domain.Entities
         /// <summary>
         /// When this responsibility period ended.
         /// NULL = currently active record.
-        /// INVARIANT: Only ONE record per part can have EndDate = NULL
+        /// INVARIANT: Only ONE record per asset can have EndDate = NULL
         /// </summary>
         public DateTime? EndDate { get; set; }
 
@@ -86,8 +86,8 @@ namespace AssetManagement.Domain.Entities
         public int SalesInvoiceId { get; set; }
         // public SalesInvoice SalesInvoice { get; set; } = null!;
 
-        public int PartMasterId { get; set; }
-        public PartMaster PartMaster { get; set; } = null!;
+        public int AssetMasterId { get; set; }
+        public AssetMaster AssetMaster { get; set; } = null!;
         
         public DateTime ReservedAt { get; set; }
         public DateTime ReservedUntil { get; set; } // Auto-expire
@@ -157,7 +157,7 @@ namespace AssetManagement.Domain.Entities
     public class PartDispatch : BaseEntity
     {
         public int SalesInvoiceId { get; set; }
-        public int PartMasterId { get; set; }
+        public int AssetMasterId { get; set; }
         public int ReservationId { get; set; }
         public PartReservation Reservation { get; set; } = null!;
         

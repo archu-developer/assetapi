@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
@@ -62,8 +62,8 @@ namespace AssetManagement.Domain.Entities
         public int ServiceIntakeId { get; set; }
         public ServiceIntake ServiceIntake { get; set; } = null!;
 
-        public int PartMasterId { get; set; }
-        public PartMaster PartMaster { get; set; } = null!;
+        public int AssetMasterId { get; set; }
+        public AssetMaster AssetMaster { get; set; } = null!;
 
         public int DamagedQuantity { get; set; }
         public int ApprovedQuantity { get; set; }

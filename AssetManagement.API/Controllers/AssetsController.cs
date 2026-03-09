@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using AssetManagement.Application.DTOs;
@@ -22,9 +22,9 @@ namespace AssetManagement.API.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAssets([FromQuery] int? locationType, [FromQuery] int? locationId, [FromQuery] int? partMasterId)
+        public async Task<IActionResult> GetAssets([FromQuery] int? locationType, [FromQuery] int? locationId, [FromQuery] int? assetMasterId)
         {
-            var assets = await _assetService.GetAssetsAsync(locationType, locationId, partMasterId);
+            var assets = await _assetService.GetAssetsAsync(locationType, locationId, assetMasterId);
             return Ok(assets);
         }
 

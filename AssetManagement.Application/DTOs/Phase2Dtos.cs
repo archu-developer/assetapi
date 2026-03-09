@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace AssetManagement.Application.DTOs
@@ -41,29 +41,29 @@ namespace AssetManagement.Application.DTOs
         public string NewPassword { get; set; } = string.Empty;
     }
 
-    // ── Spare Part Request DTOs ──
+    // ── Asset Request DTOs ──
 
-    public class CreateSparePartRequestDto
+    public class CreateAssetRequestDto
     {
         public string Priority { get; set; } = "NORMAL";
         public string? Notes { get; set; }
-        public List<CreateSparePartRequestItemDto> Items { get; set; } = new();
+        public List<CreateAssetRequestItemDto> Items { get; set; } = new();
     }
 
-    public class CreateSparePartRequestItemDto
+    public class CreateAssetRequestItemDto
     {
-        public int PartMasterId { get; set; }
+        public int AssetMasterId { get; set; }
         public int RequestedQuantity { get; set; }
     }
 
-    public class UpdateSparePartRequestDto
+    public class UpdateAssetRequestDto
     {
         public string? Priority { get; set; }
         public string? Notes { get; set; }
-        public List<CreateSparePartRequestItemDto>? Items { get; set; }
+        public List<CreateAssetRequestItemDto>? Items { get; set; }
     }
 
-    public class ReviewSparePartRequestDto
+    public class ReviewAssetRequestDto
     {
         public string Decision { get; set; } = string.Empty; // APPROVED, PARTIALLY_APPROVED, REJECTED
         public string? ReviewRemarks { get; set; }
@@ -89,7 +89,7 @@ namespace AssetManagement.Application.DTOs
         public int Quantity { get; set; }
     }
 
-    public class SparePartRequestDto
+    public class AssetRequestDto
     {
         public int Id { get; set; }
         public string RequestNumber { get; set; } = string.Empty;
@@ -103,15 +103,15 @@ namespace AssetManagement.Application.DTOs
         public string? ReviewedByName { get; set; }
         public DateTime? ReviewedAt { get; set; }
         public DateTime CreatedAt { get; set; }
-        public List<SparePartRequestItemDto> Items { get; set; } = new();
+        public List<AssetRequestItemDto> Items { get; set; } = new();
     }
 
-    public class SparePartRequestItemDto
+    public class AssetRequestItemDto
     {
         public int Id { get; set; }
-        public int PartMasterId { get; set; }
-        public string PartNumber { get; set; } = string.Empty;
-        public string PartName { get; set; } = string.Empty;
+        public int AssetMasterId { get; set; }
+        public string AssetNumber { get; set; } = string.Empty;
+        public string AssetName { get; set; } = string.Empty;
         public int RequestedQuantity { get; set; }
         public int ApprovedQuantity { get; set; }
         public int FulfilledQuantity { get; set; }
@@ -131,22 +131,22 @@ namespace AssetManagement.Application.DTOs
 
     public class TransferItemDto
     {
-        public int PartMasterId { get; set; }
+        public int AssetMasterId { get; set; }
         public int Quantity { get; set; }
     }
 
     public class TransferDto
     {
         public int Id { get; set; }
-        public int PartMasterId { get; set; }
-        public string PartNumber { get; set; } = string.Empty;
-        public string PartName { get; set; } = string.Empty;
+        public int AssetMasterId { get; set; }
+        public string AssetNumber { get; set; } = string.Empty;
+        public string AssetName { get; set; } = string.Empty;
         public int Quantity { get; set; }
         public string SourceBranchName { get; set; } = string.Empty;
         public string TargetBranchName { get; set; } = string.Empty;
         public string Status { get; set; } = string.Empty;
         public string TransferType { get; set; } = string.Empty;
-        public int? SparePartRequestItemId { get; set; }
+        public int? AssetRequestItemId { get; set; }
         public string Reason { get; set; } = string.Empty;
         public DateTime? DispatchDate { get; set; }
         public DateTime? ReceivedDate { get; set; }
@@ -164,7 +164,7 @@ namespace AssetManagement.Application.DTOs
 
     public class CreateServiceIntakeItemDto
     {
-        public int PartMasterId { get; set; }
+        public int AssetMasterId { get; set; }
         public int DamagedQuantity { get; set; }
         public string FailureCategory { get; set; } = "Other";
         public string? DamageDescription { get; set; }
@@ -226,9 +226,9 @@ namespace AssetManagement.Application.DTOs
     public class ServiceIntakeItemDto
     {
         public int Id { get; set; }
-        public int PartMasterId { get; set; }
-        public string PartNumber { get; set; } = string.Empty;
-        public string PartName { get; set; } = string.Empty;
+        public int AssetMasterId { get; set; }
+        public string AssetNumber { get; set; } = string.Empty;
+        public string AssetName { get; set; } = string.Empty;
         public int DamagedQuantity { get; set; }
         public int ApprovedQuantity { get; set; }
         public int ReplacedQuantity { get; set; }

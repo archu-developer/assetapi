@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using AssetManagement.Application.Interfaces;
@@ -20,17 +20,17 @@ namespace AssetManagement.API.Controllers
             _financialService = financialService;
         }
 
-        [HttpGet("part/{partMasterId}/valuation")]
-        public async Task<IActionResult> GetPartValuation(int partMasterId)
+        [HttpGet("asset/{assetMasterId}/valuation")]
+        public async Task<IActionResult> GetPartValuation(int assetMasterId)
         {
-            var value = await _financialService.GetInventoryValueAsync(partMasterId);
+            var value = await _financialService.GetInventoryValueAsync(assetMasterId);
             return Ok(new { InventoryValue = value });
         }
 
-        [HttpGet("part/{partMasterId}/margin")]
-        public async Task<IActionResult> GetProfitMargin(int partMasterId)
+        [HttpGet("asset/{assetMasterId}/margin")]
+        public async Task<IActionResult> GetProfitMargin(int assetMasterId)
         {
-            var margin = await _financialService.GetPartProfitMarginAsync(partMasterId);
+            var margin = await _financialService.GetPartProfitMarginAsync(assetMasterId);
             return Ok(new { ProfitMarginPercentage = margin });
         }
 
@@ -38,7 +38,7 @@ namespace AssetManagement.API.Controllers
         public async Task<IActionResult> RecordScrapping([FromBody] ScrappingRequest request)
         {
             var success = await _financialService.RecordPartScrappingAsync(
-                request.PartMasterId, 
+                request.AssetMasterId, 
                 request.BranchId,
                 request.Quantity,
                 request.Reason, 
@@ -46,7 +46,7 @@ namespace AssetManagement.API.Controllers
             );
             
             if (!success) return BadRequest("Could not record scrapping.");
-            return Ok(new { Message = "Part scrapped successfully." });
+            return Ok(new { Message = "Asset scrapped successfully." });
         }
 
         [HttpGet("daily-sales")]
@@ -66,7 +66,7 @@ namespace AssetManagement.API.Controllers
 
     public class ScrappingRequest
     {
-        public int PartMasterId { get; set; }
+        public int AssetMasterId { get; set; }
         public int BranchId { get; set; }
         public int Quantity { get; set; }
         public string Reason { get; set; } = string.Empty;

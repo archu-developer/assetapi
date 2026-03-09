@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading.Tasks;
 using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Interfaces;
@@ -13,10 +13,10 @@ namespace AssetManagement.API.Controllers
     [Authorize]
     public class TransferController : ControllerBase
     {
-        private readonly IPartMovementService _movementService;
+        private readonly IAssetMovementService _movementService;
         private readonly ITenantService _tenantService;
 
-        public TransferController(IPartMovementService movementService, ITenantService tenantService)
+        public TransferController(IAssetMovementService movementService, ITenantService tenantService)
         {
             _movementService = movementService;
             _tenantService = tenantService;

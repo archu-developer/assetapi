@@ -6,25 +6,25 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace AssetManagement.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class RefactorSparePartToPartMaster : Migration
+    public partial class RefactorAssetToAssetMaster : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropForeignKey(
-                name: "FK_MovementRequests_SpareParts_SparePartId",
+                name: "FK_MovementRequests_Assets_AssetId",
                 table: "MovementRequests");
 
             migrationBuilder.DropForeignKey(
-                name: "FK_SparePartEvents_SpareParts_SparePartId",
-                table: "SparePartEvents");
+                name: "FK_AssetEvents_Assets_AssetId",
+                table: "AssetEvents");
 
             migrationBuilder.DropForeignKey(
-                name: "FK_WarrantyClaims_SpareParts_DefectivePartId",
+                name: "FK_WarrantyClaims_Assets_DefectivePartId",
                 table: "WarrantyClaims");
 
             migrationBuilder.DropForeignKey(
-                name: "FK_WarrantyClaims_SpareParts_ReplacementPartId",
+                name: "FK_WarrantyClaims_Assets_ReplacementPartId",
                 table: "WarrantyClaims");
 
             migrationBuilder.DropTable(
@@ -46,7 +46,7 @@ namespace AssetManagement.Infrastructure.Migrations
                 name: "JobCards");
 
             migrationBuilder.DropTable(
-                name: "SpareParts");
+                name: "Assets");
 
             migrationBuilder.DropIndex(
                 name: "IX_WarrantyClaims_DefectivePartId",
@@ -57,7 +57,7 @@ namespace AssetManagement.Infrastructure.Migrations
                 table: "WarrantyClaims");
 
             migrationBuilder.DropIndex(
-                name: "IX_MovementRequests_SparePartId",
+                name: "IX_MovementRequests_AssetId",
                 table: "MovementRequests");
 
             migrationBuilder.DropColumn(
@@ -66,31 +66,31 @@ namespace AssetManagement.Infrastructure.Migrations
 
             migrationBuilder.DropColumn(
                 name: "ApprovedBy",
-                table: "SparePartEvents");
+                table: "AssetEvents");
 
             migrationBuilder.DropColumn(
                 name: "AttachmentUrl",
-                table: "SparePartEvents");
+                table: "AssetEvents");
 
             migrationBuilder.DropColumn(
                 name: "MetadataJson",
-                table: "SparePartEvents");
+                table: "AssetEvents");
 
             migrationBuilder.DropColumn(
                 name: "SourceLocation",
-                table: "SparePartEvents");
+                table: "AssetEvents");
 
             migrationBuilder.DropColumn(
                 name: "SourceUser",
-                table: "SparePartEvents");
+                table: "AssetEvents");
 
             migrationBuilder.DropColumn(
                 name: "TargetLocation",
-                table: "SparePartEvents");
+                table: "AssetEvents");
 
             migrationBuilder.DropColumn(
                 name: "TargetUser",
-                table: "SparePartEvents");
+                table: "AssetEvents");
 
             migrationBuilder.RenameColumn(
                 name: "DefectivePartId",
@@ -98,22 +98,22 @@ namespace AssetManagement.Infrastructure.Migrations
                 newName: "Quantity");
 
             migrationBuilder.RenameColumn(
-                name: "SparePartId",
-                table: "SparePartEvents",
-                newName: "PartMasterId");
+                name: "AssetId",
+                table: "AssetEvents",
+                newName: "AssetMasterId");
 
             migrationBuilder.RenameIndex(
-                name: "IX_SparePartEvents_SparePartId",
-                table: "SparePartEvents",
-                newName: "IX_SparePartEvents_PartMasterId");
+                name: "IX_AssetEvents_AssetId",
+                table: "AssetEvents",
+                newName: "IX_AssetEvents_AssetMasterId");
 
             migrationBuilder.RenameColumn(
-                name: "SparePartId",
+                name: "AssetId",
                 table: "MovementRequests",
                 newName: "Quantity");
 
             migrationBuilder.AddColumn<int>(
-                name: "PartMasterId",
+                name: "AssetMasterId",
                 table: "WarrantyClaims",
                 type: "INTEGER",
                 nullable: false,
@@ -133,27 +133,27 @@ namespace AssetManagement.Infrastructure.Migrations
                 nullable: true);
 
             migrationBuilder.AddColumn<int>(
-                name: "PartMasterId",
+                name: "AssetMasterId",
                 table: "ProcurementRequests",
                 type: "INTEGER",
                 nullable: true);
 
             migrationBuilder.AddColumn<int>(
-                name: "PartMasterId",
+                name: "AssetMasterId",
                 table: "MovementRequests",
                 type: "INTEGER",
                 nullable: false,
                 defaultValue: 0);
 
             migrationBuilder.CreateTable(
-                name: "PartMasters",
+                name: "AssetMasters",
                 columns: table => new
                 {
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
                     CompanyId = table.Column<int>(type: "INTEGER", nullable: false),
-                    PartNumber = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
-                    PartName = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
+                    AssetNumber = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    AssetName = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
                     Description = table.Column<string>(type: "TEXT", nullable: false),
                     CompatibleModel = table.Column<string>(type: "TEXT", nullable: false),
                     WeightedAverageCost = table.Column<decimal>(type: "TEXT", nullable: false),
@@ -173,36 +173,36 @@ namespace AssetManagement.Infrastructure.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_PartMasters", x => x.Id);
+                    table.PrimaryKey("PK_AssetMasters", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_PartMasters_Categories_CategoryId",
+                        name: "FK_AssetMasters_Categories_CategoryId",
                         column: x => x.CategoryId,
                         principalTable: "Categories",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_PartMasters_Companies_CompanyId",
+                        name: "FK_AssetMasters_Companies_CompanyId",
                         column: x => x.CompanyId,
                         principalTable: "Companies",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_PartMasters_CostCenters_CostCenterId",
+                        name: "FK_AssetMasters_CostCenters_CostCenterId",
                         column: x => x.CostCenterId,
                         principalTable: "CostCenters",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_PartMasters_Departments_DepartmentId",
+                        name: "FK_AssetMasters_Departments_DepartmentId",
                         column: x => x.DepartmentId,
                         principalTable: "Departments",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_PartMasters_Employees_EmployeeId",
+                        name: "FK_AssetMasters_Employees_EmployeeId",
                         column: x => x.EmployeeId,
                         principalTable: "Employees",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_PartMasters_Vendors_VendorId",
+                        name: "FK_AssetMasters_Vendors_VendorId",
                         column: x => x.VendorId,
                         principalTable: "Vendors",
                         principalColumn: "Id",
@@ -270,7 +270,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
                     CompanyId = table.Column<int>(type: "INTEGER", nullable: false),
-                    PartMasterId = table.Column<int>(type: "INTEGER", nullable: false),
+                    AssetMasterId = table.Column<int>(type: "INTEGER", nullable: false),
                     BranchId = table.Column<int>(type: "INTEGER", nullable: false),
                     AvailableQuantity = table.Column<int>(type: "INTEGER", nullable: false),
                     ReservedQuantity = table.Column<int>(type: "INTEGER", nullable: false),
@@ -302,9 +302,9 @@ namespace AssetManagement.Infrastructure.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_BranchStocks_PartMasters_PartMasterId",
-                        column: x => x.PartMasterId,
-                        principalTable: "PartMasters",
+                        name: "FK_BranchStocks_AssetMasters_AssetMasterId",
+                        column: x => x.AssetMasterId,
+                        principalTable: "AssetMasters",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -316,7 +316,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
                     SalesInvoiceId = table.Column<int>(type: "INTEGER", nullable: false),
-                    PartMasterId = table.Column<int>(type: "INTEGER", nullable: false),
+                    AssetMasterId = table.Column<int>(type: "INTEGER", nullable: false),
                     Quantity = table.Column<int>(type: "INTEGER", nullable: false),
                     UnitPrice = table.Column<decimal>(type: "TEXT", nullable: false),
                     CostAtSale = table.Column<decimal>(type: "TEXT", nullable: false),
@@ -333,9 +333,9 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     table.PrimaryKey("PK_SalesInvoiceItems", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_SalesInvoiceItems_PartMasters_PartMasterId",
-                        column: x => x.PartMasterId,
-                        principalTable: "PartMasters",
+                        name: "FK_SalesInvoiceItems_AssetMasters_AssetMasterId",
+                        column: x => x.AssetMasterId,
+                        principalTable: "AssetMasters",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
@@ -353,7 +353,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
                     ServiceJobCardId = table.Column<int>(type: "INTEGER", nullable: false),
-                    PartMasterId = table.Column<int>(type: "INTEGER", nullable: false),
+                    AssetMasterId = table.Column<int>(type: "INTEGER", nullable: false),
                     Quantity = table.Column<int>(type: "INTEGER", nullable: false),
                     UnitPrice = table.Column<decimal>(type: "TEXT", nullable: false),
                     CostAtUsage = table.Column<decimal>(type: "TEXT", nullable: false),
@@ -367,9 +367,9 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     table.PrimaryKey("PK_JobCardParts", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_JobCardParts_PartMasters_PartMasterId",
-                        column: x => x.PartMasterId,
-                        principalTable: "PartMasters",
+                        name: "FK_JobCardParts_AssetMasters_AssetMasterId",
+                        column: x => x.AssetMasterId,
+                        principalTable: "AssetMasters",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
@@ -388,7 +388,7 @@ namespace AssetManagement.Infrastructure.Migrations
                         .Annotation("Sqlite:Autoincrement", true),
                     CompanyId = table.Column<int>(type: "INTEGER", nullable: false),
                     BranchId = table.Column<int>(type: "INTEGER", nullable: false),
-                    PartMasterId = table.Column<int>(type: "INTEGER", nullable: false),
+                    AssetMasterId = table.Column<int>(type: "INTEGER", nullable: false),
                     SalesInvoiceId = table.Column<int>(type: "INTEGER", nullable: true),
                     ServiceJobCardId = table.Column<int>(type: "INTEGER", nullable: true),
                     Quantity = table.Column<int>(type: "INTEGER", nullable: false),
@@ -418,9 +418,9 @@ namespace AssetManagement.Infrastructure.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_StockTransactions_PartMasters_PartMasterId",
-                        column: x => x.PartMasterId,
-                        principalTable: "PartMasters",
+                        name: "FK_StockTransactions_AssetMasters_AssetMasterId",
+                        column: x => x.AssetMasterId,
+                        principalTable: "AssetMasters",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
@@ -436,9 +436,9 @@ namespace AssetManagement.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_WarrantyClaims_PartMasterId",
+                name: "IX_WarrantyClaims_AssetMasterId",
                 table: "WarrantyClaims",
-                column: "PartMasterId");
+                column: "AssetMasterId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_SalesInvoices_BranchId",
@@ -446,14 +446,14 @@ namespace AssetManagement.Infrastructure.Migrations
                 column: "BranchId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ProcurementRequests_PartMasterId",
+                name: "IX_ProcurementRequests_AssetMasterId",
                 table: "ProcurementRequests",
-                column: "PartMasterId");
+                column: "AssetMasterId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_MovementRequests_PartMasterId",
+                name: "IX_MovementRequests_AssetMasterId",
                 table: "MovementRequests",
-                column: "PartMasterId");
+                column: "AssetMasterId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_BranchStocks_BranchId",
@@ -466,14 +466,14 @@ namespace AssetManagement.Infrastructure.Migrations
                 column: "CompanyId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_BranchStocks_PartMasterId",
+                name: "IX_BranchStocks_AssetMasterId",
                 table: "BranchStocks",
-                column: "PartMasterId");
+                column: "AssetMasterId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_JobCardParts_PartMasterId",
+                name: "IX_JobCardParts_AssetMasterId",
                 table: "JobCardParts",
-                column: "PartMasterId");
+                column: "AssetMasterId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_JobCardParts_ServiceJobCardId",
@@ -481,40 +481,40 @@ namespace AssetManagement.Infrastructure.Migrations
                 column: "ServiceJobCardId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_PartMasters_CategoryId",
-                table: "PartMasters",
+                name: "IX_AssetMasters_CategoryId",
+                table: "AssetMasters",
                 column: "CategoryId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_PartMasters_CompanyId_PartNumber",
-                table: "PartMasters",
-                columns: new[] { "CompanyId", "PartNumber" },
+                name: "IX_AssetMasters_CompanyId_AssetNumber",
+                table: "AssetMasters",
+                columns: new[] { "CompanyId", "AssetNumber" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_PartMasters_CostCenterId",
-                table: "PartMasters",
+                name: "IX_AssetMasters_CostCenterId",
+                table: "AssetMasters",
                 column: "CostCenterId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_PartMasters_DepartmentId",
-                table: "PartMasters",
+                name: "IX_AssetMasters_DepartmentId",
+                table: "AssetMasters",
                 column: "DepartmentId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_PartMasters_EmployeeId",
-                table: "PartMasters",
+                name: "IX_AssetMasters_EmployeeId",
+                table: "AssetMasters",
                 column: "EmployeeId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_PartMasters_VendorId",
-                table: "PartMasters",
+                name: "IX_AssetMasters_VendorId",
+                table: "AssetMasters",
                 column: "VendorId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_SalesInvoiceItems_PartMasterId",
+                name: "IX_SalesInvoiceItems_AssetMasterId",
                 table: "SalesInvoiceItems",
-                column: "PartMasterId");
+                column: "AssetMasterId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_SalesInvoiceItems_SalesInvoiceId",
@@ -552,9 +552,9 @@ namespace AssetManagement.Infrastructure.Migrations
                 column: "CompanyId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_StockTransactions_PartMasterId",
+                name: "IX_StockTransactions_AssetMasterId",
                 table: "StockTransactions",
-                column: "PartMasterId");
+                column: "AssetMasterId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_StockTransactions_SalesInvoiceId",
@@ -567,18 +567,18 @@ namespace AssetManagement.Infrastructure.Migrations
                 column: "ServiceJobCardId");
 
             migrationBuilder.AddForeignKey(
-                name: "FK_MovementRequests_PartMasters_PartMasterId",
+                name: "FK_MovementRequests_AssetMasters_AssetMasterId",
                 table: "MovementRequests",
-                column: "PartMasterId",
-                principalTable: "PartMasters",
+                column: "AssetMasterId",
+                principalTable: "AssetMasters",
                 principalColumn: "Id",
                 onDelete: ReferentialAction.Cascade);
 
             migrationBuilder.AddForeignKey(
-                name: "FK_ProcurementRequests_PartMasters_PartMasterId",
+                name: "FK_ProcurementRequests_AssetMasters_AssetMasterId",
                 table: "ProcurementRequests",
-                column: "PartMasterId",
-                principalTable: "PartMasters",
+                column: "AssetMasterId",
+                principalTable: "AssetMasters",
                 principalColumn: "Id");
 
             migrationBuilder.AddForeignKey(
@@ -590,18 +590,18 @@ namespace AssetManagement.Infrastructure.Migrations
                 onDelete: ReferentialAction.Cascade);
 
             migrationBuilder.AddForeignKey(
-                name: "FK_SparePartEvents_PartMasters_PartMasterId",
-                table: "SparePartEvents",
-                column: "PartMasterId",
-                principalTable: "PartMasters",
+                name: "FK_AssetEvents_AssetMasters_AssetMasterId",
+                table: "AssetEvents",
+                column: "AssetMasterId",
+                principalTable: "AssetMasters",
                 principalColumn: "Id",
                 onDelete: ReferentialAction.Cascade);
 
             migrationBuilder.AddForeignKey(
-                name: "FK_WarrantyClaims_PartMasters_PartMasterId",
+                name: "FK_WarrantyClaims_AssetMasters_AssetMasterId",
                 table: "WarrantyClaims",
-                column: "PartMasterId",
-                principalTable: "PartMasters",
+                column: "AssetMasterId",
+                principalTable: "AssetMasters",
                 principalColumn: "Id",
                 onDelete: ReferentialAction.Cascade);
         }
@@ -610,11 +610,11 @@ namespace AssetManagement.Infrastructure.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropForeignKey(
-                name: "FK_MovementRequests_PartMasters_PartMasterId",
+                name: "FK_MovementRequests_AssetMasters_AssetMasterId",
                 table: "MovementRequests");
 
             migrationBuilder.DropForeignKey(
-                name: "FK_ProcurementRequests_PartMasters_PartMasterId",
+                name: "FK_ProcurementRequests_AssetMasters_AssetMasterId",
                 table: "ProcurementRequests");
 
             migrationBuilder.DropForeignKey(
@@ -622,11 +622,11 @@ namespace AssetManagement.Infrastructure.Migrations
                 table: "SalesInvoices");
 
             migrationBuilder.DropForeignKey(
-                name: "FK_SparePartEvents_PartMasters_PartMasterId",
-                table: "SparePartEvents");
+                name: "FK_AssetEvents_AssetMasters_AssetMasterId",
+                table: "AssetEvents");
 
             migrationBuilder.DropForeignKey(
-                name: "FK_WarrantyClaims_PartMasters_PartMasterId",
+                name: "FK_WarrantyClaims_AssetMasters_AssetMasterId",
                 table: "WarrantyClaims");
 
             migrationBuilder.DropTable(
@@ -642,13 +642,13 @@ namespace AssetManagement.Infrastructure.Migrations
                 name: "StockTransactions");
 
             migrationBuilder.DropTable(
-                name: "PartMasters");
+                name: "AssetMasters");
 
             migrationBuilder.DropTable(
                 name: "ServiceJobCards");
 
             migrationBuilder.DropIndex(
-                name: "IX_WarrantyClaims_PartMasterId",
+                name: "IX_WarrantyClaims_AssetMasterId",
                 table: "WarrantyClaims");
 
             migrationBuilder.DropIndex(
@@ -656,15 +656,15 @@ namespace AssetManagement.Infrastructure.Migrations
                 table: "SalesInvoices");
 
             migrationBuilder.DropIndex(
-                name: "IX_ProcurementRequests_PartMasterId",
+                name: "IX_ProcurementRequests_AssetMasterId",
                 table: "ProcurementRequests");
 
             migrationBuilder.DropIndex(
-                name: "IX_MovementRequests_PartMasterId",
+                name: "IX_MovementRequests_AssetMasterId",
                 table: "MovementRequests");
 
             migrationBuilder.DropColumn(
-                name: "PartMasterId",
+                name: "AssetMasterId",
                 table: "WarrantyClaims");
 
             migrationBuilder.DropColumn(
@@ -676,11 +676,11 @@ namespace AssetManagement.Infrastructure.Migrations
                 table: "SalesInvoices");
 
             migrationBuilder.DropColumn(
-                name: "PartMasterId",
+                name: "AssetMasterId",
                 table: "ProcurementRequests");
 
             migrationBuilder.DropColumn(
-                name: "PartMasterId",
+                name: "AssetMasterId",
                 table: "MovementRequests");
 
             migrationBuilder.RenameColumn(
@@ -689,19 +689,19 @@ namespace AssetManagement.Infrastructure.Migrations
                 newName: "DefectivePartId");
 
             migrationBuilder.RenameColumn(
-                name: "PartMasterId",
-                table: "SparePartEvents",
-                newName: "SparePartId");
+                name: "AssetMasterId",
+                table: "AssetEvents",
+                newName: "AssetId");
 
             migrationBuilder.RenameIndex(
-                name: "IX_SparePartEvents_PartMasterId",
-                table: "SparePartEvents",
-                newName: "IX_SparePartEvents_SparePartId");
+                name: "IX_AssetEvents_AssetMasterId",
+                table: "AssetEvents",
+                newName: "IX_AssetEvents_AssetId");
 
             migrationBuilder.RenameColumn(
                 name: "Quantity",
                 table: "MovementRequests",
-                newName: "SparePartId");
+                newName: "AssetId");
 
             migrationBuilder.AddColumn<int>(
                 name: "ReplacementPartId",
@@ -711,44 +711,44 @@ namespace AssetManagement.Infrastructure.Migrations
 
             migrationBuilder.AddColumn<string>(
                 name: "ApprovedBy",
-                table: "SparePartEvents",
+                table: "AssetEvents",
                 type: "TEXT",
                 nullable: true);
 
             migrationBuilder.AddColumn<string>(
                 name: "AttachmentUrl",
-                table: "SparePartEvents",
+                table: "AssetEvents",
                 type: "TEXT",
                 nullable: true);
 
             migrationBuilder.AddColumn<string>(
                 name: "MetadataJson",
-                table: "SparePartEvents",
+                table: "AssetEvents",
                 type: "TEXT",
                 nullable: false,
                 defaultValue: "");
 
             migrationBuilder.AddColumn<string>(
                 name: "SourceLocation",
-                table: "SparePartEvents",
+                table: "AssetEvents",
                 type: "TEXT",
                 nullable: true);
 
             migrationBuilder.AddColumn<string>(
                 name: "SourceUser",
-                table: "SparePartEvents",
+                table: "AssetEvents",
                 type: "TEXT",
                 nullable: true);
 
             migrationBuilder.AddColumn<string>(
                 name: "TargetLocation",
-                table: "SparePartEvents",
+                table: "AssetEvents",
                 type: "TEXT",
                 nullable: true);
 
             migrationBuilder.AddColumn<string>(
                 name: "TargetUser",
-                table: "SparePartEvents",
+                table: "AssetEvents",
                 type: "TEXT",
                 nullable: true);
 
@@ -800,7 +800,7 @@ namespace AssetManagement.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "SpareParts",
+                name: "Assets",
                 columns: table => new
                 {
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
@@ -831,8 +831,8 @@ namespace AssetManagement.Infrastructure.Migrations
                     Location = table.Column<string>(type: "TEXT", nullable: true),
                     MinimumStockLevel = table.Column<int>(type: "INTEGER", nullable: false),
                     NextStockAuditDate = table.Column<DateTime>(type: "TEXT", nullable: true),
-                    PartName = table.Column<string>(type: "TEXT", nullable: false),
-                    PartNumber = table.Column<string>(type: "TEXT", nullable: false),
+                    AssetName = table.Column<string>(type: "TEXT", nullable: false),
+                    AssetNumber = table.Column<string>(type: "TEXT", nullable: false),
                     PurchaseCost = table.Column<decimal>(type: "TEXT", nullable: false),
                     PurchaseDate = table.Column<DateTime>(type: "TEXT", nullable: false),
                     PurchaseOrderNumber = table.Column<string>(type: "TEXT", nullable: true),
@@ -850,63 +850,63 @@ namespace AssetManagement.Infrastructure.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_SpareParts", x => x.Id);
+                    table.PrimaryKey("PK_Assets", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_SpareParts_Branches_BranchId",
+                        name: "FK_Assets_Branches_BranchId",
                         column: x => x.BranchId,
                         principalTable: "Branches",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_SpareParts_Categories_CategoryId",
+                        name: "FK_Assets_Categories_CategoryId",
                         column: x => x.CategoryId,
                         principalTable: "Categories",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_SpareParts_Companies_CompanyId",
+                        name: "FK_Assets_Companies_CompanyId",
                         column: x => x.CompanyId,
                         principalTable: "Companies",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_SpareParts_CostCenters_CostCenterId",
+                        name: "FK_Assets_CostCenters_CostCenterId",
                         column: x => x.CostCenterId,
                         principalTable: "CostCenters",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_SpareParts_Customers_CurrentCustomerId",
+                        name: "FK_Assets_Customers_CurrentCustomerId",
                         column: x => x.CurrentCustomerId,
                         principalTable: "Customers",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_SpareParts_Departments_DepartmentId",
+                        name: "FK_Assets_Departments_DepartmentId",
                         column: x => x.DepartmentId,
                         principalTable: "Departments",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_SpareParts_Employees_EmployeeId",
+                        name: "FK_Assets_Employees_EmployeeId",
                         column: x => x.EmployeeId,
                         principalTable: "Employees",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_SpareParts_Regions_RegionId",
+                        name: "FK_Assets_Regions_RegionId",
                         column: x => x.RegionId,
                         principalTable: "Regions",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_SpareParts_SalesInvoices_CurrentInvoiceId",
+                        name: "FK_Assets_SalesInvoices_CurrentInvoiceId",
                         column: x => x.CurrentInvoiceId,
                         principalTable: "SalesInvoices",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_SpareParts_Vehicles_CurrentVehicleId",
+                        name: "FK_Assets_Vehicles_CurrentVehicleId",
                         column: x => x.CurrentVehicleId,
                         principalTable: "Vehicles",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_SpareParts_Vendors_VendorId",
+                        name: "FK_Assets_Vendors_VendorId",
                         column: x => x.VendorId,
                         principalTable: "Vendors",
                         principalColumn: "Id",
@@ -919,7 +919,7 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
-                    SparePartId = table.Column<int>(type: "INTEGER", nullable: false),
+                    AssetId = table.Column<int>(type: "INTEGER", nullable: false),
                     ConditionNotes = table.Column<string>(type: "TEXT", nullable: true),
                     CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
                     CreatedBy = table.Column<string>(type: "TEXT", nullable: true),
@@ -934,9 +934,9 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     table.PrimaryKey("PK_DefectivePartLogs", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_DefectivePartLogs_SpareParts_SparePartId",
-                        column: x => x.SparePartId,
-                        principalTable: "SpareParts",
+                        name: "FK_DefectivePartLogs_Assets_AssetId",
+                        column: x => x.AssetId,
+                        principalTable: "Assets",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -948,7 +948,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
                     SalesInvoiceId = table.Column<int>(type: "INTEGER", nullable: false),
-                    SparePartId = table.Column<int>(type: "INTEGER", nullable: false),
+                    AssetId = table.Column<int>(type: "INTEGER", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
                     CreatedBy = table.Column<string>(type: "TEXT", nullable: true),
                     IsDeleted = table.Column<bool>(type: "INTEGER", nullable: false),
@@ -970,9 +970,9 @@ namespace AssetManagement.Infrastructure.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_InvoiceLines_SpareParts_SparePartId",
-                        column: x => x.SparePartId,
-                        principalTable: "SpareParts",
+                        name: "FK_InvoiceLines_Assets_AssetId",
+                        column: x => x.AssetId,
+                        principalTable: "Assets",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -984,7 +984,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
                     ReportedById = table.Column<int>(type: "INTEGER", nullable: true),
-                    SparePartId = table.Column<int>(type: "INTEGER", nullable: false),
+                    AssetId = table.Column<int>(type: "INTEGER", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
                     CreatedBy = table.Column<string>(type: "TEXT", nullable: true),
                     DowntimeHours = table.Column<double>(type: "REAL", nullable: false),
@@ -1003,9 +1003,9 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     table.PrimaryKey("PK_MaintenanceTicket", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_MaintenanceTicket_SpareParts_SparePartId",
-                        column: x => x.SparePartId,
-                        principalTable: "SpareParts",
+                        name: "FK_MaintenanceTicket_Assets_AssetId",
+                        column: x => x.AssetId,
+                        principalTable: "Assets",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
@@ -1024,7 +1024,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     CompanyId = table.Column<int>(type: "INTEGER", nullable: false),
                     JobCardId = table.Column<int>(type: "INTEGER", nullable: true),
                     SalesInvoiceId = table.Column<int>(type: "INTEGER", nullable: true),
-                    SparePartId = table.Column<int>(type: "INTEGER", nullable: false),
+                    AssetId = table.Column<int>(type: "INTEGER", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
                     CreatedBy = table.Column<string>(type: "TEXT", nullable: true),
                     IsDeleted = table.Column<bool>(type: "INTEGER", nullable: false),
@@ -1056,9 +1056,9 @@ namespace AssetManagement.Infrastructure.Migrations
                         principalTable: "SalesInvoices",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_PartTransactions_SpareParts_SparePartId",
-                        column: x => x.SparePartId,
-                        principalTable: "SpareParts",
+                        name: "FK_PartTransactions_Assets_AssetId",
+                        column: x => x.AssetId,
+                        principalTable: "Assets",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -1069,7 +1069,7 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
-                    SparePartId = table.Column<int>(type: "INTEGER", nullable: false),
+                    AssetId = table.Column<int>(type: "INTEGER", nullable: false),
                     TicketId = table.Column<int>(type: "INTEGER", nullable: true),
                     Cost = table.Column<decimal>(type: "TEXT", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
@@ -1081,7 +1081,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     MaintenanceDate = table.Column<DateTime>(type: "TEXT", nullable: false),
                     NextMaintenanceDate = table.Column<DateTime>(type: "TEXT", nullable: false),
                     ServiceProvider = table.Column<string>(type: "TEXT", nullable: false),
-                    SparePartsUsed = table.Column<string>(type: "TEXT", nullable: true),
+                    AssetsUsed = table.Column<string>(type: "TEXT", nullable: true),
                     Status = table.Column<string>(type: "TEXT", nullable: false),
                     Type = table.Column<string>(type: "TEXT", nullable: false)
                 },
@@ -1094,9 +1094,9 @@ namespace AssetManagement.Infrastructure.Migrations
                         principalTable: "MaintenanceTicket",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_MaintenanceRecord_SpareParts_SparePartId",
-                        column: x => x.SparePartId,
-                        principalTable: "SpareParts",
+                        name: "FK_MaintenanceRecord_Assets_AssetId",
+                        column: x => x.AssetId,
+                        principalTable: "Assets",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -1112,14 +1112,14 @@ namespace AssetManagement.Infrastructure.Migrations
                 column: "ReplacementPartId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_MovementRequests_SparePartId",
+                name: "IX_MovementRequests_AssetId",
                 table: "MovementRequests",
-                column: "SparePartId");
+                column: "AssetId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_DefectivePartLogs_SparePartId",
+                name: "IX_DefectivePartLogs_AssetId",
                 table: "DefectivePartLogs",
-                column: "SparePartId");
+                column: "AssetId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_InvoiceLines_SalesInvoiceId",
@@ -1127,9 +1127,9 @@ namespace AssetManagement.Infrastructure.Migrations
                 column: "SalesInvoiceId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_InvoiceLines_SparePartId",
+                name: "IX_InvoiceLines_AssetId",
                 table: "InvoiceLines",
-                column: "SparePartId");
+                column: "AssetId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_JobCards_CompanyId",
@@ -1147,9 +1147,9 @@ namespace AssetManagement.Infrastructure.Migrations
                 column: "VehicleId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_MaintenanceRecord_SparePartId",
+                name: "IX_MaintenanceRecord_AssetId",
                 table: "MaintenanceRecord",
-                column: "SparePartId");
+                column: "AssetId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_MaintenanceRecord_TicketId",
@@ -1162,9 +1162,9 @@ namespace AssetManagement.Infrastructure.Migrations
                 column: "ReportedById");
 
             migrationBuilder.CreateIndex(
-                name: "IX_MaintenanceTicket_SparePartId",
+                name: "IX_MaintenanceTicket_AssetId",
                 table: "MaintenanceTicket",
-                column: "SparePartId");
+                column: "AssetId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_PartTransactions_CompanyId",
@@ -1182,95 +1182,95 @@ namespace AssetManagement.Infrastructure.Migrations
                 column: "SalesInvoiceId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_PartTransactions_SparePartId",
+                name: "IX_PartTransactions_AssetId",
                 table: "PartTransactions",
-                column: "SparePartId");
+                column: "AssetId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_SpareParts_BranchId",
-                table: "SpareParts",
+                name: "IX_Assets_BranchId",
+                table: "Assets",
                 column: "BranchId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_SpareParts_CategoryId",
-                table: "SpareParts",
+                name: "IX_Assets_CategoryId",
+                table: "Assets",
                 column: "CategoryId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_SpareParts_CompanyId_SerialNumber",
-                table: "SpareParts",
+                name: "IX_Assets_CompanyId_SerialNumber",
+                table: "Assets",
                 columns: new[] { "CompanyId", "SerialNumber" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_SpareParts_CostCenterId",
-                table: "SpareParts",
+                name: "IX_Assets_CostCenterId",
+                table: "Assets",
                 column: "CostCenterId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_SpareParts_CurrentCustomerId",
-                table: "SpareParts",
+                name: "IX_Assets_CurrentCustomerId",
+                table: "Assets",
                 column: "CurrentCustomerId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_SpareParts_CurrentInvoiceId",
-                table: "SpareParts",
+                name: "IX_Assets_CurrentInvoiceId",
+                table: "Assets",
                 column: "CurrentInvoiceId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_SpareParts_CurrentVehicleId",
-                table: "SpareParts",
+                name: "IX_Assets_CurrentVehicleId",
+                table: "Assets",
                 column: "CurrentVehicleId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_SpareParts_DepartmentId",
-                table: "SpareParts",
+                name: "IX_Assets_DepartmentId",
+                table: "Assets",
                 column: "DepartmentId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_SpareParts_EmployeeId",
-                table: "SpareParts",
+                name: "IX_Assets_EmployeeId",
+                table: "Assets",
                 column: "EmployeeId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_SpareParts_RegionId",
-                table: "SpareParts",
+                name: "IX_Assets_RegionId",
+                table: "Assets",
                 column: "RegionId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_SpareParts_VendorId",
-                table: "SpareParts",
+                name: "IX_Assets_VendorId",
+                table: "Assets",
                 column: "VendorId");
 
             migrationBuilder.AddForeignKey(
-                name: "FK_MovementRequests_SpareParts_SparePartId",
+                name: "FK_MovementRequests_Assets_AssetId",
                 table: "MovementRequests",
-                column: "SparePartId",
-                principalTable: "SpareParts",
+                column: "AssetId",
+                principalTable: "Assets",
                 principalColumn: "Id",
                 onDelete: ReferentialAction.Cascade);
 
             migrationBuilder.AddForeignKey(
-                name: "FK_SparePartEvents_SpareParts_SparePartId",
-                table: "SparePartEvents",
-                column: "SparePartId",
-                principalTable: "SpareParts",
+                name: "FK_AssetEvents_Assets_AssetId",
+                table: "AssetEvents",
+                column: "AssetId",
+                principalTable: "Assets",
                 principalColumn: "Id",
                 onDelete: ReferentialAction.Cascade);
 
             migrationBuilder.AddForeignKey(
-                name: "FK_WarrantyClaims_SpareParts_DefectivePartId",
+                name: "FK_WarrantyClaims_Assets_DefectivePartId",
                 table: "WarrantyClaims",
                 column: "DefectivePartId",
-                principalTable: "SpareParts",
+                principalTable: "Assets",
                 principalColumn: "Id",
                 onDelete: ReferentialAction.Cascade);
 
             migrationBuilder.AddForeignKey(
-                name: "FK_WarrantyClaims_SpareParts_ReplacementPartId",
+                name: "FK_WarrantyClaims_Assets_ReplacementPartId",
                 table: "WarrantyClaims",
                 column: "ReplacementPartId",
-                principalTable: "SpareParts",
+                principalTable: "Assets",
                 principalColumn: "Id");
         }
     }

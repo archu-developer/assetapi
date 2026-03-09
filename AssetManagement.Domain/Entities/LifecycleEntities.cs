@@ -1,18 +1,18 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
 namespace AssetManagement.Domain.Entities
 {
-    // Replacement for SparePartEvent: StockTransaction used for quantity auditing. 
+    // Replacement for AssetEvent: StockTransaction used for quantity auditing. 
     // This entity can be removed once migration is complete.
-    public class SparePartEvent : BaseEntity
+    public class AssetEvent : BaseEntity
     {
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
 
-        public int PartMasterId { get; set; }
-        public PartMaster PartMaster { get; set; } = null!;
+        public int AssetMasterId { get; set; }
+        public AssetMaster AssetMaster { get; set; } = null!;
         
         public string ActionType { get; set; } = string.Empty; 
         public string Description { get; set; } = string.Empty;
@@ -30,8 +30,8 @@ namespace AssetManagement.Domain.Entities
         [ConcurrencyCheck]
         public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
-        public int? PartMasterId { get; set; }
-        public PartMaster? PartMaster { get; set; }
+        public int? AssetMasterId { get; set; }
+        public AssetMaster? AssetMaster { get; set; }
 
         public string RequestNumber { get; set; } = string.Empty;
         public string ItemDescription { get; set; } = string.Empty;
@@ -69,7 +69,7 @@ namespace AssetManagement.Domain.Entities
         public DateTime? DecisionDate { get; set; }
     }
 
-    public class PartMovementRequest : BaseEntity
+    public class AssetMovementRequest : BaseEntity
     {
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
@@ -77,8 +77,8 @@ namespace AssetManagement.Domain.Entities
         [ConcurrencyCheck]
         public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
-        public int PartMasterId { get; set; }
-        public PartMaster PartMaster { get; set; } = null!;
+        public int AssetMasterId { get; set; }
+        public AssetMaster AssetMaster { get; set; } = null!;
 
         public int Quantity { get; set; }
 
@@ -92,8 +92,8 @@ namespace AssetManagement.Domain.Entities
 
         // Transfer origin tracking
         public string TransferType { get; set; } = "ADMIN_ALLOCATION"; // ADMIN_ALLOCATION, BRANCH_REQUEST
-        public int? SparePartRequestItemId { get; set; }
-        public SparePartRequestItem? SparePartRequestItem { get; set; }
+        public int? AssetRequestItemId { get; set; }
+        public AssetRequestItem? AssetRequestItem { get; set; }
 
         public DateTime? DispatchDate { get; set; }
         public DateTime? ReceivedDate { get; set; }

@@ -4,18 +4,18 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace AssetManagement.Domain.Entities
 {
-    public class PartMaster : BaseEntity
+    public class AssetMaster : BaseEntity
     {
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
 
         [Required]
         [MaxLength(100)]
-        public string PartNumber { get; set; } = string.Empty; // Unique SKU
+        public string AssetNumber { get; set; } = string.Empty; // Unique SKU
 
         [Required]
         [MaxLength(200)]
-        public string PartName { get; set; } = string.Empty;
+        public string AssetName { get; set; } = string.Empty;
 
         public string Description { get; set; } = string.Empty;
         
@@ -34,7 +34,7 @@ namespace AssetManagement.Domain.Entities
         public bool IsActive { get; set; } = true;
 
         public int CategoryId { get; set; }
-        public PartCategory Category { get; set; } = null!;
+        public AssetCategory Category { get; set; } = null!;
 
         public int? PreferredSupplierId { get; set; }
         public Supplier? PreferredSupplier { get; set; }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -23,7 +23,7 @@ namespace AssetManagement.Application.Services
         public async Task<List<Asset>> CreateAssetsFromProcurementAsync(int procurementRequestId, List<AssetCreationDto> requestedAssets, int receivedById)
         {
             var procurementRequests = await _unitOfWork.Repository<ProcurementRequest>()
-                .GetAsync(p => p.Id == procurementRequestId, false, "PartMaster,Department");
+                .GetAsync(p => p.Id == procurementRequestId, false, "AssetMaster,Department");
             
             var procurement = procurementRequests.FirstOrDefault();
 
@@ -52,27 +52,27 @@ namespace AssetManagement.Application.Services
             if (existingSerials.Any())
                 throw new Exception($"Duplicate Serial Numbers found: {string.Join(", ", existingSerials)}");
 
-            var partMaster = procurement.PartMaster;
-            if (partMaster == null)
+            var assetMaster = procurement.AssetMaster;
+            if (assetMaster == null)
             {
-                // Logic adapted from ProcurementService to resolve or create PartMaster
+                // Logic adapted from ProcurementService to resolve or create AssetMaster
                 // 1. Try to find by name
                 if (!string.IsNullOrEmpty(procurement.ItemDescription))
                 {
-                    var masters = await _unitOfWork.Repository<PartMaster>().GetAsync(p => p.PartName == procurement.ItemDescription && p.CompanyId == companyId);
-                    partMaster = masters.FirstOrDefault();
+                    var masters = await _unitOfWork.Repository<AssetMaster>().GetAsync(p => p.AssetName == procurement.ItemDescription && p.CompanyId == companyId);
+                    assetMaster = masters.FirstOrDefault();
                 }
 
                 // 2. If still null, create it
-                if (partMaster == null)
+                if (assetMaster == null)
                 {
                     // Resolve or create a Category
-                    var categories = await _unitOfWork.Repository<PartCategory>().GetAsync(c => c.CompanyId == companyId);
+                    var categories = await _unitOfWork.Repository<AssetCategory>().GetAsync(c => c.CompanyId == companyId);
                     var category = categories.FirstOrDefault();
                     if (category == null)
                     {
-                        category = new PartCategory { CompanyId = companyId, Name = "General", Description = "Auto-created Category" };
-                        await _unitOfWork.Repository<PartCategory>().AddAsync(category);
+                        category = new AssetCategory { CompanyId = companyId, Name = "General", Description = "Auto-created Category" };
+                        await _unitOfWork.Repository<AssetCategory>().AddAsync(category);
                         await _unitOfWork.CompleteAsync();
                     }
 
@@ -91,22 +91,22 @@ namespace AssetManagement.Application.Services
                         supplierId = supplier.Id;
                     }
 
-                    partMaster = new PartMaster
+                    assetMaster = new AssetMaster
                     {
                         CompanyId = companyId,
-                        PartName = procurement.ItemDescription,
-                        PartNumber = $"PN-{Guid.NewGuid().ToString().ToUpper().Substring(0, 8)}",
+                        AssetName = procurement.ItemDescription,
+                        AssetNumber = $"PN-{Guid.NewGuid().ToString().ToUpper().Substring(0, 8)}",
                         WeightedAverageCost = procurement.EstimatedCost / (procurement.Quantity == 0 ? 1 : procurement.Quantity),
                         SellingPrice = (procurement.EstimatedCost / (procurement.Quantity == 0 ? 1 : procurement.Quantity)) * 1.25m,
                         CategoryId = category.Id,
                         PreferredSupplierId = supplierId
                     };
-                    await _unitOfWork.Repository<PartMaster>().AddAsync(partMaster);
+                    await _unitOfWork.Repository<AssetMaster>().AddAsync(assetMaster);
                     await _unitOfWork.CompleteAsync();
                 }
 
                 // Link back to procurement
-                procurement.PartMasterId = partMaster.Id;
+                procurement.AssetMasterId = assetMaster.Id;
                 await _unitOfWork.Repository<ProcurementRequest>().UpdateAsync(procurement);
             }
 
@@ -155,26 +155,26 @@ namespace AssetManagement.Application.Services
             companyId = currentCompany.Id;
 
             // Diagnostic Logging
-            System.Console.WriteLine($"[DIAGNOSTIC] Procurement: {procurement.Id}, Branch: {targetBranchId} ({targetBranch.Name}), User: {receivedById} ({receivingUser.Username}), Company: {companyId} ({currentCompany.Name}), PM: {partMaster?.Id}");
+            System.Console.WriteLine($"[DIAGNOSTIC] Procurement: {procurement.Id}, Branch: {targetBranchId} ({targetBranch.Name}), User: {receivedById} ({receivingUser.Username}), Company: {companyId} ({currentCompany.Name}), PM: {assetMaster?.Id}");
 
             // --- Financial & Stock Updates ---
-            if (partMaster != null)
+            if (assetMaster != null)
             {
                 // Calculate WAC
                 // Count existing valid assets (InStock, Assigned, Transferred, Repair) - exclude Scrapped/Sold
                 var currentQty = await _unitOfWork.Repository<Asset>().CountAsync(a => 
-                    a.PartMasterId == partMaster.Id && 
+                    a.AssetMasterId == assetMaster.Id && 
                     a.Status != AssetStatus.Scrap && 
                     a.Status != AssetStatus.Sold);
                 
-                decimal currentWac = partMaster.WeightedAverageCost;
+                decimal currentWac = assetMaster.WeightedAverageCost;
                 decimal newTotalValue = procurement.EstimatedCost; // Total cost for the batch
                 int newQty = requestedAssets.Count;
 
                 if (currentQty > 0 || newQty > 0)
                 {
-                    partMaster.WeightedAverageCost = ((currentQty * currentWac) + newTotalValue) / (currentQty + newQty);
-                    await _unitOfWork.Repository<PartMaster>().UpdateAsync(partMaster);
+                    assetMaster.WeightedAverageCost = ((currentQty * currentWac) + newTotalValue) / (currentQty + newQty);
+                    await _unitOfWork.Repository<AssetMaster>().UpdateAsync(assetMaster);
                 }
 
                 // Create StockTransaction
@@ -182,13 +182,13 @@ namespace AssetManagement.Application.Services
                 {
                     CompanyId = companyId,
                     BranchId = targetBranchId, // Central Warehouse or Target Branch. 
-                    PartMasterId = partMaster.Id,
+                    AssetMasterId = assetMaster.Id,
                     Quantity = newQty,
                     DeltaQuantity = newQty,
                     Type = TransactionType.Purchase,
                     TransactionDate = DateTime.UtcNow,
                     Remarks = $"Serialized Assets Rec'd: {procurement.RequestNumber}",
-                    UnitCost = partMaster.WeightedAverageCost,
+                    UnitCost = assetMaster.WeightedAverageCost,
                     UnitPrice = 0,
                     CreatedById = receivedById,
                     PurchaseId = procurementRequestId
@@ -211,7 +211,7 @@ namespace AssetManagement.Application.Services
                 {
                     CompanyId = companyId,
                     AssetCode = assetCode,
-                    PartMasterId = (dto.PartMasterId > 0) ? dto.PartMasterId : partMaster!.Id,
+                    AssetMasterId = (dto.AssetMasterId > 0) ? dto.AssetMasterId : assetMaster!.Id,
                     SerialNumber = dto.SerialNumber,
                     ProcurementRequestId = procurementRequestId,
                     PurchaseDate = DateTime.UtcNow,
@@ -321,7 +321,7 @@ namespace AssetManagement.Application.Services
         public async Task<Asset?> GetAssetByIdAsync(int id)
         {
             var assets = await _unitOfWork.Repository<Asset>()
-                .GetAsync(a => a.Id == id, false, "PartMaster,ProcurementRequest,Movements");
+                .GetAsync(a => a.Id == id, false, "AssetMaster,ProcurementRequest,Movements");
             
             return assets.FirstOrDefault();
         }
@@ -329,33 +329,33 @@ namespace AssetManagement.Application.Services
         public async Task<Asset?> GetAssetByCodeAsync(string assetCode)
         {
             var assets = await _unitOfWork.Repository<Asset>()
-                .GetAsync(a => a.AssetCode == assetCode, false, "PartMaster,ProcurementRequest,Movements");
+                .GetAsync(a => a.AssetCode == assetCode, false, "AssetMaster,ProcurementRequest,Movements");
             return assets.FirstOrDefault();
         }
 
-        public async Task<List<Asset>> GetAssetsAsync(int? locationType, int? locationId, int? partMasterId)
+        public async Task<List<Asset>> GetAssetsAsync(int? locationType, int? locationId, int? assetMasterId)
         {
             // Build predicate
             // GenericRepository GetAsync takes ONE predicate.
             // We need to combine them.
             
             // Short-circuit if no filters?
-            if (!locationType.HasValue && !locationId.HasValue && !partMasterId.HasValue)
+            if (!locationType.HasValue && !locationId.HasValue && !assetMasterId.HasValue)
             {
-                var all = await _unitOfWork.Repository<Asset>().GetAsync(a => true, false, "PartMaster");
+                var all = await _unitOfWork.Repository<Asset>().GetAsync(a => true, false, "AssetMaster");
                 return all.ToList();
             }
 
             var results = await _unitOfWork.Repository<Asset>().GetAsync(a => 
                 (!locationType.HasValue || (int)a.CurrentLocationType == locationType.Value) &&
                 (!locationId.HasValue || a.CurrentLocationId == locationId.Value) &&
-                (!partMasterId.HasValue || a.PartMasterId == partMasterId.Value),
-                false, "PartMaster");
+                (!assetMasterId.HasValue || a.AssetMasterId == assetMasterId.Value),
+                false, "AssetMaster");
                 
             return results.ToList();
         }
 
-        private async Task<string> GenerateAssetCodeAsync(PartMaster part)
+        private async Task<string> GenerateAssetCodeAsync(AssetMaster asset)
         {
             var count = await _unitOfWork.Repository<Asset>().CountAsync(a => true);
             return $"BJ-AST-{count + 1:D6}";
@@ -371,7 +371,7 @@ namespace AssetManagement.Application.Services
             var assets = await _unitOfWork.Repository<Asset>().GetAsync(a => 
                 (a.WarrantyEndDate != null && a.WarrantyEndDate <= threshold && a.WarrantyEndDate >= now) ||
                 (a.InsuranceEndDate != null && a.InsuranceEndDate <= threshold && a.InsuranceEndDate >= now),
-                false, "PartMaster");
+                false, "AssetMaster");
             
             return assets;
         }

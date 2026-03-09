@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using AssetManagement.Domain.Entities;
 
@@ -9,7 +9,7 @@ namespace AssetManagement.Application.DTOs.ServiceJob
         public int BranchId { get; set; }
         public int CustomerId { get; set; }
         public int? VehicleId { get; set; }
-        public int AssetId { get; set; } // The defective part
+        public int AssetId { get; set; } // The defective asset
 
         // Complaint Details
         public string Complaint { get; set; } = string.Empty;

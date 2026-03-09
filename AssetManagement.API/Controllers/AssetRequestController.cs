@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading.Tasks;
 using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Interfaces;
@@ -9,14 +9,14 @@ using Microsoft.AspNetCore.Mvc;
 namespace AssetManagement.API.Controllers
 {
     [ApiController]
-    [Route("api/spare-part-requests")]
+    [Route("api/asset-requests")]
     [Authorize]
-    public class SparePartRequestController : ControllerBase
+    public class AssetRequestController : ControllerBase
     {
-        private readonly ISparePartRequestService _requestService;
+        private readonly IAssetRequestService _requestService;
         private readonly ITenantService _tenantService;
 
-        public SparePartRequestController(ISparePartRequestService requestService, ITenantService tenantService)
+        public AssetRequestController(IAssetRequestService requestService, ITenantService tenantService)
         {
             _requestService = requestService;
             _tenantService = tenantService;
@@ -25,7 +25,7 @@ namespace AssetManagement.API.Controllers
         // ── Branch User Endpoints ──
 
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] CreateSparePartRequestDto dto)
+        public async Task<IActionResult> Create([FromBody] CreateAssetRequestDto dto)
         {
             var branchId = GetCurrentBranchId();
             var userId = GetCurrentUserId();
@@ -41,7 +41,7 @@ namespace AssetManagement.API.Controllers
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> Update(int id, [FromBody] UpdateSparePartRequestDto dto)
+        public async Task<IActionResult> Update(int id, [FromBody] UpdateAssetRequestDto dto)
         {
             var userId = GetCurrentUserId();
             try
@@ -125,7 +125,7 @@ namespace AssetManagement.API.Controllers
         }
 
         [HttpPost("{id}/review")]
-        public async Task<IActionResult> Review(int id, [FromBody] ReviewSparePartRequestDto dto)
+        public async Task<IActionResult> Review(int id, [FromBody] ReviewAssetRequestDto dto)
         {
             EnsureGlobalScope();
             var userId = GetCurrentUserId();

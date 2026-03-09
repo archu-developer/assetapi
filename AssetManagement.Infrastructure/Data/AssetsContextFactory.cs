@@ -1,4 +1,4 @@
-using AssetManagement.Domain.Interfaces;
+﻿using AssetManagement.Domain.Interfaces;
 using AssetManagement.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -6,18 +6,18 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace AssetManagement.Infrastructure
 {
-    public class SparePartsContextFactory : IDesignTimeDbContextFactory<SparePartsContext>
+    public class AssetsContextFactory : IDesignTimeDbContextFactory<AssetsContext>
     {
-        public SparePartsContext CreateDbContext(string[] args)
+        public AssetsContext CreateDbContext(string[] args)
         {
-            System.Console.WriteLine("DEBUG: Using SparePartsContextFactory");
-            var optionsBuilder = new DbContextOptionsBuilder<SparePartsContext>();
+            System.Console.WriteLine("DEBUG: Using AssetsContextFactory");
+            var optionsBuilder = new DbContextOptionsBuilder<AssetsContext>();
             optionsBuilder.UseSqlite("Data Source=spareparts_v1.db");
             
             optionsBuilder.ConfigureWarnings(w => w.Ignore(CoreEventId.DetachedLazyLoadingWarning));
             optionsBuilder.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.DetachedLazyLoadingWarning));
 
-            return new SparePartsContext(optionsBuilder.Options, new DesignTimeTenantService());
+            return new AssetsContext(optionsBuilder.Options, new DesignTimeTenantService());
         }
     }
 

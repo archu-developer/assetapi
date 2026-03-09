@@ -1,11 +1,11 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace AssetManagement.Application.DTOs
 {
     public class AssetCreationDto
     {
-        public int PartMasterId { get; set; }
+        public int AssetMasterId { get; set; }
         public string SerialNumber { get; set; } = string.Empty;
         
         public string? WarrantyProvider { get; set; }

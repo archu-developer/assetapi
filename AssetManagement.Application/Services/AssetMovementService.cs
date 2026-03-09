@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -9,51 +9,51 @@ using AssetManagement.Domain.Interfaces;
 
 namespace AssetManagement.Application.Services
 {
-    public class PartMovementService : IPartMovementService
+    public class AssetMovementService : IAssetMovementService
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ITenantService _tenantService;
 
-        public PartMovementService(IUnitOfWork unitOfWork, ITenantService tenantService)
+        public AssetMovementService(IUnitOfWork unitOfWork, ITenantService tenantService)
         {
             _unitOfWork = unitOfWork;
             _tenantService = tenantService;
         }
 
-        public async Task<PartMovementRequest> RequestTransferAsync(PartMovementRequest request)
+        public async Task<AssetMovementRequest> RequestTransferAsync(AssetMovementRequest request)
         {
             request.CompanyId = _tenantService.GetCompanyId() ?? 0;
             request.Status = "REQUESTED";
             
             // Validate availability at source
-            var sourceStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.PartMasterId == request.PartMasterId && s.BranchId == request.SourceBranchId);
+            var sourceStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.AssetMasterId == request.AssetMasterId && s.BranchId == request.SourceBranchId);
             var sourceStock = sourceStocks.FirstOrDefault();
             
             if (sourceStock == null || sourceStock.AvailableQuantity < request.Quantity)
                 throw new InvalidOperationException("Insufficient stock at source branch.");
 
-            await _unitOfWork.Repository<PartMovementRequest>().AddAsync(request);
+            await _unitOfWork.Repository<AssetMovementRequest>().AddAsync(request);
             await _unitOfWork.CompleteAsync();
             return request;
         }
 
-        public async Task<PartMovementRequest?> ApproveTransferAsync(int requestId, int userId)
+        public async Task<AssetMovementRequest?> ApproveTransferAsync(int requestId, int userId)
         {
-            var request = await _unitOfWork.Repository<PartMovementRequest>().GetByIdAsync(requestId);
+            var request = await _unitOfWork.Repository<AssetMovementRequest>().GetByIdAsync(requestId);
             if (request == null) return null;
 
             request.Status = "APPROVED";
-            await _unitOfWork.Repository<PartMovementRequest>().UpdateAsync(request);
+            await _unitOfWork.Repository<AssetMovementRequest>().UpdateAsync(request);
             await _unitOfWork.CompleteAsync();
             return request;
         }
 
-        public async Task<PartMovementRequest?> DispatchPartsAsync(int requestId)
+        public async Task<AssetMovementRequest?> DispatchPartsAsync(int requestId)
         {
-            var request = await _unitOfWork.Repository<PartMovementRequest>().GetByIdAsync(requestId);
+            var request = await _unitOfWork.Repository<AssetMovementRequest>().GetByIdAsync(requestId);
             if (request == null || request.Status != "APPROVED") return null;
 
-            var sourceStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.PartMasterId == request.PartMasterId && s.BranchId == request.SourceBranchId);
+            var sourceStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.AssetMasterId == request.AssetMasterId && s.BranchId == request.SourceBranchId);
             var sourceStock = sourceStocks.FirstOrDefault();
 
             if (sourceStock == null || sourceStock.AvailableQuantity < request.Quantity)
@@ -66,21 +66,21 @@ namespace AssetManagement.Application.Services
 
             request.Status = "DISPATCHED";
             request.DispatchDate = DateTime.UtcNow;
-            await _unitOfWork.Repository<PartMovementRequest>().UpdateAsync(request);
+            await _unitOfWork.Repository<AssetMovementRequest>().UpdateAsync(request);
             
             // Audit Source Out
-            var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(request.PartMasterId);
+            var asset = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(request.AssetMasterId);
             await _unitOfWork.Repository<StockTransaction>().AddAsync(new StockTransaction
             {
                 CompanyId = request.CompanyId,
                 BranchId = request.SourceBranchId,
-                PartMasterId = request.PartMasterId,
+                AssetMasterId = request.AssetMasterId,
                 Quantity = -request.Quantity,
                 DeltaQuantity = -request.Quantity,
                 Type = TransactionType.TransferOut,
                 TransactionDate = DateTime.UtcNow,
                 Remarks = $"Dispatched to Branch {request.TargetBranchId} (Req: {request.Id}). NO COST RECALC.",
-                UnitCost = part?.WeightedAverageCost ?? 0,
+                UnitCost = asset?.WeightedAverageCost ?? 0,
                 UnitPrice = 0,
                 CreatedById = 0
             });
@@ -89,13 +89,13 @@ namespace AssetManagement.Application.Services
             return request;
         }
 
-        public async Task<PartMovementRequest?> AcknowledgeReceiptAsync(int requestId, int userId)
+        public async Task<AssetMovementRequest?> AcknowledgeReceiptAsync(int requestId, int userId)
         {
-            var request = await _unitOfWork.Repository<PartMovementRequest>().GetByIdAsync(requestId);
+            var request = await _unitOfWork.Repository<AssetMovementRequest>().GetByIdAsync(requestId);
             if (request == null || request.Status != "DISPATCHED") return null;
 
             // 1. Release from Source Reservation
-            var sourceStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.PartMasterId == request.PartMasterId && s.BranchId == request.SourceBranchId);
+            var sourceStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.AssetMasterId == request.AssetMasterId && s.BranchId == request.SourceBranchId);
             var sourceStock = sourceStocks.FirstOrDefault();
             if (sourceStock != null)
             {
@@ -104,7 +104,7 @@ namespace AssetManagement.Application.Services
             }
 
             // 2. Increase Target Available
-            var targetStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.PartMasterId == request.PartMasterId && s.BranchId == request.TargetBranchId);
+            var targetStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.AssetMasterId == request.AssetMasterId && s.BranchId == request.TargetBranchId);
             var targetStock = targetStocks.FirstOrDefault();
 
             if (targetStock == null)
@@ -112,7 +112,7 @@ namespace AssetManagement.Application.Services
                 targetStock = new BranchStock
                 {
                     CompanyId = request.CompanyId,
-                    PartMasterId = request.PartMasterId,
+                    AssetMasterId = request.AssetMasterId,
                     BranchId = request.TargetBranchId,
                     AvailableQuantity = request.Quantity,
                     MinimumStockLevel = 5,
@@ -128,21 +128,21 @@ namespace AssetManagement.Application.Services
 
             request.Status = "RECEIVED";
             request.ReceivedDate = DateTime.UtcNow;
-            await _unitOfWork.Repository<PartMovementRequest>().UpdateAsync(request);
+            await _unitOfWork.Repository<AssetMovementRequest>().UpdateAsync(request);
 
             // Audit Target In
-            var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(request.PartMasterId);
+            var asset = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(request.AssetMasterId);
             await _unitOfWork.Repository<StockTransaction>().AddAsync(new StockTransaction
             {
                 CompanyId = request.CompanyId,
                 BranchId = request.TargetBranchId,
-                PartMasterId = request.PartMasterId,
+                AssetMasterId = request.AssetMasterId,
                 Quantity = request.Quantity,
                 DeltaQuantity = request.Quantity,
                 Type = TransactionType.TransferIn,
                 TransactionDate = DateTime.UtcNow,
                 Remarks = $"Received from Branch {request.SourceBranchId} (Req: {request.Id}). NO COST RECALC.",
-                UnitCost = part?.WeightedAverageCost ?? 0,
+                UnitCost = asset?.WeightedAverageCost ?? 0,
                 UnitPrice = 0,
                 CreatedById = userId
             });
@@ -151,16 +151,16 @@ namespace AssetManagement.Application.Services
             return request;
         }
 
-        public async Task<IEnumerable<PartMovementRequest>> GetPendingMovementsAsync()
+        public async Task<IEnumerable<AssetMovementRequest>> GetPendingMovementsAsync()
         {
-            return await _unitOfWork.Repository<PartMovementRequest>()
+            return await _unitOfWork.Repository<AssetMovementRequest>()
                 .GetAsync(m => m.Status != "RECEIVED");
         }
 
-        public async Task<IEnumerable<StockTransaction>> GetMovementHistoryAsync(int partMasterId)
+        public async Task<IEnumerable<StockTransaction>> GetMovementHistoryAsync(int assetMasterId)
         {
             return await _unitOfWork.Repository<StockTransaction>()
-                .GetAsync(t => t.PartMasterId == partMasterId &&
+                .GetAsync(t => t.AssetMasterId == assetMasterId &&
                                (t.Type == TransactionType.TransferOut || t.Type == TransactionType.TransferIn));
         }
 
@@ -175,27 +175,27 @@ namespace AssetManagement.Application.Services
             {
                 // Validate source stock
                 var sourceStocks = await _unitOfWork.Repository<BranchStock>()
-                    .GetAsync(s => s.PartMasterId == item.PartMasterId && s.BranchId == dto.SourceBranchId);
+                    .GetAsync(s => s.AssetMasterId == item.AssetMasterId && s.BranchId == dto.SourceBranchId);
                 var sourceStock = sourceStocks.FirstOrDefault();
                 if (sourceStock == null || sourceStock.AvailableQuantity < item.Quantity)
-                    throw new InvalidOperationException($"Insufficient stock for part {item.PartMasterId} at source branch.");
+                    throw new InvalidOperationException($"Insufficient stock for asset {item.AssetMasterId} at source branch.");
 
                 // Create movement (auto-approved since admin-initiated)
-                var movement = new PartMovementRequest
+                var movement = new AssetMovementRequest
                 {
                     CompanyId = companyId,
-                    PartMasterId = item.PartMasterId,
+                    AssetMasterId = item.AssetMasterId,
                     Quantity = item.Quantity,
                     SourceBranchId = dto.SourceBranchId,
                     TargetBranchId = dto.TargetBranchId,
                     Status = "APPROVED",
                     Reason = dto.Remarks ?? "Admin Allocation",
                     TransferType = TransferTypes.AdminAllocation,
-                    SparePartRequestItemId = null,
+                    AssetRequestItemId = null,
                     RequestedById = adminUserId
                 };
 
-                await _unitOfWork.Repository<PartMovementRequest>().AddAsync(movement);
+                await _unitOfWork.Repository<AssetMovementRequest>().AddAsync(movement);
                 await _unitOfWork.CompleteAsync();
 
                 // Auto-dispatch
@@ -203,25 +203,25 @@ namespace AssetManagement.Application.Services
                 sourceStock.ReservedQuantity += item.Quantity;
                 await _unitOfWork.Repository<BranchStock>().UpdateAsync(sourceStock);
 
-                var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(item.PartMasterId);
+                var asset = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(item.AssetMasterId);
                 await _unitOfWork.Repository<StockTransaction>().AddAsync(new StockTransaction
                 {
                     CompanyId = companyId,
                     BranchId = dto.SourceBranchId,
-                    PartMasterId = item.PartMasterId,
+                    AssetMasterId = item.AssetMasterId,
                     Quantity = -item.Quantity,
                     DeltaQuantity = -item.Quantity,
                     Type = TransactionType.TransferOut,
                     TransactionDate = DateTime.UtcNow,
                     Remarks = $"Admin Allocation to Branch {dto.TargetBranchId} (Mov: {movement.Id})",
-                    UnitCost = part?.WeightedAverageCost ?? 0,
+                    UnitCost = asset?.WeightedAverageCost ?? 0,
                     UnitPrice = 0,
                     CreatedById = adminUserId
                 });
 
                 movement.Status = "DISPATCHED";
                 movement.DispatchDate = DateTime.UtcNow;
-                await _unitOfWork.Repository<PartMovementRequest>().UpdateAsync(movement);
+                await _unitOfWork.Repository<AssetMovementRequest>().UpdateAsync(movement);
                 await _unitOfWork.CompleteAsync();
 
                 var sourceBranch = await _unitOfWork.Repository<Branch>().GetByIdAsync(dto.SourceBranchId);
@@ -230,9 +230,9 @@ namespace AssetManagement.Application.Services
                 transfers.Add(new TransferDto
                 {
                     Id = movement.Id,
-                    PartMasterId = item.PartMasterId,
-                    PartNumber = part?.PartNumber ?? "",
-                    PartName = part?.PartName ?? "",
+                    AssetMasterId = item.AssetMasterId,
+                    AssetNumber = asset?.AssetNumber ?? "",
+                    AssetName = asset?.AssetName ?? "",
                     Quantity = item.Quantity,
                     SourceBranchName = sourceBranch?.Name ?? "",
                     TargetBranchName = targetBranch?.Name ?? "",
@@ -249,13 +249,13 @@ namespace AssetManagement.Application.Services
 
         public async Task<IEnumerable<TransferDto>> GetAllTransfersAsync()
         {
-            var movements = await _unitOfWork.Repository<PartMovementRequest>().GetAllAsync();
+            var movements = await _unitOfWork.Repository<AssetMovementRequest>().GetAllAsync();
             return await MapTransfersAsync(movements);
         }
 
         public async Task<IEnumerable<TransferDto>> GetBranchTransfersAsync(int branchId)
         {
-            var movements = await _unitOfWork.Repository<PartMovementRequest>()
+            var movements = await _unitOfWork.Repository<AssetMovementRequest>()
                 .GetAsync(m => m.TargetBranchId == branchId);
             return await MapTransfersAsync(movements);
         }
@@ -266,27 +266,27 @@ namespace AssetManagement.Application.Services
                 .GetAsync(t => t.BranchId == branchId && t.Type == TransactionType.TransferIn);
         }
 
-        private async Task<List<TransferDto>> MapTransfersAsync(IReadOnlyList<PartMovementRequest> movements)
+        private async Task<List<TransferDto>> MapTransfersAsync(IReadOnlyList<AssetMovementRequest> movements)
         {
             var result = new List<TransferDto>();
             foreach (var m in movements.OrderByDescending(x => x.CreatedAt))
             {
-                var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(m.PartMasterId);
+                var asset = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(m.AssetMasterId);
                 var sourceBranch = await _unitOfWork.Repository<Branch>().GetByIdAsync(m.SourceBranchId);
                 var targetBranch = await _unitOfWork.Repository<Branch>().GetByIdAsync(m.TargetBranchId);
 
                 result.Add(new TransferDto
                 {
                     Id = m.Id,
-                    PartMasterId = m.PartMasterId,
-                    PartNumber = part?.PartNumber ?? "",
-                    PartName = part?.PartName ?? "",
+                    AssetMasterId = m.AssetMasterId,
+                    AssetNumber = asset?.AssetNumber ?? "",
+                    AssetName = asset?.AssetName ?? "",
                     Quantity = m.Quantity,
                     SourceBranchName = sourceBranch?.Name ?? "",
                     TargetBranchName = targetBranch?.Name ?? "",
                     Status = m.Status,
                     TransferType = m.TransferType ?? TransferTypes.AdminAllocation,
-                    SparePartRequestItemId = m.SparePartRequestItemId,
+                    AssetRequestItemId = m.AssetRequestItemId,
                     Reason = m.Reason,
                     DispatchDate = m.DispatchDate,
                     ReceivedDate = m.ReceivedDate,

@@ -1,14 +1,14 @@
-using AssetManagement.Domain.Entities;
+﻿using AssetManagement.Domain.Entities;
 using AssetManagement.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace AssetManagement.Infrastructure.Data
 {
-    public class SparePartsContext : DbContext
+    public class AssetsContext : DbContext
     {
         private readonly ITenantService _tenantService;
 
-        public SparePartsContext(DbContextOptions<SparePartsContext> options, ITenantService tenantService) : base(options)
+        public AssetsContext(DbContextOptions<AssetsContext> options, ITenantService tenantService) : base(options)
         {
             _tenantService = tenantService;
         }
@@ -25,15 +25,15 @@ namespace AssetManagement.Infrastructure.Data
         // Core & Lifecycle
         public DbSet<User> Users { get; set; }
         public DbSet<Role> Roles { get; set; }
-        public DbSet<PartMaster> PartMasters { get; set; }
+        public DbSet<AssetMaster> AssetMasters { get; set; }
         public DbSet<BranchStock> BranchStocks { get; set; }
-        public DbSet<PartCategory> Categories { get; set; }
+        public DbSet<AssetCategory> Categories { get; set; }
         public DbSet<Supplier> Suppliers { get; set; }
-        // public DbSet<SparePartEvent> SparePartEvents { get; set; } // Deprecated/Removed
+        // public DbSet<AssetEvent> AssetEvents { get; set; } // Deprecated/Removed
         public DbSet<ProcurementRequest> ProcurementRequests { get; set; }
         public DbSet<ApprovalStage> ApprovalStages { get; set; }
         public DbSet<ApprovalRule> ApprovalRules { get; set; }
-        public DbSet<PartMovementRequest> MovementRequests { get; set; }
+        public DbSet<AssetMovementRequest> MovementRequests { get; set; }
         public DbSet<AssetAlert> AssetAlerts { get; set; }
         public DbSet<InsurancePolicy> InsurancePolicies { get; set; }
         public DbSet<HandoverDocument> HandoverDocuments { get; set; }
@@ -55,9 +55,9 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<WarrantyClaim> WarrantyClaims { get; set; }
         public DbSet<Settlement> Settlements { get; set; }
 
-        // Spare Part Requests (Pull Model)
-        public DbSet<SparePartRequest> SparePartRequests { get; set; }
-        public DbSet<SparePartRequestItem> SparePartRequestItems { get; set; }
+        // Asset Requests (Pull Model)
+        public DbSet<AssetRequest> AssetRequests { get; set; }
+        public DbSet<AssetRequestItem> AssetRequestItems { get; set; }
 
         // Service Intakes (Damage Report & Replacement)
         public DbSet<ServiceIntake> ServiceIntakes { get; set; }
@@ -76,58 +76,58 @@ namespace AssetManagement.Infrastructure.Data
             base.OnModelCreating(modelBuilder);
             
             // Global Query Filters (Tenant Isolation & Soft Delete)
-            modelBuilder.Entity<PartMaster>().HasQueryFilter(a => (_tenantService.GetCompanyId() == null || (int?)a.CompanyId == _tenantService.GetCompanyId()) && !a.IsDeleted);
+            modelBuilder.Entity<AssetMaster>().HasQueryFilter(a => (_tenantService.GetCompanyId() == null || (int?)a.CompanyId == _tenantService.GetCompanyId()) && !a.IsDeleted);
             modelBuilder.Entity<BranchStock>().HasQueryFilter(s => (_tenantService.GetCompanyId() == null || (int?)s.CompanyId == _tenantService.GetCompanyId()) && !s.IsDeleted);
             modelBuilder.Entity<Branch>().HasQueryFilter(b => (_tenantService.GetCompanyId() == null || (int?)b.CompanyId == _tenantService.GetCompanyId()) && !b.IsDeleted);
             modelBuilder.Entity<User>().HasQueryFilter(u => (int?)u.CompanyId == _tenantService.GetCompanyId() && !u.IsDeleted);
             modelBuilder.Entity<Region>().HasQueryFilter(r => (int?)r.CompanyId == _tenantService.GetCompanyId() && !r.IsDeleted);
             modelBuilder.Entity<CostCenter>().HasQueryFilter(c => (int?)c.CompanyId == _tenantService.GetCompanyId() && !c.IsDeleted);
-            // modelBuilder.Entity<SparePartEvent>().HasQueryFilter(e => (int?)e.CompanyId == _tenantService.GetCompanyId() && !e.IsDeleted);
+            // modelBuilder.Entity<AssetEvent>().HasQueryFilter(e => (int?)e.CompanyId == _tenantService.GetCompanyId() && !e.IsDeleted);
             modelBuilder.Entity<ProcurementRequest>().HasQueryFilter(p => (int?)p.CompanyId == _tenantService.GetCompanyId() && !p.IsDeleted);
             modelBuilder.Entity<ApprovalRule>().HasQueryFilter(r => (int?)r.CompanyId == _tenantService.GetCompanyId() && !r.IsDeleted);
             modelBuilder.Entity<Customer>().HasQueryFilter(c => (_tenantService.GetCompanyId() == null || (int?)c.CompanyId == _tenantService.GetCompanyId()) && !c.IsDeleted);
             modelBuilder.Entity<SalesInvoice>().HasQueryFilter(s => (int?)s.CompanyId == _tenantService.GetCompanyId() && !s.IsDeleted);
-            modelBuilder.Entity<PartMovementRequest>().HasQueryFilter(m => (int?)m.CompanyId == _tenantService.GetCompanyId() && !m.IsDeleted);
+            modelBuilder.Entity<AssetMovementRequest>().HasQueryFilter(m => (int?)m.CompanyId == _tenantService.GetCompanyId() && !m.IsDeleted);
             modelBuilder.Entity<ServiceJob>().HasQueryFilter(j => (_tenantService.GetCompanyId() == null || (int?)j.CompanyId == _tenantService.GetCompanyId()) && !j.IsDeleted);
             modelBuilder.Entity<StockTransaction>().HasQueryFilter(t => (int?)t.CompanyId == _tenantService.GetCompanyId() && !t.IsDeleted);
             modelBuilder.Entity<AssetAlert>().HasQueryFilter(a => (int?)a.CompanyId == _tenantService.GetCompanyId() && !a.IsDeleted);
             modelBuilder.Entity<InsurancePolicy>().HasQueryFilter(i => (int?)i.CompanyId == _tenantService.GetCompanyId() && !i.IsDeleted);
             modelBuilder.Entity<HandoverDocument>().HasQueryFilter(h => (int?)h.CompanyId == _tenantService.GetCompanyId() && !h.IsDeleted);
 
-            // Spare Part Request Filters & Config
-            modelBuilder.Entity<SparePartRequest>().HasQueryFilter(r => (int?)r.CompanyId == _tenantService.GetCompanyId() && !r.IsDeleted);
-            modelBuilder.Entity<SparePartRequestItem>().HasQueryFilter(i => (int?)i.CompanyId == _tenantService.GetCompanyId() && !i.IsDeleted);
+            // Asset Request Filters & Config
+            modelBuilder.Entity<AssetRequest>().HasQueryFilter(r => (int?)r.CompanyId == _tenantService.GetCompanyId() && !r.IsDeleted);
+            modelBuilder.Entity<AssetRequestItem>().HasQueryFilter(i => (int?)i.CompanyId == _tenantService.GetCompanyId() && !i.IsDeleted);
 
-            modelBuilder.Entity<SparePartRequest>()
+            modelBuilder.Entity<AssetRequest>()
                 .HasOne(r => r.Branch)
                 .WithMany()
                 .HasForeignKey(r => r.BranchId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            modelBuilder.Entity<SparePartRequest>()
+            modelBuilder.Entity<AssetRequest>()
                 .HasOne(r => r.RequestedBy)
                 .WithMany()
                 .HasForeignKey(r => r.RequestedById)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            modelBuilder.Entity<SparePartRequest>()
+            modelBuilder.Entity<AssetRequest>()
                 .HasOne(r => r.ReviewedBy)
                 .WithMany()
                 .HasForeignKey(r => r.ReviewedById)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            modelBuilder.Entity<SparePartRequestItem>()
-                .HasOne(i => i.SparePartRequest)
+            modelBuilder.Entity<AssetRequestItem>()
+                .HasOne(i => i.AssetRequest)
                 .WithMany(r => r.Items)
-                .HasForeignKey(i => i.SparePartRequestId);
+                .HasForeignKey(i => i.AssetRequestId);
 
-            modelBuilder.Entity<SparePartRequestItem>()
-                .HasOne(i => i.PartMaster)
+            modelBuilder.Entity<AssetRequestItem>()
+                .HasOne(i => i.AssetMaster)
                 .WithMany()
-                .HasForeignKey(i => i.PartMasterId)
+                .HasForeignKey(i => i.AssetMasterId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            modelBuilder.Entity<SparePartRequest>()
+            modelBuilder.Entity<AssetRequest>()
                 .Property(r => r.RowVersion)
                 .ValueGeneratedNever();
 
@@ -159,20 +159,20 @@ namespace AssetManagement.Infrastructure.Data
                 .HasForeignKey(i => i.ServiceIntakeId);
 
             modelBuilder.Entity<ServiceIntakeItem>()
-                .HasOne(i => i.PartMaster)
+                .HasOne(i => i.AssetMaster)
                 .WithMany()
-                .HasForeignKey(i => i.PartMasterId)
+                .HasForeignKey(i => i.AssetMasterId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<ServiceIntake>()
                 .Property(r => r.RowVersion)
                 .ValueGeneratedNever();
 
-            // PartMovementRequest → SparePartRequestItem link
-            modelBuilder.Entity<PartMovementRequest>()
-                .HasOne(m => m.SparePartRequestItem)
+            // AssetMovementRequest → AssetRequestItem link
+            modelBuilder.Entity<AssetMovementRequest>()
+                .HasOne(m => m.AssetRequestItem)
                 .WithMany()
-                .HasForeignKey(m => m.SparePartRequestItemId)
+                .HasForeignKey(m => m.AssetRequestItemId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             // User → Branch direct link
@@ -182,16 +182,16 @@ namespace AssetManagement.Infrastructure.Data
                 .HasForeignKey(u => u.BranchId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // PartMaster Index
-            modelBuilder.Entity<PartMaster>()
-                .HasIndex(a => new { a.CompanyId, a.PartNumber })
+            // AssetMaster Index
+            modelBuilder.Entity<AssetMaster>()
+                .HasIndex(a => new { a.CompanyId, a.AssetNumber })
                 .IsUnique();
 
             // BranchStock Configuration
             modelBuilder.Entity<BranchStock>()
-                .HasOne(s => s.PartMaster)
+                .HasOne(s => s.AssetMaster)
                 .WithMany(p => p.BranchStocks)
-                .HasForeignKey(s => s.PartMasterId);
+                .HasForeignKey(s => s.AssetMasterId);
 
             modelBuilder.Entity<BranchStock>()
                 .HasOne(s => s.Branch)
@@ -224,9 +224,9 @@ namespace AssetManagement.Infrastructure.Data
                 .HasForeignKey(l => l.SalesInvoiceId);
 
             modelBuilder.Entity<StockTransaction>()
-                .HasOne(t => t.PartMaster)
+                .HasOne(t => t.AssetMaster)
                 .WithMany()
-                .HasForeignKey(t => t.PartMasterId);
+                .HasForeignKey(t => t.AssetMasterId);
 
             modelBuilder.Entity<ServiceJob>()
                 .HasOne(j => j.Vehicle)

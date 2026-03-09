@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Threading.Tasks;
 using AssetManagement.Application.Interfaces;
@@ -9,10 +9,10 @@ namespace AssetManagement.Infrastructure.Repositories
 {
     public class UnitOfWork : IUnitOfWork
     {
-        private readonly SparePartsContext _context;
+        private readonly AssetsContext _context;
         private Hashtable? _repositories;
 
-        public UnitOfWork(SparePartsContext context)
+        public UnitOfWork(AssetsContext context)
         {
             _context = context;
         }

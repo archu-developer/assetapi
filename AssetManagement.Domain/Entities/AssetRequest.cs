@@ -1,10 +1,10 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
 namespace AssetManagement.Domain.Entities
 {
-    public static class SparePartRequestStatuses
+    public static class AssetRequestStatuses
     {
         public const string Draft = "DRAFT";
         public const string Submitted = "SUBMITTED";
@@ -17,7 +17,7 @@ namespace AssetManagement.Domain.Entities
         public const string Cancelled = "CANCELLED";
     }
 
-    public static class SparePartRequestItemStatuses
+    public static class AssetRequestItemStatuses
     {
         public const string Pending = "PENDING";
         public const string Approved = "APPROVED";
@@ -32,7 +32,7 @@ namespace AssetManagement.Domain.Entities
         public const string BranchRequest = "BRANCH_REQUEST";
     }
 
-    public class SparePartRequest : BaseEntity
+    public class AssetRequest : BaseEntity
     {
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
@@ -48,7 +48,7 @@ namespace AssetManagement.Domain.Entities
         public int RequestedById { get; set; }
         public User RequestedBy { get; set; } = null!;
 
-        public string Status { get; set; } = SparePartRequestStatuses.Draft;
+        public string Status { get; set; } = AssetRequestStatuses.Draft;
         public string Priority { get; set; } = "NORMAL"; // NORMAL, URGENT, CRITICAL
         public string? Notes { get; set; }
 
@@ -58,25 +58,25 @@ namespace AssetManagement.Domain.Entities
         public DateTime? ReviewedAt { get; set; }
         public string? ReviewRemarks { get; set; }
 
-        public ICollection<SparePartRequestItem> Items { get; set; } = new List<SparePartRequestItem>();
+        public ICollection<AssetRequestItem> Items { get; set; } = new List<AssetRequestItem>();
     }
 
-    public class SparePartRequestItem : BaseEntity
+    public class AssetRequestItem : BaseEntity
     {
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
 
-        public int SparePartRequestId { get; set; }
-        public SparePartRequest SparePartRequest { get; set; } = null!;
+        public int AssetRequestId { get; set; }
+        public AssetRequest AssetRequest { get; set; } = null!;
 
-        public int PartMasterId { get; set; }
-        public PartMaster PartMaster { get; set; } = null!;
+        public int AssetMasterId { get; set; }
+        public AssetMaster AssetMaster { get; set; } = null!;
 
         public int RequestedQuantity { get; set; }
         public int ApprovedQuantity { get; set; }
         public int FulfilledQuantity { get; set; }
 
-        public string ItemStatus { get; set; } = SparePartRequestItemStatuses.Pending;
+        public string ItemStatus { get; set; } = AssetRequestItemStatuses.Pending;
         public string? AdminRemarks { get; set; }
     }
 }

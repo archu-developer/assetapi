@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -9,12 +9,12 @@ using AssetManagement.Domain.Interfaces;
 
 namespace AssetManagement.Application.Services
 {
-    public class SparePartRequestService : ISparePartRequestService
+    public class AssetRequestService : IAssetRequestService
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ITenantService _tenantService;
 
-        public SparePartRequestService(IUnitOfWork unitOfWork, ITenantService tenantService)
+        public AssetRequestService(IUnitOfWork unitOfWork, ITenantService tenantService)
         {
             _unitOfWork = unitOfWork;
             _tenantService = tenantService;
@@ -22,50 +22,50 @@ namespace AssetManagement.Application.Services
 
         // ── Branch User Operations ──
 
-        public async Task<SparePartRequestDto> CreateRequestAsync(int branchId, int userId, CreateSparePartRequestDto dto)
+        public async Task<AssetRequestDto> CreateRequestAsync(int branchId, int userId, CreateAssetRequestDto dto)
         {
             var companyId = _tenantService.GetCompanyId() ?? throw new InvalidOperationException("Company not found");
 
             var requestNumber = $"SPR-{Guid.NewGuid().ToString().Substring(0, 6).ToUpper()}";
 
-            var request = new SparePartRequest
+            var request = new AssetRequest
             {
                 CompanyId = companyId,
                 RequestNumber = requestNumber,
                 BranchId = branchId,
                 RequestedById = userId,
-                Status = SparePartRequestStatuses.Draft,
+                Status = AssetRequestStatuses.Draft,
                 Priority = dto.Priority,
                 Notes = dto.Notes
             };
 
-            await _unitOfWork.Repository<SparePartRequest>().AddAsync(request);
+            await _unitOfWork.Repository<AssetRequest>().AddAsync(request);
             await _unitOfWork.CompleteAsync();
 
             foreach (var itemDto in dto.Items)
             {
-                var item = new SparePartRequestItem
+                var item = new AssetRequestItem
                 {
                     CompanyId = companyId,
-                    SparePartRequestId = request.Id,
-                    PartMasterId = itemDto.PartMasterId,
+                    AssetRequestId = request.Id,
+                    AssetMasterId = itemDto.AssetMasterId,
                     RequestedQuantity = itemDto.RequestedQuantity,
                     ApprovedQuantity = 0,
                     FulfilledQuantity = 0,
-                    ItemStatus = SparePartRequestItemStatuses.Pending
+                    ItemStatus = AssetRequestItemStatuses.Pending
                 };
-                await _unitOfWork.Repository<SparePartRequestItem>().AddAsync(item);
+                await _unitOfWork.Repository<AssetRequestItem>().AddAsync(item);
             }
             await _unitOfWork.CompleteAsync();
 
             return await GetRequestByIdAsync(request.Id) ?? throw new InvalidOperationException("Failed to create request");
         }
 
-        public async Task<SparePartRequestDto?> UpdateRequestAsync(int requestId, int userId, UpdateSparePartRequestDto dto)
+        public async Task<AssetRequestDto?> UpdateRequestAsync(int requestId, int userId, UpdateAssetRequestDto dto)
         {
-            var request = await _unitOfWork.Repository<SparePartRequest>().GetByIdAsync(requestId);
+            var request = await _unitOfWork.Repository<AssetRequest>().GetByIdAsync(requestId);
             if (request == null) return null;
-            if (request.Status != SparePartRequestStatuses.Draft)
+            if (request.Status != AssetRequestStatuses.Draft)
                 throw new InvalidOperationException("Only draft requests can be edited.");
             if (request.RequestedById != userId)
                 throw new InvalidOperationException("You can only edit your own requests.");
@@ -73,27 +73,27 @@ namespace AssetManagement.Application.Services
             if (dto.Priority != null) request.Priority = dto.Priority;
             if (dto.Notes != null) request.Notes = dto.Notes;
 
-            await _unitOfWork.Repository<SparePartRequest>().UpdateAsync(request);
+            await _unitOfWork.Repository<AssetRequest>().UpdateAsync(request);
 
             if (dto.Items != null)
             {
                 // Remove existing items
-                var existingItems = await _unitOfWork.Repository<SparePartRequestItem>()
-                    .GetAsync(i => i.SparePartRequestId == requestId);
+                var existingItems = await _unitOfWork.Repository<AssetRequestItem>()
+                    .GetAsync(i => i.AssetRequestId == requestId);
                 foreach (var item in existingItems)
-                    await _unitOfWork.Repository<SparePartRequestItem>().DeleteAsync(item);
+                    await _unitOfWork.Repository<AssetRequestItem>().DeleteAsync(item);
 
                 // Add new items
                 var companyId = _tenantService.GetCompanyId() ?? 0;
                 foreach (var itemDto in dto.Items)
                 {
-                    await _unitOfWork.Repository<SparePartRequestItem>().AddAsync(new SparePartRequestItem
+                    await _unitOfWork.Repository<AssetRequestItem>().AddAsync(new AssetRequestItem
                     {
                         CompanyId = companyId,
-                        SparePartRequestId = requestId,
-                        PartMasterId = itemDto.PartMasterId,
+                        AssetRequestId = requestId,
+                        AssetMasterId = itemDto.AssetMasterId,
                         RequestedQuantity = itemDto.RequestedQuantity,
-                        ItemStatus = SparePartRequestItemStatuses.Pending
+                        ItemStatus = AssetRequestItemStatuses.Pending
                     });
                 }
             }
@@ -104,62 +104,62 @@ namespace AssetManagement.Application.Services
 
         public async Task<bool> SubmitRequestAsync(int requestId, int userId)
         {
-            var request = await _unitOfWork.Repository<SparePartRequest>().GetByIdAsync(requestId);
+            var request = await _unitOfWork.Repository<AssetRequest>().GetByIdAsync(requestId);
             if (request == null) return false;
-            if (request.Status != SparePartRequestStatuses.Draft)
+            if (request.Status != AssetRequestStatuses.Draft)
                 throw new InvalidOperationException("Only draft requests can be submitted.");
             if (request.RequestedById != userId)
                 throw new InvalidOperationException("You can only submit your own requests.");
 
             // Validate at least one item exists
-            var items = await _unitOfWork.Repository<SparePartRequestItem>()
-                .GetAsync(i => i.SparePartRequestId == requestId);
+            var items = await _unitOfWork.Repository<AssetRequestItem>()
+                .GetAsync(i => i.AssetRequestId == requestId);
             if (!items.Any())
                 throw new InvalidOperationException("Request must have at least one item.");
 
-            request.Status = SparePartRequestStatuses.Submitted;
-            await _unitOfWork.Repository<SparePartRequest>().UpdateAsync(request);
+            request.Status = AssetRequestStatuses.Submitted;
+            await _unitOfWork.Repository<AssetRequest>().UpdateAsync(request);
             await _unitOfWork.CompleteAsync();
             return true;
         }
 
         public async Task<bool> CancelRequestAsync(int requestId, int userId)
         {
-            var request = await _unitOfWork.Repository<SparePartRequest>().GetByIdAsync(requestId);
+            var request = await _unitOfWork.Repository<AssetRequest>().GetByIdAsync(requestId);
             if (request == null) return false;
-            if (request.Status != SparePartRequestStatuses.Draft && request.Status != SparePartRequestStatuses.Submitted)
+            if (request.Status != AssetRequestStatuses.Draft && request.Status != AssetRequestStatuses.Submitted)
                 throw new InvalidOperationException("Only draft or submitted requests can be cancelled.");
             if (request.RequestedById != userId)
                 throw new InvalidOperationException("You can only cancel your own requests.");
 
-            request.Status = SparePartRequestStatuses.Cancelled;
-            await _unitOfWork.Repository<SparePartRequest>().UpdateAsync(request);
+            request.Status = AssetRequestStatuses.Cancelled;
+            await _unitOfWork.Repository<AssetRequest>().UpdateAsync(request);
             await _unitOfWork.CompleteAsync();
             return true;
         }
 
-        public async Task<IEnumerable<SparePartRequestDto>> GetMyBranchRequestsAsync(int branchId)
+        public async Task<IEnumerable<AssetRequestDto>> GetMyBranchRequestsAsync(int branchId)
         {
-            var requests = await _unitOfWork.Repository<SparePartRequest>()
+            var requests = await _unitOfWork.Repository<AssetRequest>()
                 .GetAsync(r => r.BranchId == branchId);
-            var result = new List<SparePartRequestDto>();
+            var result = new List<AssetRequestDto>();
             foreach (var r in requests.OrderByDescending(r => r.CreatedAt))
                 result.Add(await MapToDto(r));
             return result;
         }
 
-        public async Task<SparePartRequestDto?> GetRequestByIdAsync(int requestId)
+        public async Task<AssetRequestDto?> GetRequestByIdAsync(int requestId)
         {
-            var request = await _unitOfWork.Repository<SparePartRequest>().GetByIdAsync(requestId);
+            var request = await _unitOfWork.Repository<AssetRequest>().GetByIdAsync(requestId);
             if (request == null) return null;
             return await MapToDto(request);
         }
 
         // ── Admin Operations ──
 
-        public async Task<IEnumerable<SparePartRequestDto>> GetAllRequestsAsync(string? status = null, int? branchId = null)
+        public async Task<IEnumerable<AssetRequestDto>> GetAllRequestsAsync(string? status = null, int? branchId = null)
         {
-            var requests = await _unitOfWork.Repository<SparePartRequest>().GetAllAsync();
+            var requests = await _unitOfWork.Repository<AssetRequest>().GetAllAsync();
 
             var filtered = requests.AsEnumerable();
             if (!string.IsNullOrEmpty(status))
@@ -167,22 +167,22 @@ namespace AssetManagement.Application.Services
             if (branchId.HasValue)
                 filtered = filtered.Where(r => r.BranchId == branchId.Value);
 
-            var result = new List<SparePartRequestDto>();
+            var result = new List<AssetRequestDto>();
             foreach (var r in filtered.OrderByDescending(r => r.CreatedAt))
                 result.Add(await MapToDto(r));
             return result;
         }
 
-        public async Task<SparePartRequestDto?> ReviewRequestAsync(int requestId, int adminUserId, ReviewSparePartRequestDto dto)
+        public async Task<AssetRequestDto?> ReviewRequestAsync(int requestId, int adminUserId, ReviewAssetRequestDto dto)
         {
-            var request = await _unitOfWork.Repository<SparePartRequest>().GetByIdAsync(requestId);
+            var request = await _unitOfWork.Repository<AssetRequest>().GetByIdAsync(requestId);
             if (request == null) return null;
 
-            if (request.Status != SparePartRequestStatuses.Submitted && request.Status != SparePartRequestStatuses.UnderReview)
+            if (request.Status != AssetRequestStatuses.Submitted && request.Status != AssetRequestStatuses.UnderReview)
                 throw new InvalidOperationException("Only submitted requests can be reviewed.");
 
-            var items = await _unitOfWork.Repository<SparePartRequestItem>()
-                .GetAsync(i => i.SparePartRequestId == requestId);
+            var items = await _unitOfWork.Repository<AssetRequestItem>()
+                .GetAsync(i => i.AssetRequestId == requestId);
 
             foreach (var reviewItem in dto.Items)
             {
@@ -193,13 +193,13 @@ namespace AssetManagement.Application.Services
                 item.AdminRemarks = reviewItem.AdminRemarks;
 
                 if (dto.Decision == "REJECTED")
-                    item.ItemStatus = SparePartRequestItemStatuses.Rejected;
+                    item.ItemStatus = AssetRequestItemStatuses.Rejected;
                 else if (reviewItem.ApprovedQuantity > 0)
-                    item.ItemStatus = SparePartRequestItemStatuses.Approved;
+                    item.ItemStatus = AssetRequestItemStatuses.Approved;
                 else
-                    item.ItemStatus = SparePartRequestItemStatuses.Rejected;
+                    item.ItemStatus = AssetRequestItemStatuses.Rejected;
 
-                await _unitOfWork.Repository<SparePartRequestItem>().UpdateAsync(item);
+                await _unitOfWork.Repository<AssetRequestItem>().UpdateAsync(item);
             }
 
             request.ReviewedById = adminUserId;
@@ -208,13 +208,13 @@ namespace AssetManagement.Application.Services
 
             request.Status = dto.Decision switch
             {
-                "APPROVED" => SparePartRequestStatuses.Approved,
-                "PARTIALLY_APPROVED" => SparePartRequestStatuses.PartiallyApproved,
-                "REJECTED" => SparePartRequestStatuses.Rejected,
+                "APPROVED" => AssetRequestStatuses.Approved,
+                "PARTIALLY_APPROVED" => AssetRequestStatuses.PartiallyApproved,
+                "REJECTED" => AssetRequestStatuses.Rejected,
                 _ => request.Status
             };
 
-            await _unitOfWork.Repository<SparePartRequest>().UpdateAsync(request);
+            await _unitOfWork.Repository<AssetRequest>().UpdateAsync(request);
             await _unitOfWork.CompleteAsync();
 
             return await GetRequestByIdAsync(requestId);
@@ -222,12 +222,12 @@ namespace AssetManagement.Application.Services
 
         public async Task<List<TransferDto>> FulfillRequestAsync(int requestId, int adminUserId, FulfillRequestDto dto)
         {
-            var request = await _unitOfWork.Repository<SparePartRequest>().GetByIdAsync(requestId);
+            var request = await _unitOfWork.Repository<AssetRequest>().GetByIdAsync(requestId);
             if (request == null) throw new InvalidOperationException("Request not found.");
 
-            if (request.Status != SparePartRequestStatuses.Approved &&
-                request.Status != SparePartRequestStatuses.PartiallyApproved &&
-                request.Status != SparePartRequestStatuses.PartiallyFulfilled)
+            if (request.Status != AssetRequestStatuses.Approved &&
+                request.Status != AssetRequestStatuses.PartiallyApproved &&
+                request.Status != AssetRequestStatuses.PartiallyFulfilled)
                 throw new InvalidOperationException("Request must be approved before fulfillment.");
 
             var companyId = _tenantService.GetCompanyId() ?? 0;
@@ -235,7 +235,7 @@ namespace AssetManagement.Application.Services
 
             foreach (var fulfillItem in dto.Items)
             {
-                var item = await _unitOfWork.Repository<SparePartRequestItem>().GetByIdAsync(fulfillItem.ItemId);
+                var item = await _unitOfWork.Repository<AssetRequestItem>().GetByIdAsync(fulfillItem.ItemId);
                 if (item == null) continue;
 
                 var remainingToFulfill = item.ApprovedQuantity - item.FulfilledQuantity;
@@ -244,27 +244,27 @@ namespace AssetManagement.Application.Services
 
                 // Validate source stock
                 var sourceStocks = await _unitOfWork.Repository<BranchStock>()
-                    .GetAsync(s => s.PartMasterId == item.PartMasterId && s.BranchId == dto.SourceBranchId);
+                    .GetAsync(s => s.AssetMasterId == item.AssetMasterId && s.BranchId == dto.SourceBranchId);
                 var sourceStock = sourceStocks.FirstOrDefault();
                 if (sourceStock == null || sourceStock.AvailableQuantity < fulfillItem.Quantity)
-                    throw new InvalidOperationException($"Insufficient stock at source branch for part {item.PartMasterId}.");
+                    throw new InvalidOperationException($"Insufficient stock at source branch for asset {item.AssetMasterId}.");
 
-                // Create PartMovementRequest
-                var movement = new PartMovementRequest
+                // Create AssetMovementRequest
+                var movement = new AssetMovementRequest
                 {
                     CompanyId = companyId,
-                    PartMasterId = item.PartMasterId,
+                    AssetMasterId = item.AssetMasterId,
                     Quantity = fulfillItem.Quantity,
                     SourceBranchId = dto.SourceBranchId,
                     TargetBranchId = request.BranchId,
                     Status = "APPROVED",
                     Reason = $"Fulfillment of {request.RequestNumber}",
                     TransferType = TransferTypes.BranchRequest,
-                    SparePartRequestItemId = item.Id,
+                    AssetRequestItemId = item.Id,
                     RequestedById = adminUserId
                 };
 
-                await _unitOfWork.Repository<PartMovementRequest>().AddAsync(movement);
+                await _unitOfWork.Repository<AssetMovementRequest>().AddAsync(movement);
                 await _unitOfWork.CompleteAsync();
 
                 // Dispatch immediately: deduct from source
@@ -272,19 +272,19 @@ namespace AssetManagement.Application.Services
                 sourceStock.ReservedQuantity += fulfillItem.Quantity;
                 await _unitOfWork.Repository<BranchStock>().UpdateAsync(sourceStock);
 
-                var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(item.PartMasterId);
+                var asset = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(item.AssetMasterId);
 
                 await _unitOfWork.Repository<StockTransaction>().AddAsync(new StockTransaction
                 {
                     CompanyId = companyId,
                     BranchId = dto.SourceBranchId,
-                    PartMasterId = item.PartMasterId,
+                    AssetMasterId = item.AssetMasterId,
                     Quantity = -fulfillItem.Quantity,
                     DeltaQuantity = -fulfillItem.Quantity,
                     Type = TransactionType.TransferOut,
                     TransactionDate = DateTime.UtcNow,
                     Remarks = $"Dispatched to Branch {request.BranchId} (SPR: {request.RequestNumber}, Item: {item.Id})",
-                    UnitCost = part?.WeightedAverageCost ?? 0,
+                    UnitCost = asset?.WeightedAverageCost ?? 0,
                     UnitPrice = 0,
                     CreatedById = adminUserId
                 });
@@ -292,7 +292,7 @@ namespace AssetManagement.Application.Services
                 movement.Status = "DELIVERED";
                 movement.DispatchDate = DateTime.UtcNow;
                 movement.ReceivedDate = DateTime.UtcNow;
-                await _unitOfWork.Repository<PartMovementRequest>().UpdateAsync(movement);
+                await _unitOfWork.Repository<AssetMovementRequest>().UpdateAsync(movement);
 
                 // Release reserved quantity from source
                 sourceStock.ReservedQuantity -= fulfillItem.Quantity;
@@ -300,7 +300,7 @@ namespace AssetManagement.Application.Services
 
                 // Add stock to target branch
                 var targetStocks = await _unitOfWork.Repository<BranchStock>()
-                    .GetAsync(s => s.PartMasterId == item.PartMasterId && s.BranchId == request.BranchId);
+                    .GetAsync(s => s.AssetMasterId == item.AssetMasterId && s.BranchId == request.BranchId);
                 var targetStock = targetStocks.FirstOrDefault();
 
                 if (targetStock != null)
@@ -313,10 +313,10 @@ namespace AssetManagement.Application.Services
                     targetStock = new BranchStock
                     {
                         CompanyId = companyId,
-                        PartMasterId = item.PartMasterId,
+                        AssetMasterId = item.AssetMasterId,
                         BranchId = request.BranchId,
                         AvailableQuantity = fulfillItem.Quantity,
-                        MinimumStockLevel = part?.MinimumStockLevel ?? 0,
+                        MinimumStockLevel = asset?.MinimumStockLevel ?? 0,
                         CreatedAt = DateTime.UtcNow,
                         RowVersion = new byte[8]
                     };
@@ -328,13 +328,13 @@ namespace AssetManagement.Application.Services
                 {
                     CompanyId = companyId,
                     BranchId = request.BranchId,
-                    PartMasterId = item.PartMasterId,
+                    AssetMasterId = item.AssetMasterId,
                     Quantity = fulfillItem.Quantity,
                     DeltaQuantity = fulfillItem.Quantity,
                     Type = TransactionType.TransferIn,
                     TransactionDate = DateTime.UtcNow,
                     Remarks = $"Received from Branch {dto.SourceBranchId} (SPR: {request.RequestNumber}, Item: {item.Id})",
-                    UnitCost = part?.WeightedAverageCost ?? 0,
+                    UnitCost = asset?.WeightedAverageCost ?? 0,
                     UnitPrice = 0,
                     CreatedById = adminUserId
                 });
@@ -342,10 +342,10 @@ namespace AssetManagement.Application.Services
                 // Update fulfilled quantity
                 item.FulfilledQuantity += fulfillItem.Quantity;
                 if (item.FulfilledQuantity >= item.ApprovedQuantity)
-                    item.ItemStatus = SparePartRequestItemStatuses.Fulfilled;
+                    item.ItemStatus = AssetRequestItemStatuses.Fulfilled;
                 else
-                    item.ItemStatus = SparePartRequestItemStatuses.PartiallyFulfilled;
-                await _unitOfWork.Repository<SparePartRequestItem>().UpdateAsync(item);
+                    item.ItemStatus = AssetRequestItemStatuses.PartiallyFulfilled;
+                await _unitOfWork.Repository<AssetRequestItem>().UpdateAsync(item);
 
                 await _unitOfWork.CompleteAsync();
 
@@ -356,15 +356,15 @@ namespace AssetManagement.Application.Services
                 transfers.Add(new TransferDto
                 {
                     Id = movement.Id,
-                    PartMasterId = item.PartMasterId,
-                    PartNumber = part?.PartNumber ?? "",
-                    PartName = part?.PartName ?? "",
+                    AssetMasterId = item.AssetMasterId,
+                    AssetNumber = asset?.AssetNumber ?? "",
+                    AssetName = asset?.AssetName ?? "",
                     Quantity = fulfillItem.Quantity,
                     SourceBranchName = sourceBranch?.Name ?? "",
                     TargetBranchName = targetBranch?.Name ?? "",
                     Status = movement.Status,
                     TransferType = movement.TransferType,
-                    SparePartRequestItemId = item.Id,
+                    AssetRequestItemId = item.Id,
                     Reason = movement.Reason,
                     DispatchDate = movement.DispatchDate,
                     CreatedAt = movement.CreatedAt
@@ -372,17 +372,17 @@ namespace AssetManagement.Application.Services
             }
 
             // Update overall request status
-            var allItems = await _unitOfWork.Repository<SparePartRequestItem>()
-                .GetAsync(i => i.SparePartRequestId == requestId);
-            var allFulfilled = allItems.All(i => i.ItemStatus == SparePartRequestItemStatuses.Fulfilled || i.ItemStatus == SparePartRequestItemStatuses.Rejected);
+            var allItems = await _unitOfWork.Repository<AssetRequestItem>()
+                .GetAsync(i => i.AssetRequestId == requestId);
+            var allFulfilled = allItems.All(i => i.ItemStatus == AssetRequestItemStatuses.Fulfilled || i.ItemStatus == AssetRequestItemStatuses.Rejected);
             var anyFulfilled = allItems.Any(i => i.FulfilledQuantity > 0);
 
             if (allFulfilled)
-                request.Status = SparePartRequestStatuses.Fulfilled;
+                request.Status = AssetRequestStatuses.Fulfilled;
             else if (anyFulfilled)
-                request.Status = SparePartRequestStatuses.PartiallyFulfilled;
+                request.Status = AssetRequestStatuses.PartiallyFulfilled;
 
-            await _unitOfWork.Repository<SparePartRequest>().UpdateAsync(request);
+            await _unitOfWork.Repository<AssetRequest>().UpdateAsync(request);
             await _unitOfWork.CompleteAsync();
 
             return transfers;
@@ -390,7 +390,7 @@ namespace AssetManagement.Application.Services
 
         // ── Mapping ──
 
-        private async Task<SparePartRequestDto> MapToDto(SparePartRequest request)
+        private async Task<AssetRequestDto> MapToDto(AssetRequest request)
         {
             var branch = await _unitOfWork.Repository<Branch>().GetByIdAsync(request.BranchId);
             var requestedBy = await _unitOfWork.Repository<User>().GetByIdAsync(request.RequestedById);
@@ -402,19 +402,19 @@ namespace AssetManagement.Application.Services
                 reviewedByName = reviewer?.Username;
             }
 
-            var items = await _unitOfWork.Repository<SparePartRequestItem>()
-                .GetAsync(i => i.SparePartRequestId == request.Id);
+            var items = await _unitOfWork.Repository<AssetRequestItem>()
+                .GetAsync(i => i.AssetRequestId == request.Id);
 
-            var itemDtos = new List<SparePartRequestItemDto>();
+            var itemDtos = new List<AssetRequestItemDto>();
             foreach (var item in items)
             {
-                var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(item.PartMasterId);
-                itemDtos.Add(new SparePartRequestItemDto
+                var asset = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(item.AssetMasterId);
+                itemDtos.Add(new AssetRequestItemDto
                 {
                     Id = item.Id,
-                    PartMasterId = item.PartMasterId,
-                    PartNumber = part?.PartNumber ?? "",
-                    PartName = part?.PartName ?? "",
+                    AssetMasterId = item.AssetMasterId,
+                    AssetNumber = asset?.AssetNumber ?? "",
+                    AssetName = asset?.AssetName ?? "",
                     RequestedQuantity = item.RequestedQuantity,
                     ApprovedQuantity = item.ApprovedQuantity,
                     FulfilledQuantity = item.FulfilledQuantity,
@@ -423,7 +423,7 @@ namespace AssetManagement.Application.Services
                 });
             }
 
-            return new SparePartRequestDto
+            return new AssetRequestDto
             {
                 Id = request.Id,
                 RequestNumber = request.RequestNumber,

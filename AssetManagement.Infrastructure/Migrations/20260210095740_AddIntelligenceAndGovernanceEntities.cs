@@ -24,7 +24,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
                     CompanyId = table.Column<int>(type: "INTEGER", nullable: false),
-                    PartMasterId = table.Column<int>(type: "INTEGER", nullable: false),
+                    AssetMasterId = table.Column<int>(type: "INTEGER", nullable: false),
                     BranchId = table.Column<int>(type: "INTEGER", nullable: true),
                     AlertType = table.Column<string>(type: "TEXT", nullable: false),
                     Title = table.Column<string>(type: "TEXT", nullable: false),
@@ -53,9 +53,9 @@ namespace AssetManagement.Infrastructure.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_AssetAlerts_PartMasters_PartMasterId",
-                        column: x => x.PartMasterId,
-                        principalTable: "PartMasters",
+                        name: "FK_AssetAlerts_AssetMasters_AssetMasterId",
+                        column: x => x.AssetMasterId,
+                        principalTable: "AssetMasters",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -67,7 +67,7 @@ namespace AssetManagement.Infrastructure.Migrations
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
                     CompanyId = table.Column<int>(type: "INTEGER", nullable: false),
-                    PartMasterId = table.Column<int>(type: "INTEGER", nullable: false),
+                    AssetMasterId = table.Column<int>(type: "INTEGER", nullable: false),
                     Quantity = table.Column<int>(type: "INTEGER", nullable: false),
                     EmployeeId = table.Column<int>(type: "INTEGER", nullable: false),
                     DocumentUrl = table.Column<string>(type: "TEXT", nullable: false),
@@ -95,9 +95,9 @@ namespace AssetManagement.Infrastructure.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_HandoverDocuments_PartMasters_PartMasterId",
-                        column: x => x.PartMasterId,
-                        principalTable: "PartMasters",
+                        name: "FK_HandoverDocuments_AssetMasters_AssetMasterId",
+                        column: x => x.AssetMasterId,
+                        principalTable: "AssetMasters",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -148,9 +148,9 @@ namespace AssetManagement.Infrastructure.Migrations
                 column: "CompanyId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_AssetAlerts_PartMasterId",
+                name: "IX_AssetAlerts_AssetMasterId",
                 table: "AssetAlerts",
-                column: "PartMasterId");
+                column: "AssetMasterId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_HandoverDocuments_CompanyId",
@@ -163,9 +163,9 @@ namespace AssetManagement.Infrastructure.Migrations
                 column: "EmployeeId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_HandoverDocuments_PartMasterId",
+                name: "IX_HandoverDocuments_AssetMasterId",
                 table: "HandoverDocuments",
-                column: "PartMasterId");
+                column: "AssetMasterId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_InsurancePolicies_CompanyId",
