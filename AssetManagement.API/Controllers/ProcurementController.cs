@@ -16,10 +16,12 @@ namespace AssetManagement.API.Controllers
     public class ProcurementController : ControllerBase
     {
         private readonly IProcurementService _procurementService;
+        private readonly ITenantService _tenantService;
 
-        public ProcurementController(IProcurementService procurementService)
+        public ProcurementController(IProcurementService procurementService, ITenantService tenantService)
         {
             _procurementService = procurementService;
+            _tenantService = tenantService;
         }
 
         [HttpGet]
@@ -46,10 +48,29 @@ namespace AssetManagement.API.Controllers
         [HttpPost("{id}/approve")]
         public async Task<IActionResult> ApproveRequest(int id, [FromBody] ApprovalRequest request)
         {
-            var updatedRequest = await _procurementService.ApproveStageAsync(id, 1, request.Comments);
-            if (updatedRequest == null) return NotFound();
+            try
+            {
+                var userIdStr = _tenantService.GetUserId();
+                if (!int.TryParse(userIdStr, out int userId))
+                {
+                    return BadRequest("Invalid User ID in token.");
+                }
 
-            return Ok(updatedRequest);
+                var updatedRequest = await _procurementService.ApproveStageAsync(id, userId, request.Comments);
+                if (updatedRequest == null) return NotFound();
+
+                return Ok(updatedRequest);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { 
+                    Message = "Internal Server Error during Approval", 
+                    Details = ex.Message, 
+                    Inner = ex.InnerException?.Message,
+                    Source = ex.Source,
+                    StackTrace = ex.StackTrace
+                });
+            }
         }
 
         [HttpPost("{id}/grn")]
@@ -76,9 +97,16 @@ namespace AssetManagement.API.Controllers
         [HttpPost("{id}/decline")]
         public async Task<IActionResult> DeclineRequest(int id, [FromBody] DeclineRequest? request)
         {
-            var success = await _procurementService.DeclineRequestAsync(id, request?.Reason ?? "Declined by user");
-            if (!success) return NotFound();
-            return Ok(new { Message = "Request declined successfully." });
+            try
+            {
+                var success = await _procurementService.DeclineRequestAsync(id, request?.Reason ?? "Declined by user");
+                if (!success) return NotFound();
+                return Ok(new { Message = "Request declined successfully." });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Message = "Internal Server Error during Decline", Details = ex.Message, Inner = ex.InnerException?.Message });
+            }
         }
     }
 
