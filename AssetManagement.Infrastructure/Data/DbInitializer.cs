@@ -155,7 +155,7 @@ namespace AssetManagement.Infrastructure.Data
             context.SaveChanges();
 
             // 8. Asset Category & Asset Masters
-            var category = new AssetCategory { Name = "Genuine Spares", CompanyId = company.Id };
+            var category = new AssetCategory { Name = "Genuine Parts", CompanyId = company.Id };
             context.Categories.Add(category);
             context.SaveChanges();
 
