@@ -74,5 +74,7 @@ namespace AssetManagement.Domain.Entities
 
         // Navigations
         public ICollection<AssetMovement> Movements { get; set; } = new List<AssetMovement>();
+        public ICollection<AssetInsurancePolicy> InsuranceHistories { get; set; } = new List<AssetInsurancePolicy>();
+        public ICollection<AssetWarrantyPolicy> WarrantyHistories { get; set; } = new List<AssetWarrantyPolicy>();
     }
 }

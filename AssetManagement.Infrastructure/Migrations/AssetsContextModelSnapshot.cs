@@ -330,6 +330,60 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.ToTable("Categories");
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetInsurancePolicy", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ArchivedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AssetId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("InsuranceEndDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InsurancePolicyNumber")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InsuranceProvider")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("InsuranceStartDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Remarks")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetId");
+
+                    b.HasIndex("CompanyId");
+
+                    b.ToTable("AssetInsurancePolicies");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetMaster", b =>
                 {
                     b.Property<int>("Id")
@@ -697,6 +751,57 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("CompanyId");
 
                     b.ToTable("AssetRequestItems");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetWarrantyPolicy", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ArchivedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AssetId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Remarks")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("WarrantyEndDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WarrantyProvider")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("WarrantyStartDate")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetId");
+
+                    b.HasIndex("CompanyId");
+
+                    b.ToTable("AssetWarrantyPolicies");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Branch", b =>
@@ -2306,6 +2411,25 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("Company");
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetInsurancePolicy", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
+                        .WithMany("InsuranceHistories")
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Asset");
+
+                    b.Navigation("Company");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetMaster", b =>
                 {
                     b.HasOne("AssetManagement.Domain.Entities.AssetCategory", "Category")
@@ -2453,6 +2577,25 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("AssetMaster");
 
                     b.Navigation("AssetRequest");
+
+                    b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetWarrantyPolicy", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
+                        .WithMany("WarrantyHistories")
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Asset");
 
                     b.Navigation("Company");
                 });
@@ -2983,7 +3126,11 @@ namespace AssetManagement.Infrastructure.Migrations
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Asset", b =>
                 {
+                    b.Navigation("InsuranceHistories");
+
                     b.Navigation("Movements");
+
+                    b.Navigation("WarrantyHistories");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetCategory", b =>

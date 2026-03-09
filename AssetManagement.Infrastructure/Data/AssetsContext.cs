@@ -1,4 +1,4 @@
-﻿using AssetManagement.Domain.Entities;
+using AssetManagement.Domain.Entities;
 using AssetManagement.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,6 +37,8 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<AssetAlert> AssetAlerts { get; set; }
         public DbSet<InsurancePolicy> InsurancePolicies { get; set; }
         public DbSet<HandoverDocument> HandoverDocuments { get; set; }
+        public DbSet<AssetInsurancePolicy> AssetInsurancePolicies { get; set; }
+        public DbSet<AssetWarrantyPolicy> AssetWarrantyPolicies { get; set; }
         
         // Sales, Service & Warranty Management
         public DbSet<Customer> Customers { get; set; }
@@ -272,6 +274,16 @@ namespace AssetManagement.Infrastructure.Data
                 .HasOne(m => m.Asset)
                 .WithMany(a => a.Movements)
                 .HasForeignKey(m => m.AssetId);
+
+            modelBuilder.Entity<AssetInsurancePolicy>()
+                .HasOne(p => p.Asset)
+                .WithMany(a => a.InsuranceHistories)
+                .HasForeignKey(p => p.AssetId);
+
+            modelBuilder.Entity<AssetWarrantyPolicy>()
+                .HasOne(p => p.Asset)
+                .WithMany(a => a.WarrantyHistories)
+                .HasForeignKey(p => p.AssetId);
         }
     }
 }

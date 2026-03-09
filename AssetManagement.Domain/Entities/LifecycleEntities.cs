@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
@@ -100,5 +100,38 @@ namespace AssetManagement.Domain.Entities
 
         public int RequestedById { get; set; }
         public User RequestedBy { get; set; } = null!;
+    }
+
+    public class AssetInsurancePolicy : BaseEntity
+    {
+        public int AssetId { get; set; }
+        public Asset Asset { get; set; } = null!;
+
+        public int CompanyId { get; set; }
+        public Company Company { get; set; } = null!;
+
+        public string? InsuranceProvider { get; set; }
+        public string? InsurancePolicyNumber { get; set; }
+        public DateTime? InsuranceStartDate { get; set; }
+        public DateTime? InsuranceEndDate { get; set; }
+        
+        public DateTime ArchivedAt { get; set; } = DateTime.UtcNow;
+        public string? Remarks { get; set; }
+    }
+
+    public class AssetWarrantyPolicy : BaseEntity
+    {
+        public int AssetId { get; set; }
+        public Asset Asset { get; set; } = null!;
+
+        public int CompanyId { get; set; }
+        public Company Company { get; set; } = null!;
+
+        public string? WarrantyProvider { get; set; }
+        public DateTime? WarrantyStartDate { get; set; }
+        public DateTime? WarrantyEndDate { get; set; }
+
+        public DateTime ArchivedAt { get; set; } = DateTime.UtcNow;
+        public string? Remarks { get; set; }
     }
 }

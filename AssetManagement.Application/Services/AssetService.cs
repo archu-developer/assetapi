@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -321,7 +321,7 @@ namespace AssetManagement.Application.Services
         public async Task<Asset?> GetAssetByIdAsync(int id)
         {
             var assets = await _unitOfWork.Repository<Asset>()
-                .GetAsync(a => a.Id == id, false, "AssetMaster,ProcurementRequest,Movements");
+                .GetAsync(a => a.Id == id, false, "AssetMaster,ProcurementRequest,Movements,InsuranceHistories,WarrantyHistories");
             
             return assets.FirstOrDefault();
         }
@@ -329,7 +329,7 @@ namespace AssetManagement.Application.Services
         public async Task<Asset?> GetAssetByCodeAsync(string assetCode)
         {
             var assets = await _unitOfWork.Repository<Asset>()
-                .GetAsync(a => a.AssetCode == assetCode, false, "AssetMaster,ProcurementRequest,Movements");
+                .GetAsync(a => a.AssetCode == assetCode, false, "AssetMaster,ProcurementRequest,Movements,InsuranceHistories,WarrantyHistories");
             return assets.FirstOrDefault();
         }
 
@@ -342,7 +342,7 @@ namespace AssetManagement.Application.Services
             // Short-circuit if no filters?
             if (!locationType.HasValue && !locationId.HasValue && !assetMasterId.HasValue)
             {
-                var all = await _unitOfWork.Repository<Asset>().GetAsync(a => true, false, "AssetMaster");
+                var all = await _unitOfWork.Repository<Asset>().GetAsync(a => true, false, "AssetMaster,InsuranceHistories,WarrantyHistories");
                 return all.ToList();
             }
 
@@ -350,7 +350,7 @@ namespace AssetManagement.Application.Services
                 (!locationType.HasValue || (int)a.CurrentLocationType == locationType.Value) &&
                 (!locationId.HasValue || a.CurrentLocationId == locationId.Value) &&
                 (!assetMasterId.HasValue || a.AssetMasterId == assetMasterId.Value),
-                false, "AssetMaster");
+                false, "AssetMaster,InsuranceHistories,WarrantyHistories");
                 
             return results.ToList();
         }
@@ -381,6 +381,48 @@ namespace AssetManagement.Application.Services
             var asset = await _unitOfWork.Repository<Asset>().GetByIdAsync(id);
             if (asset == null)
                 throw new Exception($"Asset with ID {id} not found.");
+
+            // 1. Archive Insurance if changed
+            bool insuranceChanged = asset.InsuranceProvider != dto.InsuranceProvider ||
+                                   asset.InsurancePolicyNumber != dto.InsurancePolicyNumber ||
+                                   asset.InsuranceStartDate != dto.InsuranceStartDate ||
+                                   asset.InsuranceEndDate != dto.InsuranceEndDate;
+
+            if (insuranceChanged && !string.IsNullOrEmpty(asset.InsurancePolicyNumber))
+            {
+                var history = new AssetInsurancePolicy
+                {
+                    AssetId = asset.Id,
+                    CompanyId = asset.CompanyId,
+                    InsuranceProvider = asset.InsuranceProvider,
+                    InsurancePolicyNumber = asset.InsurancePolicyNumber,
+                    InsuranceStartDate = asset.InsuranceStartDate,
+                    InsuranceEndDate = asset.InsuranceEndDate,
+                    ArchivedAt = DateTime.UtcNow,
+                    Remarks = "System Archived on Update"
+                };
+                await _unitOfWork.Repository<AssetInsurancePolicy>().AddAsync(history);
+            }
+
+            // 2. Archive Warranty if changed
+            bool warrantyChanged = asset.WarrantyProvider != dto.WarrantyProvider ||
+                                  asset.WarrantyStartDate != dto.WarrantyStartDate ||
+                                  asset.WarrantyEndDate != dto.WarrantyEndDate;
+
+            if (warrantyChanged && (!string.IsNullOrEmpty(asset.WarrantyProvider) || asset.WarrantyEndDate.HasValue))
+            {
+                var history = new AssetWarrantyPolicy
+                {
+                    AssetId = asset.Id,
+                    CompanyId = asset.CompanyId,
+                    WarrantyProvider = asset.WarrantyProvider,
+                    WarrantyStartDate = asset.WarrantyStartDate,
+                    WarrantyEndDate = asset.WarrantyEndDate,
+                    ArchivedAt = DateTime.UtcNow,
+                    Remarks = "System Archived on Update"
+                };
+                await _unitOfWork.Repository<AssetWarrantyPolicy>().AddAsync(history);
+            }
 
             // Update Fields
             asset.WarrantyProvider = dto.WarrantyProvider;
