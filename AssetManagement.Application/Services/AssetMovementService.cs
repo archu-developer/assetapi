@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -275,6 +275,18 @@ namespace AssetManagement.Application.Services
                 var sourceBranch = await _unitOfWork.Repository<Branch>().GetByIdAsync(m.SourceBranchId);
                 var targetBranch = await _unitOfWork.Repository<Branch>().GetByIdAsync(m.TargetBranchId);
 
+                // Load transfer images
+                var images = await _unitOfWork.Repository<AssetTransferImage>()
+                    .GetAsync(i => i.AssetMovementRequestId == m.Id);
+                var imageDtos = images.Select(i => new TransferImageDto
+                {
+                    Id = i.Id,
+                    AssetMovementRequestId = i.AssetMovementRequestId,
+                    ImageUrl = i.ImageUrl,
+                    Caption = i.Caption,
+                    UploadedAt = i.UploadedAt
+                }).ToList();
+
                 result.Add(new TransferDto
                 {
                     Id = m.Id,
@@ -290,10 +302,118 @@ namespace AssetManagement.Application.Services
                     Reason = m.Reason,
                     DispatchDate = m.DispatchDate,
                     ReceivedDate = m.ReceivedDate,
-                    CreatedAt = m.CreatedAt
+                    CreatedAt = m.CreatedAt,
+                    Images = imageDtos
                 });
             }
             return result;
+        }
+
+        public async Task<List<TransferImageDto>> SaveTransferImagesAsync(int transferId, List<string> imageUrls, int uploadedById)
+        {
+            var transfer = await _unitOfWork.Repository<AssetMovementRequest>().GetByIdAsync(transferId);
+            if (transfer == null)
+                throw new InvalidOperationException($"Transfer {transferId} not found.");
+
+            // Enforce max 5 images per transfer
+            var existingImages = await _unitOfWork.Repository<AssetTransferImage>()
+                .GetAsync(i => i.AssetMovementRequestId == transferId);
+            int remaining = 5 - existingImages.Count;
+            if (remaining <= 0)
+                throw new InvalidOperationException("Maximum of 5 images already uploaded for this transfer.");
+
+            var toSave = imageUrls.Take(remaining).ToList();
+            var saved = new List<AssetTransferImage>();
+
+            foreach (var url in toSave)
+            {
+                var img = new AssetTransferImage
+                {
+                    CompanyId = transfer.CompanyId,
+                    AssetMovementRequestId = transferId,
+                    ImageUrl = url,
+                    UploadedById = uploadedById,
+                    UploadedAt = DateTime.UtcNow
+                };
+                await _unitOfWork.Repository<AssetTransferImage>().AddAsync(img);
+                saved.Add(img);
+            }
+            await _unitOfWork.CompleteAsync();
+
+            return saved.Select(i => new TransferImageDto
+            {
+                Id = i.Id,
+                AssetMovementRequestId = i.AssetMovementRequestId,
+                ImageUrl = i.ImageUrl,
+                Caption = i.Caption,
+                UploadedAt = i.UploadedAt
+            }).ToList();
+        }
+
+        public async Task<List<TransferImageDto>> GetTransferImagesAsync(int transferId)
+        {
+            var images = await _unitOfWork.Repository<AssetTransferImage>()
+                .GetAsync(i => i.AssetMovementRequestId == transferId);
+            return images
+                .OrderBy(i => i.UploadedAt)
+                .Select(i => new TransferImageDto
+                {
+                    Id = i.Id,
+                    AssetMovementRequestId = i.AssetMovementRequestId,
+                    ImageUrl = i.ImageUrl,
+                    Caption = i.Caption,
+                    UploadedAt = i.UploadedAt
+                }).ToList();
+        }
+
+        public async Task<List<InsuranceExpiryAlertDto>> GetInsuranceExpiryAlertsAsync()
+        {
+            var today = DateTime.UtcNow.Date;
+
+            // Get assets at Branch locations (i.e., transferred to a branch)
+            var assetsAtBranch = await _unitOfWork.Repository<Asset>()
+                .GetAsync(a => a.CurrentLocationType == AssetLocationType.Branch
+                            && a.InsuranceEndDate != null);
+
+            // Get all branches – exclude "MainBranch" / "Warehouse" typed ones
+            var allBranches = await _unitOfWork.Repository<Branch>().GetAllAsync();
+            var subBranchIds = allBranches
+                .Where(b => b.OrganizationType == null
+                         || (!b.OrganizationType.Equals("MainBranch", StringComparison.OrdinalIgnoreCase)
+                          && !b.OrganizationType.Equals("Warehouse", StringComparison.OrdinalIgnoreCase)
+                          && !b.OrganizationType.Equals("Main", StringComparison.OrdinalIgnoreCase)))
+                .Select(b => b.Id)
+                .ToHashSet();
+
+            var result = new List<InsuranceExpiryAlertDto>();
+
+            foreach (var asset in assetsAtBranch)
+            {
+                // Only include assets that are at a sub-branch (not main warehouse)
+                if (!subBranchIds.Contains(asset.CurrentLocationId)) continue;
+
+                var expiryDate = asset.InsuranceEndDate!.Value.Date;
+                var remaining = (expiryDate - today).Days;
+
+                var master = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(asset.AssetMasterId);
+                var branch = allBranches.FirstOrDefault(b => b.Id == asset.CurrentLocationId);
+
+                result.Add(new InsuranceExpiryAlertDto
+                {
+                    AssetId = asset.Id,
+                    AssetCode = asset.AssetCode,
+                    SerialNumber = asset.SerialNumber,
+                    AssetName = master?.AssetName ?? "Unknown",
+                    SubBranchName = branch?.Name ?? $"Branch #{asset.CurrentLocationId}",
+                    InsuranceEndDate = asset.InsuranceEndDate!.Value,
+                    RemainingDays = remaining,
+                    InsuranceProvider = asset.InsuranceProvider ?? "",
+                    InsurancePolicyNumber = asset.InsurancePolicyNumber
+                });
+            }
+
+            // Sort by most urgent first
+            return result.OrderBy(r => r.RemainingDays).ToList();
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using AssetManagement.Application.Interfaces;
@@ -14,10 +14,12 @@ namespace AssetManagement.API.Controllers
     public class InventoryFinancialsController : ControllerBase
     {
         private readonly IFinancialService _financialService;
+        private readonly IAssetMovementService _movementService;
 
-        public InventoryFinancialsController(IFinancialService financialService)
+        public InventoryFinancialsController(IFinancialService financialService, IAssetMovementService movementService)
         {
             _financialService = financialService;
+            _movementService = movementService;
         }
 
         [HttpGet("asset/{assetMasterId}/valuation")]
@@ -61,6 +63,13 @@ namespace AssetManagement.API.Controllers
         {
             var summary = await _financialService.GetFinancialSummaryAsync();
             return Ok(summary);
+        }
+
+        [HttpGet("insurance-expiry-alerts")]
+        public async Task<IActionResult> GetInsuranceExpiryAlerts()
+        {
+            var alerts = await _movementService.GetInsuranceExpiryAlertsAsync();
+            return Ok(alerts);
         }
     }
 

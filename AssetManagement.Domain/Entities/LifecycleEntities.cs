@@ -100,6 +100,30 @@ namespace AssetManagement.Domain.Entities
 
         public int RequestedById { get; set; }
         public User RequestedBy { get; set; } = null!;
+
+        // Condition images uploaded at the time of transfer
+        public ICollection<AssetTransferImage> TransferImages { get; set; } = new List<AssetTransferImage>();
+    }
+
+    /// <summary>
+    /// Stores image URLs documenting the physical condition of assets at the time of transfer.
+    /// Maximum 5 images per AssetMovementRequest.
+    /// </summary>
+    public class AssetTransferImage : BaseEntity
+    {
+        public int CompanyId { get; set; }
+        public Company Company { get; set; } = null!;
+
+        public int AssetMovementRequestId { get; set; }
+        public AssetMovementRequest AssetMovementRequest { get; set; } = null!;
+
+        [MaxLength(500)]
+        public string ImageUrl { get; set; } = string.Empty; // Relative URL, e.g. /uploads/transfer-images/abc.jpg
+
+        public string? Caption { get; set; } // Optional note about the image (e.g. "scratch on lid")
+
+        public int UploadedById { get; set; }
+        public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
     }
 
     public class AssetInsurancePolicy : BaseEntity

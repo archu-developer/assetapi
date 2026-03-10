@@ -194,8 +194,39 @@ namespace AssetManagement.Application.Services
                     PurchaseId = procurementRequestId
                 };
                 await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
+
+                // ── BranchStock upsert ──────────────────────────────────────────────────
+                // Without this, BranchStock.AvailableQuantity stays 0 and the catalog
+                // shows "0 TOTAL" even though serialized Asset records exist.
+                var branchStocks = await _unitOfWork.Repository<BranchStock>()
+                    .GetAsync(bs => bs.AssetMasterId == assetMaster.Id && bs.BranchId == targetBranchId);
+                var branchStock = branchStocks.FirstOrDefault();
+
+                if (branchStock == null)
+                {
+                    branchStock = new BranchStock
+                    {
+                        CompanyId = companyId,
+                        AssetMasterId = assetMaster.Id,
+                        BranchId = targetBranchId,
+                        AvailableQuantity = newQty,
+                        MinimumStockLevel = assetMaster.MinimumStockLevel > 0 ? assetMaster.MinimumStockLevel : 5,
+                        CreatedAt = DateTime.UtcNow,
+                        RowVersion = new byte[8]
+                    };
+                    await _unitOfWork.Repository<BranchStock>().AddAsync(branchStock);
+                }
+                else
+                {
+                    branchStock.AvailableQuantity += newQty;
+                    if (branchStock.RowVersion == null || branchStock.RowVersion.Length == 0)
+                        branchStock.RowVersion = new byte[8];
+                    await _unitOfWork.Repository<BranchStock>().UpdateAsync(branchStock);
+                }
+                // ─────────────────────────────────────────────────────────────────────────
             }
             // ---------------------------------
+
 
             var newAssets = new List<Asset>();
             // Robust Check: Count ALL assets including deleted to ensure truly unique codes

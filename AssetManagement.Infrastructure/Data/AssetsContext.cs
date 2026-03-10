@@ -53,6 +53,7 @@ namespace AssetManagement.Infrastructure.Data
         // Asset Tracking
         public DbSet<Asset> Assets { get; set; }
         public DbSet<AssetMovement> AssetMovements { get; set; }
+        public DbSet<AssetTransferImage> AssetTransferImages { get; set; }
 
         public DbSet<WarrantyClaim> WarrantyClaims { get; set; }
         public DbSet<Settlement> Settlements { get; set; }
@@ -284,6 +285,13 @@ namespace AssetManagement.Infrastructure.Data
                 .HasOne(p => p.Asset)
                 .WithMany(a => a.WarrantyHistories)
                 .HasForeignKey(p => p.AssetId);
+
+            // AssetTransferImage → AssetMovementRequest
+            modelBuilder.Entity<AssetTransferImage>()
+                .HasOne(i => i.AssetMovementRequest)
+                .WithMany(m => m.TransferImages)
+                .HasForeignKey(i => i.AssetMovementRequestId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

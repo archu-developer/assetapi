@@ -1,9 +1,14 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Interfaces;
 using AssetManagement.Domain.Interfaces;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AssetManagement.API.Controllers
@@ -15,11 +20,13 @@ namespace AssetManagement.API.Controllers
     {
         private readonly IAssetMovementService _movementService;
         private readonly ITenantService _tenantService;
+        private readonly IWebHostEnvironment _env;
 
-        public TransferController(IAssetMovementService movementService, ITenantService tenantService)
+        public TransferController(IAssetMovementService movementService, ITenantService tenantService, IWebHostEnvironment env)
         {
             _movementService = movementService;
             _tenantService = tenantService;
+            _env = env;
         }
 
         // ── Admin Endpoints ──
@@ -55,6 +62,58 @@ namespace AssetManagement.API.Controllers
             var result = await _movementService.DispatchPartsAsync(id);
             if (result == null) return NotFound();
             return Ok(new { message = "Transfer dispatched." });
+        }
+
+        // ── Transfer Condition Images ──
+
+        [HttpPost("{id}/images")]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> UploadImages(int id, [FromForm] IFormFileCollection files)
+        {
+            EnsureGlobalScope();
+            var userId = GetCurrentUserId();
+
+            if (files == null || files.Count == 0)
+                return BadRequest(new { message = "No files provided." });
+
+            if (files.Count > 5)
+                return BadRequest(new { message = "Maximum 5 images allowed per transfer." });
+
+            var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp", ".gif" };
+            var uploadFolder = Path.Combine(_env.WebRootPath ?? "wwwroot", "uploads", "transfer-images");
+            Directory.CreateDirectory(uploadFolder);
+
+            var savedUrls = new List<string>();
+            foreach (var file in files)
+            {
+                if (file.Length == 0) continue;
+                var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+                if (!allowedExtensions.Contains(ext))
+                    return BadRequest(new { message = $"File type '{ext}' not allowed." });
+
+                var fileName = $"{Guid.NewGuid()}{ext}";
+                var filePath = Path.Combine(uploadFolder, fileName);
+                using var stream = System.IO.File.Create(filePath);
+                await file.CopyToAsync(stream);
+                savedUrls.Add($"/uploads/transfer-images/{fileName}");
+            }
+
+            try
+            {
+                var imageDtos = await _movementService.SaveTransferImagesAsync(id, savedUrls, userId);
+                return Ok(new { message = $"{imageDtos.Count} image(s) uploaded.", images = imageDtos });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpGet("{id}/images")]
+        public async Task<IActionResult> GetImages(int id)
+        {
+            var images = await _movementService.GetTransferImagesAsync(id);
+            return Ok(images);
         }
 
         // ── Branch Endpoints ──
@@ -108,7 +167,6 @@ namespace AssetManagement.API.Controllers
             if (scope == "BRANCH")
                 return _tenantService.GetScopeTargetId()
                     ?? throw new UnauthorizedAccessException("No branch assigned.");
-            // Allow admin to also query by providing a branchId
             throw new UnauthorizedAccessException("Branch-scoped operation only.");
         }
 

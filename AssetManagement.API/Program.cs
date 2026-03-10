@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using AssetManagement.API.Middleware;
 using Microsoft.EntityFrameworkCore;
 using AssetManagement.Infrastructure;
@@ -78,6 +78,11 @@ app.UseCors("CorsPolicy");
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Serve static files (for transfer condition images)
+var wwwrootPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+if (!Directory.Exists(wwwrootPath)) Directory.CreateDirectory(wwwrootPath);
+app.UseStaticFiles();
 
 app.MapControllers();
 

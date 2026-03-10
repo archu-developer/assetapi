@@ -753,6 +753,56 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.ToTable("AssetRequestItems");
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetTransferImage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AssetMovementRequestId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ImageUrl")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UploadedById")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetMovementRequestId");
+
+                    b.HasIndex("CompanyId");
+
+                    b.ToTable("AssetTransferImages");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetWarrantyPolicy", b =>
                 {
                     b.Property<int>("Id")
@@ -2581,6 +2631,25 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("Company");
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetTransferImage", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.AssetMovementRequest", "AssetMovementRequest")
+                        .WithMany("TransferImages")
+                        .HasForeignKey("AssetMovementRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AssetMovementRequest");
+
+                    b.Navigation("Company");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetWarrantyPolicy", b =>
                 {
                     b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
@@ -3141,6 +3210,11 @@ namespace AssetManagement.Infrastructure.Migrations
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetMaster", b =>
                 {
                     b.Navigation("BranchStocks");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetMovementRequest", b =>
+                {
+                    b.Navigation("TransferImages");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetRequest", b =>

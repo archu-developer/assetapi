@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace AssetManagement.Application.DTOs
@@ -151,6 +151,31 @@ namespace AssetManagement.Application.DTOs
         public DateTime? DispatchDate { get; set; }
         public DateTime? ReceivedDate { get; set; }
         public DateTime CreatedAt { get; set; }
+        public List<TransferImageDto> Images { get; set; } = new();
+    }
+
+    public class TransferImageDto
+    {
+        public int Id { get; set; }
+        public int AssetMovementRequestId { get; set; }
+        public string ImageUrl { get; set; } = string.Empty;
+        public string? Caption { get; set; }
+        public DateTime UploadedAt { get; set; }
+    }
+
+    // ── Insurance Expiry Alert DTO (Dashboard Widget) ──
+
+    public class InsuranceExpiryAlertDto
+    {
+        public int AssetId { get; set; }
+        public string AssetCode { get; set; } = string.Empty;
+        public string SerialNumber { get; set; } = string.Empty;
+        public string AssetName { get; set; } = string.Empty; // From AssetMaster
+        public string SubBranchName { get; set; } = string.Empty;
+        public DateTime InsuranceEndDate { get; set; }
+        public int RemainingDays { get; set; }
+        public string InsuranceProvider { get; set; } = string.Empty;
+        public string? InsurancePolicyNumber { get; set; }
     }
 
     // ── Service Intake DTOs ──
