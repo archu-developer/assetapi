@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -26,7 +26,8 @@ namespace AssetManagement.Application.Services
             var stocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.AssetMasterId == assetMasterId);
             var totalQty = stocks.Sum(s => s.AvailableQuantity + s.ReservedQuantity); // Current sellable/held inventory
             
-            return totalQty * (asset?.WeightedAverageCost ?? 0);
+            // Use SellingPrice for retail / MSRP valuation (consistent with catalog MSRP column)
+            return totalQty * (asset?.SellingPrice ?? 0);
         }
 
         public async Task<decimal> GetPartProfitMarginAsync(int assetMasterId)
