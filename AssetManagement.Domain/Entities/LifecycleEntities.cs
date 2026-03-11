@@ -101,6 +101,8 @@ namespace AssetManagement.Domain.Entities
         public int RequestedById { get; set; }
         public User RequestedBy { get; set; } = null!;
 
+        public ICollection<AssetUnit> AssetUnits { get; set; } = new List<AssetUnit>();
+
         // Condition images uploaded at the time of transfer
         public ICollection<AssetTransferImage> TransferImages { get; set; } = new List<AssetTransferImage>();
     }
@@ -116,6 +118,9 @@ namespace AssetManagement.Domain.Entities
 
         public int AssetMovementRequestId { get; set; }
         public AssetMovementRequest AssetMovementRequest { get; set; } = null!;
+
+        public int? AssetUnitId { get; set; }
+        public AssetUnit? AssetUnit { get; set; }
 
         [MaxLength(500)]
         public string ImageUrl { get; set; } = string.Empty; // Relative URL, e.g. /uploads/transfer-images/abc.jpg

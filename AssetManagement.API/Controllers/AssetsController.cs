@@ -53,6 +53,13 @@ namespace AssetManagement.API.Controllers
             return Ok(asset);
         }
 
+        [HttpGet("units/{assetMasterId}")]
+        public async Task<IActionResult> GetUnitsByAssetMaster(int assetMasterId)
+        {
+            var units = await _assetService.GetUnitsByAssetMasterAsync(assetMasterId);
+            return Ok(units);
+        }
+
         // POST api/assets/procure/{requestId}
         [HttpPost("procure/{requestId}")]
         public async Task<ActionResult<List<Asset>>> CreateFromProcurement(int requestId, [FromBody] List<AssetCreationDto> assets)

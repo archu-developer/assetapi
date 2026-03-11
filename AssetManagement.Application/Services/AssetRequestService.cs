@@ -265,6 +265,34 @@ namespace AssetManagement.Application.Services
                 };
 
                 await _unitOfWork.Repository<AssetMovementRequest>().AddAsync(movement);
+
+                // Handle Serialized AssetUnits
+                if (fulfillItem.AssetUnitIds != null && fulfillItem.AssetUnitIds.Any())
+                {
+                    var units = await _unitOfWork.Repository<AssetUnit>()
+                        .GetAsync(u => fulfillItem.AssetUnitIds.Contains(u.Id) && u.BranchId == dto.SourceBranchId);
+
+                    foreach (var unit in units)
+                    {
+                        unit.BranchId = request.BranchId;
+                        unit.Status = "Transferred";
+                        movement.AssetUnits.Add(unit);
+                        await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
+
+                        // Sync legacy Asset record if it exists
+                        var legacyAssets = await _unitOfWork.Repository<Asset>()
+                            .GetAsync(la => la.SerialNumber == unit.SerialNumber && la.AssetMasterId == unit.AssetMasterId);
+                        var legacyAsset = legacyAssets.FirstOrDefault();
+                        if (legacyAsset != null)
+                        {
+                            legacyAsset.CurrentLocationId = request.BranchId;
+                            legacyAsset.CurrentLocationType = AssetLocationType.Branch;
+                            legacyAsset.Status = AssetStatus.Transferred;
+                            await _unitOfWork.Repository<Asset>().UpdateAsync(legacyAsset);
+                        }
+                    }
+                }
+
                 await _unitOfWork.CompleteAsync();
 
                 // Dispatch immediately: deduct from source

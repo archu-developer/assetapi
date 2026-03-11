@@ -762,6 +762,9 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<int>("AssetMovementRequestId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("AssetUnitId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Caption")
                         .HasColumnType("TEXT");
 
@@ -798,9 +801,79 @@ namespace AssetManagement.Infrastructure.Migrations
 
                     b.HasIndex("AssetMovementRequestId");
 
+                    b.HasIndex("AssetUnitId");
+
                     b.HasIndex("CompanyId");
 
                     b.ToTable("AssetTransferImages");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetUnit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AssetMasterId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("InsuranceEndDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InsurancePolicyNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("InsuranceStartDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SerialNumber")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("WarrantyEndDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("WarrantyStartDate")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetMasterId");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("CompanyId", "SerialNumber")
+                        .IsUnique();
+
+                    b.ToTable("AssetUnits");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetWarrantyPolicy", b =>
@@ -2348,6 +2421,21 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.ToTable("WarrantyClaims");
                 });
 
+            modelBuilder.Entity("AssetMovementRequestAssetUnit", b =>
+                {
+                    b.Property<int>("AssetMovementRequestId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AssetUnitsId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("AssetMovementRequestId", "AssetUnitsId");
+
+                    b.HasIndex("AssetUnitsId");
+
+                    b.ToTable("AssetMovementRequestAssetUnit");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.ApprovalRule", b =>
                 {
                     b.HasOne("AssetManagement.Domain.Entities.AssetCategory", "Category")
@@ -2639,6 +2727,11 @@ namespace AssetManagement.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("AssetManagement.Domain.Entities.AssetUnit", "AssetUnit")
+                        .WithMany()
+                        .HasForeignKey("AssetUnitId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
                         .WithMany()
                         .HasForeignKey("CompanyId")
@@ -2646,6 +2739,35 @@ namespace AssetManagement.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("AssetMovementRequest");
+
+                    b.Navigation("AssetUnit");
+
+                    b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetUnit", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.AssetMaster", "AssetMaster")
+                        .WithMany()
+                        .HasForeignKey("AssetMasterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AssetMaster");
+
+                    b.Navigation("Branch");
 
                     b.Navigation("Company");
                 });
@@ -3191,6 +3313,21 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("Company");
 
                     b.Navigation("OriginalInvoice");
+                });
+
+            modelBuilder.Entity("AssetMovementRequestAssetUnit", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.AssetMovementRequest", null)
+                        .WithMany()
+                        .HasForeignKey("AssetMovementRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.AssetUnit", null)
+                        .WithMany()
+                        .HasForeignKey("AssetUnitsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Asset", b =>

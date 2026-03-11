@@ -196,6 +196,37 @@ namespace AssetManagement.Application.Services
                 };
 
                 await _unitOfWork.Repository<AssetMovementRequest>().AddAsync(movement);
+
+                // Handle Serialized AssetUnits
+                if (item.AssetUnitIds != null && item.AssetUnitIds.Any())
+                {
+                    var units = await _unitOfWork.Repository<AssetUnit>()
+                        .GetAsync(u => item.AssetUnitIds.Contains(u.Id) && u.BranchId == dto.SourceBranchId);
+                    
+                    if (units.Count != item.AssetUnitIds.Count)
+                        throw new InvalidOperationException($"One or more specific units for asset {item.AssetMasterId} not available at source branch.");
+
+                    foreach (var unit in units)
+                    {
+                        unit.BranchId = dto.TargetBranchId;
+                        unit.Status = "Transferred";
+                        movement.AssetUnits.Add(unit);
+                        await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
+
+                        // Sync legacy Asset record if it exists
+                        var legacyAssets = await _unitOfWork.Repository<Asset>()
+                            .GetAsync(la => la.SerialNumber == unit.SerialNumber && la.AssetMasterId == unit.AssetMasterId);
+                        var legacyAsset = legacyAssets.FirstOrDefault();
+                        if (legacyAsset != null)
+                        {
+                            legacyAsset.CurrentLocationId = dto.TargetBranchId;
+                            legacyAsset.CurrentLocationType = AssetLocationType.Branch;
+                            legacyAsset.Status = AssetStatus.Transferred;
+                            await _unitOfWork.Repository<Asset>().UpdateAsync(legacyAsset);
+                        }
+                    }
+                }
+
                 await _unitOfWork.CompleteAsync();
 
                 // 1. Immediate Move: Decrement Source, Increment Target
@@ -323,6 +354,7 @@ namespace AssetManagement.Application.Services
                 {
                     Id = i.Id,
                     AssetMovementRequestId = i.AssetMovementRequestId,
+                    AssetUnitId = i.AssetUnitId,
                     ImageUrl = i.ImageUrl,
                     Caption = i.Caption,
                     UploadedAt = i.UploadedAt
@@ -350,18 +382,20 @@ namespace AssetManagement.Application.Services
             return result;
         }
 
-        public async Task<List<TransferImageDto>> SaveTransferImagesAsync(int transferId, List<string> imageUrls, int uploadedById)
+        public async Task<List<TransferImageDto>> SaveTransferImagesAsync(int transferId, List<string> imageUrls, int uploadedById, int? assetUnitId = null)
         {
             var transfer = await _unitOfWork.Repository<AssetMovementRequest>().GetByIdAsync(transferId);
             if (transfer == null)
                 throw new InvalidOperationException($"Transfer {transferId} not found.");
 
-            // Enforce max 5 images per transfer
+            // Enforce max 5 images per unit (or per transfer if no unit)
             var existingImages = await _unitOfWork.Repository<AssetTransferImage>()
-                .GetAsync(i => i.AssetMovementRequestId == transferId);
+                .GetAsync(i => i.AssetMovementRequestId == transferId && i.AssetUnitId == assetUnitId);
             int remaining = 5 - existingImages.Count;
             if (remaining <= 0)
-                throw new InvalidOperationException("Maximum of 5 images already uploaded for this transfer.");
+                throw new InvalidOperationException(assetUnitId.HasValue 
+                    ? $"Maximum of 5 images already uploaded for unit {assetUnitId}." 
+                    : "Maximum of 5 images already uploaded for this transfer.");
 
             var toSave = imageUrls.Take(remaining).ToList();
             var saved = new List<AssetTransferImage>();
@@ -372,6 +406,7 @@ namespace AssetManagement.Application.Services
                 {
                     CompanyId = transfer.CompanyId,
                     AssetMovementRequestId = transferId,
+                    AssetUnitId = assetUnitId,
                     ImageUrl = url,
                     UploadedById = uploadedById,
                     UploadedAt = DateTime.UtcNow
@@ -385,6 +420,7 @@ namespace AssetManagement.Application.Services
             {
                 Id = i.Id,
                 AssetMovementRequestId = i.AssetMovementRequestId,
+                AssetUnitId = i.AssetUnitId,
                 ImageUrl = i.ImageUrl,
                 Caption = i.Caption,
                 UploadedAt = i.UploadedAt
@@ -412,9 +448,8 @@ namespace AssetManagement.Application.Services
             var today = DateTime.UtcNow.Date;
 
             // Get assets at Branch locations (i.e., transferred to a branch)
-            var assetsAtBranch = await _unitOfWork.Repository<Asset>()
-                .GetAsync(a => a.CurrentLocationType == AssetLocationType.Branch
-                            && a.InsuranceEndDate != null);
+            var assetsAtBranch = await _unitOfWork.Repository<AssetUnit>()
+                .GetAsync(a => a.InsuranceEndDate != null, false, "AssetMaster,Branch");
 
             // Get all branches – exclude "MainBranch" / "Warehouse" typed ones
             var allBranches = await _unitOfWork.Repository<Branch>().GetAllAsync();
@@ -431,24 +466,21 @@ namespace AssetManagement.Application.Services
             foreach (var asset in assetsAtBranch)
             {
                 // Only include assets that are at a sub-branch (not main warehouse)
-                if (!subBranchIds.Contains(asset.CurrentLocationId)) continue;
+                if (!subBranchIds.Contains(asset.BranchId)) continue;
 
                 var expiryDate = asset.InsuranceEndDate!.Value.Date;
                 var remaining = (expiryDate - today).Days;
 
-                var master = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(asset.AssetMasterId);
-                var branch = allBranches.FirstOrDefault(b => b.Id == asset.CurrentLocationId);
-
                 result.Add(new InsuranceExpiryAlertDto
                 {
                     AssetId = asset.Id,
-                    AssetCode = asset.AssetCode,
+                    AssetCode = $"AST-{asset.Id:D6}", // Fallback since AssetUnit doesn't have AssetCode
                     SerialNumber = asset.SerialNumber,
-                    AssetName = master?.AssetName ?? "Unknown",
-                    SubBranchName = branch?.Name ?? $"Branch #{asset.CurrentLocationId}",
+                    AssetName = asset.AssetMaster?.AssetName ?? "Unknown",
+                    SubBranchName = asset.Branch?.Name ?? $"Branch #{asset.BranchId}",
                     InsuranceEndDate = asset.InsuranceEndDate!.Value,
                     RemainingDays = remaining,
-                    InsuranceProvider = asset.InsuranceProvider ?? "",
+                    InsuranceProvider = "Individual Policy", // Fallback
                     InsurancePolicyNumber = asset.InsurancePolicyNumber
                 });
             }

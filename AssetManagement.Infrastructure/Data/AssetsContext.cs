@@ -52,6 +52,7 @@ namespace AssetManagement.Infrastructure.Data
         
         // Asset Tracking
         public DbSet<Asset> Assets { get; set; }
+        public DbSet<AssetUnit> AssetUnits { get; set; }
         public DbSet<AssetMovement> AssetMovements { get; set; }
         public DbSet<AssetTransferImage> AssetTransferImages { get; set; }
 
@@ -96,6 +97,7 @@ namespace AssetManagement.Infrastructure.Data
             modelBuilder.Entity<AssetAlert>().HasQueryFilter(a => (int?)a.CompanyId == _tenantService.GetCompanyId() && !a.IsDeleted);
             modelBuilder.Entity<InsurancePolicy>().HasQueryFilter(i => (int?)i.CompanyId == _tenantService.GetCompanyId() && !i.IsDeleted);
             modelBuilder.Entity<HandoverDocument>().HasQueryFilter(h => (int?)h.CompanyId == _tenantService.GetCompanyId() && !h.IsDeleted);
+            modelBuilder.Entity<AssetUnit>().HasQueryFilter(u => (_tenantService.GetCompanyId() == null || u.CompanyId == _tenantService.GetCompanyId()) && !u.IsDeleted);
 
             // Asset Request Filters & Config
             modelBuilder.Entity<AssetRequest>().HasQueryFilter(r => (int?)r.CompanyId == _tenantService.GetCompanyId() && !r.IsDeleted);
@@ -286,12 +288,43 @@ namespace AssetManagement.Infrastructure.Data
                 .WithMany(a => a.WarrantyHistories)
                 .HasForeignKey(p => p.AssetId);
 
+            // AssetUnit Configurations
+            modelBuilder.Entity<AssetUnit>()
+                .HasIndex(u => new { u.CompanyId, u.SerialNumber })
+                .IsUnique();
+
+            modelBuilder.Entity<AssetUnit>()
+                .HasOne(u => u.AssetMaster)
+                .WithMany()
+                .HasForeignKey(u => u.AssetMasterId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<AssetUnit>()
+                .HasOne(u => u.Branch)
+                .WithMany()
+                .HasForeignKey(u => u.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             // AssetTransferImage → AssetMovementRequest
             modelBuilder.Entity<AssetTransferImage>()
                 .HasOne(i => i.AssetMovementRequest)
                 .WithMany(m => m.TransferImages)
                 .HasForeignKey(i => i.AssetMovementRequestId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<AssetTransferImage>()
+                .HasOne(i => i.AssetUnit)
+                .WithMany()
+                .HasForeignKey(i => i.AssetUnitId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<AssetMovementRequest>()
+                .HasMany(m => m.AssetUnits)
+                .WithMany(); // Many-to-many through a join table for simplicity of current tracking? 
+                             // Wait, requirement says "Transfers must move specific AssetUnit records".
+                             // So a movement request can involve multiple units.
+                             // EF will create a join table for AssetMovementRequestAssetUnit.
         }
     }
 }

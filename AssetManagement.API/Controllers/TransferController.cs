@@ -68,7 +68,7 @@ namespace AssetManagement.API.Controllers
 
         [HttpPost("{id}/images")]
         [Consumes("multipart/form-data")]
-        public async Task<IActionResult> UploadImages(int id, [FromForm] IFormFileCollection files)
+        public async Task<IActionResult> UploadImages(int id, [FromForm] IFormFileCollection files, [FromQuery] int? assetUnitId = null)
         {
             EnsureGlobalScope();
             var userId = GetCurrentUserId();
@@ -100,7 +100,7 @@ namespace AssetManagement.API.Controllers
 
             try
             {
-                var imageDtos = await _movementService.SaveTransferImagesAsync(id, savedUrls, userId);
+                var imageDtos = await _movementService.SaveTransferImagesAsync(id, savedUrls, userId, assetUnitId);
                 return Ok(new { message = $"{imageDtos.Count} image(s) uploaded.", images = imageDtos });
             }
             catch (InvalidOperationException ex)

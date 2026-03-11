@@ -276,10 +276,26 @@ namespace AssetManagement.Application.Services
                     ActionType = AssetMovementAction.Procured,
                     ReferenceType = "ProcurementRequest",
                     ReferenceId = procurementRequestId,
-                    Remarks = $"Received via Procurement #{procurement.RequestNumber}",
-                    CreatedById = receivedById
+                    Remarks = $"Received via Procurement #{procurement.RequestNumber}"
                 };
                 await _unitOfWork.Repository<AssetMovement>().AddAsync(movement);
+
+                // Create AssetUnit record
+                var unit = new AssetUnit
+                {
+                    CompanyId = companyId,
+                    AssetMasterId = assetMaster!.Id,
+                    SerialNumber = dto.SerialNumber,
+                    BranchId = targetBranchId,
+                    InsurancePolicyNumber = dto.InsurancePolicyNumber,
+                    InsuranceStartDate = dto.InsuranceStartDate,
+                    InsuranceEndDate = dto.InsuranceEndDate,
+                    WarrantyStartDate = dto.WarrantyStartDate,
+                    WarrantyEndDate = dto.WarrantyEndDate,
+                    Status = "Available",
+                    CreatedAt = DateTime.UtcNow
+                };
+                await _unitOfWork.Repository<AssetUnit>().AddAsync(unit);
             }
 
             // Update Procurement Status
@@ -469,6 +485,13 @@ namespace AssetManagement.Application.Services
             await _unitOfWork.CompleteAsync();
 
             return asset;
+        }
+
+        public async Task<List<AssetUnit>> GetUnitsByAssetMasterAsync(int assetMasterId)
+        {
+            var units = await _unitOfWork.Repository<AssetUnit>()
+                .GetAsync(u => u.AssetMasterId == assetMasterId);
+            return units.ToList();
         }
     }
 }

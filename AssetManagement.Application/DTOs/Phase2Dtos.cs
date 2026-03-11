@@ -87,6 +87,7 @@ namespace AssetManagement.Application.DTOs
     {
         public int ItemId { get; set; }
         public int Quantity { get; set; }
+        public List<int>? AssetUnitIds { get; set; }
     }
 
     public class AssetRequestDto
@@ -133,6 +134,7 @@ namespace AssetManagement.Application.DTOs
     {
         public int AssetMasterId { get; set; }
         public int Quantity { get; set; }
+        public List<int>? AssetUnitIds { get; set; }
     }
 
     public class TransferDto
@@ -158,6 +160,7 @@ namespace AssetManagement.Application.DTOs
     {
         public int Id { get; set; }
         public int AssetMovementRequestId { get; set; }
+        public int? AssetUnitId { get; set; }
         public string ImageUrl { get; set; } = string.Empty;
         public string? Caption { get; set; }
         public DateTime UploadedAt { get; set; }

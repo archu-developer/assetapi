@@ -280,12 +280,27 @@ namespace AssetManagement.Application.Services
                 DeltaQuantity = request.Quantity,
                 Type = TransactionType.Purchase,
                 TransactionDate = DateTime.UtcNow,
-                Remarks = $"Auto-update from Delivery: {grnNumber} (REQ: {request.RequestNumber ?? request.Id.ToString()})",
+                Remarks = $"Auto-update from Delivery: {grnNumber} (REQ: {request.RequestNumber ?? request.Id.ToString()})Detailed Serialized units created.",
                 UnitCost = assetMaster.WeightedAverageCost,
                 UnitPrice = 0,
                 CreatedById = request.RequestedById
             };
             await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
+
+            // 4. Create Individual AssetUnits
+            for (int i = 1; i <= request.Quantity; i++)
+            {
+                var unit = new AssetUnit
+                {
+                    CompanyId = companyId,
+                    AssetMasterId = assetMaster.Id,
+                    SerialNumber = $"{assetMaster.AssetName.Replace(" ", "-")}-{Guid.NewGuid().ToString().Substring(0, 4).ToUpper()}-{i:D3}",
+                    BranchId = targetBranchId,
+                    Status = "Available",
+                    CreatedAt = DateTime.UtcNow
+                };
+                await _unitOfWork.Repository<AssetUnit>().AddAsync(unit);
+            }
         }
 
         public async Task<bool> RecordGRNAsync(int requestId, string grnNumber)
