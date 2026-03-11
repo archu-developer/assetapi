@@ -490,7 +490,7 @@ namespace AssetManagement.Application.Services
         public async Task<List<AssetUnit>> GetUnitsByAssetMasterAsync(int assetMasterId)
         {
             var units = await _unitOfWork.Repository<AssetUnit>()
-                .GetAsync(u => u.AssetMasterId == assetMasterId);
+                .GetAsync(u => u.AssetMasterId == assetMasterId, false, "TransferImages");
             return units.ToList();
         }
     }

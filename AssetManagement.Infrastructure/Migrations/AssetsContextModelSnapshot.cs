@@ -765,6 +765,9 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<int?>("AssetUnitId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("AssetUnitId1")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Caption")
                         .HasColumnType("TEXT");
 
@@ -802,6 +805,8 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("AssetMovementRequestId");
 
                     b.HasIndex("AssetUnitId");
+
+                    b.HasIndex("AssetUnitId1");
 
                     b.HasIndex("CompanyId");
 
@@ -2732,6 +2737,10 @@ namespace AssetManagement.Infrastructure.Migrations
                         .HasForeignKey("AssetUnitId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("AssetManagement.Domain.Entities.AssetUnit", null)
+                        .WithMany("TransferImages")
+                        .HasForeignKey("AssetUnitId1");
+
                     b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
                         .WithMany()
                         .HasForeignKey("CompanyId")
@@ -3357,6 +3366,11 @@ namespace AssetManagement.Infrastructure.Migrations
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetRequest", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetUnit", b =>
+                {
+                    b.Navigation("TransferImages");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Branch", b =>

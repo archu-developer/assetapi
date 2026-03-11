@@ -32,5 +32,8 @@ namespace AssetManagement.Domain.Entities
         public string Status { get; set; } = "Available"; // Available / Transferred / Maintenance
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        // Navigations
+        public ICollection<AssetTransferImage> TransferImages { get; set; } = new List<AssetTransferImage>();
     }
 }

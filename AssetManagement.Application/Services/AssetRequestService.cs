@@ -437,6 +437,22 @@ namespace AssetManagement.Application.Services
             foreach (var item in items)
             {
                 var asset = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(item.AssetMasterId);
+                
+                // Lookup movement and its transfer images
+                var movements = await _unitOfWork.Repository<AssetMovementRequest>()
+                    .GetAsync(m => m.AssetRequestItemId == item.Id, false, "TransferImages");
+                var movement = movements.FirstOrDefault();
+
+                var imageDtos = movement?.TransferImages?.Select(i => new TransferImageDto
+                {
+                    Id = i.Id,
+                    AssetMovementRequestId = i.AssetMovementRequestId,
+                    AssetUnitId = i.AssetUnitId,
+                    ImageUrl = i.ImageUrl,
+                    Caption = i.Caption,
+                    UploadedAt = i.UploadedAt
+                }).ToList() ?? new List<TransferImageDto>();
+
                 itemDtos.Add(new AssetRequestItemDto
                 {
                     Id = item.Id,
@@ -447,7 +463,8 @@ namespace AssetManagement.Application.Services
                     ApprovedQuantity = item.ApprovedQuantity,
                     FulfilledQuantity = item.FulfilledQuantity,
                     ItemStatus = item.ItemStatus,
-                    AdminRemarks = item.AdminRemarks
+                    AdminRemarks = item.AdminRemarks,
+                    TransferImages = imageDtos
                 });
             }
 
