@@ -109,12 +109,13 @@ namespace AssetManagement.Application.Services
                 .Take(5)
                 .ToList();
 
-            // 3. Sales Stats - Fetch Paid Invoices
-            var paidInvoices = await _unitOfWork.Repository<SalesInvoice>()
-                .GetAsync(i => i.Status == InvoiceStatus.Paid, includeProperties: "LineItems");
-
-            var totalRevenue = paidInvoices.Sum(i => i.TotalAmount);
-            var totalUnitsSold = paidInvoices.SelectMany(i => i.LineItems).Sum(item => item.Quantity);
+            // 3. Operational Stats - Fetch Transferred Units
+            var stockTransactions = await _unitOfWork.Repository<StockTransaction>()
+                .GetAsync(t => t.Type == TransactionType.TransferOut);
+            
+            // In earlier times there was a revenue calculation here, we can keep it as 0 since sales aren't active
+            var totalRevenue = 0M; 
+            var totalUnitsTransferred = stockTransactions.Sum(t => Math.Abs(t.Quantity));
 
             // 4. Revenue Chart (Last 7 Days)
             var endDate = DateTime.UtcNow.Date;
@@ -123,11 +124,7 @@ namespace AssetManagement.Application.Services
             var chartPoints = new List<object>();
             for (var day = startDate; day <= endDate; day = day.AddDays(1))
             {
-                var revenue = paidInvoices
-                    .Where(i => i.InvoiceDate.Date == day)
-                    .Sum(i => i.TotalAmount);
-                
-                chartPoints.Add(new { Date = day.ToString("MMM dd"), Revenue = revenue });
+                chartPoints.Add(new { Date = day.ToString("MMM dd"), Revenue = 0M });
             }
 
             decimal avgCost = totalQty > 0 ? assets.Where(p => assets.Any(asset => stocks.Any(s => s.AssetMasterId == asset.Id))).Average(p => p.WeightedAverageCost) : 0;
@@ -147,7 +144,7 @@ namespace AssetManagement.Application.Services
                 TotalUnitsInStock = totalQty,
                 NetworkValuation = totalValuation, // totalCapitalEngaged
                 TotalRevenue = totalRevenue,
-                TotalUnitsSold = totalUnitsSold,
+                TotalUnitsTransferred = totalUnitsTransferred,
                 RevenueChart = chartPoints,
                 AvgWeightedCost = totalUnitAvgCost,
                 TopAssets = topAssets,

@@ -447,6 +447,10 @@ namespace AssetManagement.Application.Services
         {
             var today = DateTime.UtcNow.Date;
 
+            // Get access scope
+            var userScope = _tenantService.GetUserScope();
+            var targetId = _tenantService.GetScopeTargetId();
+
             // Get assets at Branch locations (i.e., transferred to a branch)
             var assetsAtBranch = await _unitOfWork.Repository<AssetUnit>()
                 .GetAsync(a => a.InsuranceEndDate != null, false, "AssetMaster,Branch");
@@ -461,11 +465,17 @@ namespace AssetManagement.Application.Services
                 .Select(b => b.Id)
                 .ToHashSet();
 
+            // If user is restricting access to a specific branch, apply this filter.
+            if (userScope == "BRANCH" && targetId.HasValue)
+            {
+                subBranchIds.IntersectWith(new[] { targetId.Value });
+            }
+
             var result = new List<InsuranceExpiryAlertDto>();
 
             foreach (var asset in assetsAtBranch)
             {
-                // Only include assets that are at a sub-branch (not main warehouse)
+                // Only include assets that are at an allowed sub-branch (not main warehouse, intersecting with scope)
                 if (!subBranchIds.Contains(asset.BranchId)) continue;
 
                 var expiryDate = asset.InsuranceEndDate!.Value.Date;
