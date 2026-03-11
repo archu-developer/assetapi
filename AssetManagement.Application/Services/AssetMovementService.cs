@@ -198,12 +198,35 @@ namespace AssetManagement.Application.Services
                 await _unitOfWork.Repository<AssetMovementRequest>().AddAsync(movement);
                 await _unitOfWork.CompleteAsync();
 
-                // Auto-dispatch
+                // 1. Immediate Move: Decrement Source, Increment Target
                 sourceStock.AvailableQuantity -= item.Quantity;
-                sourceStock.ReservedQuantity += item.Quantity;
                 await _unitOfWork.Repository<BranchStock>().UpdateAsync(sourceStock);
 
+                var targetStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.AssetMasterId == item.AssetMasterId && s.BranchId == dto.TargetBranchId);
+                var targetStock = targetStocks.FirstOrDefault();
+
+                if (targetStock == null)
+                {
+                    targetStock = new BranchStock
+                    {
+                        CompanyId = companyId,
+                        AssetMasterId = item.AssetMasterId,
+                        BranchId = dto.TargetBranchId,
+                        AvailableQuantity = item.Quantity,
+                        MinimumStockLevel = 5,
+                        RowVersion = new byte[0]
+                    };
+                    await _unitOfWork.Repository<BranchStock>().AddAsync(targetStock);
+                }
+                else
+                {
+                    targetStock.AvailableQuantity += item.Quantity;
+                    await _unitOfWork.Repository<BranchStock>().UpdateAsync(targetStock);
+                }
+
                 var asset = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(item.AssetMasterId);
+                
+                // 2. Audit Source Out
                 await _unitOfWork.Repository<StockTransaction>().AddAsync(new StockTransaction
                 {
                     CompanyId = companyId,
@@ -219,8 +242,26 @@ namespace AssetManagement.Application.Services
                     CreatedById = adminUserId
                 });
 
-                movement.Status = "DISPATCHED";
+                // 3. Audit Target In
+                await _unitOfWork.Repository<StockTransaction>().AddAsync(new StockTransaction
+                {
+                    CompanyId = companyId,
+                    BranchId = dto.TargetBranchId,
+                    AssetMasterId = item.AssetMasterId,
+                    Quantity = item.Quantity,
+                    DeltaQuantity = item.Quantity,
+                    Type = TransactionType.TransferIn,
+                    TransactionDate = DateTime.UtcNow,
+                    Remarks = $"Received from admin allocation from Branch {dto.SourceBranchId} (Mov: {movement.Id})",
+                    UnitCost = asset?.WeightedAverageCost ?? 0,
+                    UnitPrice = 0,
+                    CreatedById = adminUserId
+                });
+
+                // 4. Set Status to RECEIVED immediately
+                movement.Status = "RECEIVED";
                 movement.DispatchDate = DateTime.UtcNow;
+                movement.ReceivedDate = DateTime.UtcNow;
                 await _unitOfWork.Repository<AssetMovementRequest>().UpdateAsync(movement);
                 await _unitOfWork.CompleteAsync();
 
