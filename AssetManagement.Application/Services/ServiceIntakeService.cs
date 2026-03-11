@@ -270,6 +270,32 @@ namespace AssetManagement.Application.Services
                     CreatedById = adminUserId
                 });
 
+                // Handle Serialized AssetUnits for Replacement
+                if (replaceItem.AssetUnitIds != null && replaceItem.AssetUnitIds.Any())
+                {
+                    var units = await _unitOfWork.Repository<AssetUnit>()
+                        .GetAsync(u => replaceItem.AssetUnitIds.Contains(u.Id) && u.BranchId == dto.SourceBranchId);
+
+                    foreach (var unit in units)
+                    {
+                        unit.BranchId = intake.BranchId;
+                        unit.Status = "Transferred"; // Mark as transferred during replacement dispatch
+                        await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
+
+                        // Sync legacy Asset record
+                        var legacyAssets = await _unitOfWork.Repository<Asset>()
+                            .GetAsync(la => la.SerialNumber == unit.SerialNumber && la.AssetMasterId == unit.AssetMasterId);
+                        var legacyAsset = legacyAssets.FirstOrDefault();
+                        if (legacyAsset != null)
+                        {
+                            legacyAsset.CurrentLocationId = intake.BranchId;
+                            legacyAsset.CurrentLocationType = AssetLocationType.Branch;
+                            legacyAsset.Status = AssetStatus.Transferred;
+                            await _unitOfWork.Repository<Asset>().UpdateAsync(legacyAsset);
+                        }
+                    }
+                }
+
                 // 2. Add replacement stock to target (reporting) branch
                 var targetStocks = await _unitOfWork.Repository<BranchStock>()
                     .GetAsync(s => s.AssetMasterId == item.AssetMasterId && s.BranchId == intake.BranchId);
@@ -401,7 +427,8 @@ namespace AssetManagement.Application.Services
                     InspectionNotes = item.InspectionNotes,
                     WarrantyCovered = item.WarrantyCovered,
                     InsuranceCovered = item.InsuranceCovered,
-                    AdminRemarks = item.AdminRemarks
+                    AdminRemarks = item.AdminRemarks,
+                    TransferImages = await GetFirstShareImages(intake.BranchId, item.AssetMasterId)
                 });
             }
 
@@ -412,6 +439,7 @@ namespace AssetManagement.Application.Services
                 BranchId = intake.BranchId,
                 BranchName = branch?.Name ?? "",
                 ReportedByName = reportedBy?.Username ?? "",
+                ReportedByEmail = reportedBy?.Email ?? "",
                 Status = intake.Status,
                 Priority = intake.Priority,
                 Notes = intake.Notes,
@@ -421,6 +449,24 @@ namespace AssetManagement.Application.Services
                 CreatedAt = intake.CreatedAt,
                 Items = itemDtos
             };
+        }
+
+        private async Task<List<TransferImageDto>> GetFirstShareImages(int branchId, int assetMasterId)
+        {
+            // Find transfers of this asset master to this branch
+            var movements = await _unitOfWork.Repository<AssetMovementRequest>()
+                .GetAsync(m => m.TargetBranchId == branchId && m.AssetMasterId == assetMasterId, false, "TransferImages");
+            
+            // Collect all images from the movements (usually just one movement per branch stock share)
+            return movements.SelectMany(m => m.TransferImages).Select(i => new TransferImageDto
+            {
+                Id = i.Id,
+                AssetMovementRequestId = i.AssetMovementRequestId,
+                AssetUnitId = i.AssetUnitId,
+                ImageUrl = i.ImageUrl,
+                Caption = i.Caption,
+                UploadedAt = i.UploadedAt
+            }).ToList();
         }
     }
 }

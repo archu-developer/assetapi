@@ -344,6 +344,17 @@ namespace AssetManagement.Application.Services
 
                 await _unitOfWork.Repository<Asset>().UpdateAsync(asset);
 
+                // Sync AssetUnit
+                var units = await _unitOfWork.Repository<AssetUnit>()
+                    .GetAsync(u => u.SerialNumber == asset.SerialNumber && u.AssetMasterId == asset.AssetMasterId);
+                var unit = units.FirstOrDefault();
+                if (unit != null)
+                {
+                    unit.BranchId = transferDto.ToLocationId;
+                    unit.Status = "Transferred";
+                    await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
+                }
+
                 var movement = new AssetMovement
                 {
                     CompanyId = companyId,
@@ -482,16 +493,33 @@ namespace AssetManagement.Application.Services
             asset.InsuranceEndDate = dto.InsuranceEndDate;
 
             await _unitOfWork.Repository<Asset>().UpdateAsync(asset);
+
+            // Sync AssetUnit
+            var units = await _unitOfWork.Repository<AssetUnit>()
+                .GetAsync(u => u.SerialNumber == asset.SerialNumber && u.AssetMasterId == asset.AssetMasterId);
+            var unit = units.FirstOrDefault();
+            if (unit != null)
+            {
+                unit.InsurancePolicyNumber = dto.InsurancePolicyNumber;
+                unit.InsuranceStartDate = dto.InsuranceStartDate;
+                unit.InsuranceEndDate = dto.InsuranceEndDate;
+                unit.WarrantyStartDate = dto.WarrantyStartDate;
+                unit.WarrantyEndDate = dto.WarrantyEndDate;
+                await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
+            }
+
             await _unitOfWork.CompleteAsync();
 
             return asset;
         }
 
-        public async Task<List<AssetUnit>> GetUnitsByAssetMasterAsync(int assetMasterId)
+        public async Task<List<Asset>> GetUnitsByAssetMasterAsync(int assetMasterId)
         {
-            var units = await _unitOfWork.Repository<AssetUnit>()
-                .GetAsync(u => u.AssetMasterId == assetMasterId, false, "TransferImages");
-            return units.ToList();
+            // We return Asset objects instead of AssetUnit because Asset contains the full 
+            // insurance and warranty history required by the Branch details view.
+            var assets = await _unitOfWork.Repository<Asset>()
+                .GetAsync(a => a.AssetMasterId == assetMasterId, false, "InsuranceHistories,WarrantyHistories");
+            return assets.ToList();
         }
     }
 }

@@ -233,6 +233,7 @@ namespace AssetManagement.Application.DTOs
     {
         public int ItemId { get; set; }
         public int Quantity { get; set; }
+        public List<int>? AssetUnitIds { get; set; }
     }
 
     public class ServiceIntakeDto
@@ -247,6 +248,7 @@ namespace AssetManagement.Application.DTOs
         public string? Notes { get; set; }
         public string? ReviewRemarks { get; set; }
         public string? ReviewedByName { get; set; }
+        public string? ReportedByEmail { get; set; }
         public DateTime? ReviewedAt { get; set; }
         public DateTime CreatedAt { get; set; }
         public List<ServiceIntakeItemDto> Items { get; set; } = new();
@@ -268,5 +270,6 @@ namespace AssetManagement.Application.DTOs
         public bool? WarrantyCovered { get; set; }
         public bool? InsuranceCovered { get; set; }
         public string? AdminRemarks { get; set; }
+        public List<TransferImageDto> TransferImages { get; set; } = new();
     }
 }
