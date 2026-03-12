@@ -8,6 +8,8 @@ namespace AssetManagement.Application.Interfaces
     {
         Task<RentalAgreementDto> CreateRentalAsync(CreateRentalAgreementDto dto, int adminUserId);
         Task<RentalAgreementDto?> ReturnRentalAsync(int rentalId, ReturnRentalDto dto, int adminUserId);
+        Task<RentalAgreementDto?> RequestReturnAsync(int rentalId, RequestReturnDto dto, int branchUserId);
+        Task<List<TransferImageDto>> SaveReturnImagesAsync(int rentalId, List<string> imageUrls, int uploadedById);
         Task<IEnumerable<RentalAgreementDto>> GetAllRentalsAsync(string? status = null);
         Task<IEnumerable<RentalAgreementDto>> GetBranchRentalsAsync(int branchId);
         Task<RentalAgreementDto?> GetRentalByIdAsync(int rentalId);

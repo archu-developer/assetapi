@@ -97,6 +97,9 @@ namespace AssetManagement.Application.DTOs
         public int RemainingDays { get; set; }
         public string? InspectionNotes { get; set; }
         public DateTime? ReturnedAt { get; set; }
+        public DateTime? ReturnRequestedAt { get; set; }
+        public string? ReturnRequestNotes { get; set; }
+        public List<TransferImageDto> ReturnImages { get; set; } = new();
         public DateTime CreatedAt { get; set; }
     }
 
@@ -113,6 +116,11 @@ namespace AssetManagement.Application.DTOs
     {
         public string? InspectionNotes { get; set; }
         public decimal PenaltyAmount { get; set; }
+    }
+
+    public class RequestReturnDto
+    {
+        public string? ReturnRequestNotes { get; set; }
     }
 
     // ── EMI DTOs ──

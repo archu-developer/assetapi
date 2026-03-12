@@ -141,6 +141,58 @@ namespace AssetManagement.Application.Services
             return await MapToDto(rental);
         }
 
+        public async Task<RentalAgreementDto?> RequestReturnAsync(int rentalId, RequestReturnDto dto, int branchUserId)
+        {
+            var rental = await _unitOfWork.Repository<RentalAgreement>().GetByIdAsync(rentalId);
+            if (rental == null) return null;
+            if (rental.Status != "Active")
+                throw new InvalidOperationException("Only active rentals can be submitted for return.");
+
+            rental.Status = "PendingReturn";
+            rental.ReturnRequestedAt = DateTime.UtcNow;
+            rental.ReturnRequestNotes = dto.ReturnRequestNotes;
+            rental.ReturnRequestedById = branchUserId;
+            await _unitOfWork.Repository<RentalAgreement>().UpdateAsync(rental);
+            await _unitOfWork.CompleteAsync();
+
+            await _lifecycleService.LogEventAsync(rental.AssetUnitId, "ReturnRequested",
+                $"Branch requested return. Notes: {dto.ReturnRequestNotes}",
+                rental.BranchId, branchUserId);
+
+            return await MapToDto(rental);
+        }
+
+        public async Task<List<TransferImageDto>> SaveReturnImagesAsync(int rentalId, List<string> imageUrls, int uploadedById)
+        {
+            var rental = await _unitOfWork.Repository<RentalAgreement>().GetByIdAsync(rentalId);
+            if (rental == null) throw new InvalidOperationException("Rental not found.");
+
+            var companyId = _tenantService.GetCompanyId() ?? 1;
+            var images = new List<AssetTransferImage>();
+            foreach (var url in imageUrls)
+            {
+                var img = new AssetTransferImage
+                {
+                    CompanyId = companyId,
+                    RentalAgreementId = rentalId,
+                    ImageUrl = url,
+                    UploadedById = uploadedById,
+                    UploadedAt = DateTime.UtcNow
+                };
+                await _unitOfWork.Repository<AssetTransferImage>().AddAsync(img);
+                images.Add(img);
+            }
+            await _unitOfWork.CompleteAsync();
+
+            return images.Select(i => new TransferImageDto
+            {
+                Id = i.Id,
+                ImageUrl = i.ImageUrl,
+                Caption = i.Caption,
+                UploadedAt = i.UploadedAt
+            }).ToList();
+        }
+
         public async Task<IEnumerable<RentalAgreementDto>> GetAllRentalsAsync(string? status = null)
         {
             var rentals = string.IsNullOrEmpty(status)
@@ -188,6 +240,9 @@ namespace AssetManagement.Application.Services
             var branch = await _unitOfWork.Repository<Branch>().GetByIdAsync(rental.BranchId);
             var today = DateTime.UtcNow.Date;
 
+            var returnImages = await _unitOfWork.Repository<AssetTransferImage>()
+                .GetAsync(i => i.RentalAgreementId == rental.Id);
+
             return new RentalAgreementDto
             {
                 Id = rental.Id,
@@ -204,6 +259,15 @@ namespace AssetManagement.Application.Services
                 RemainingDays = (rental.RentalEndDate.Date - today).Days,
                 InspectionNotes = rental.InspectionNotes,
                 ReturnedAt = rental.ReturnedAt,
+                ReturnRequestedAt = rental.ReturnRequestedAt,
+                ReturnRequestNotes = rental.ReturnRequestNotes,
+                ReturnImages = returnImages.Select(i => new TransferImageDto
+                {
+                    Id = i.Id,
+                    ImageUrl = i.ImageUrl,
+                    Caption = i.Caption,
+                    UploadedAt = i.UploadedAt
+                }).ToList(),
                 CreatedAt = rental.CreatedAt
             };
         }

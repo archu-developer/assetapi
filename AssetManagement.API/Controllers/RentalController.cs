@@ -1,9 +1,14 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Interfaces;
 using AssetManagement.Domain.Interfaces;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AssetManagement.API.Controllers
@@ -16,12 +21,14 @@ namespace AssetManagement.API.Controllers
         private readonly IRentalService _rentalService;
         private readonly INotificationService _notificationService;
         private readonly ITenantService _tenantService;
+        private readonly IWebHostEnvironment _env;
 
-        public RentalController(IRentalService rentalService, INotificationService notificationService, ITenantService tenantService)
+        public RentalController(IRentalService rentalService, INotificationService notificationService, ITenantService tenantService, IWebHostEnvironment env)
         {
             _rentalService = rentalService;
             _notificationService = notificationService;
             _tenantService = tenantService;
+            _env = env;
         }
 
         [HttpPost]
@@ -55,6 +62,52 @@ namespace AssetManagement.API.Controllers
             {
                 return BadRequest(new { message = ex.Message });
             }
+        }
+
+        [HttpPost("{id}/request-return")]
+        public async Task<IActionResult> RequestReturn(int id, [FromBody] RequestReturnDto dto)
+        {
+            var userId = GetCurrentUserId();
+            try
+            {
+                var result = await _rentalService.RequestReturnAsync(id, dto, userId);
+                if (result == null) return NotFound();
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpPost("{id}/return-images")]
+        public async Task<IActionResult> UploadReturnImages(int id, [FromForm] List<IFormFile> files)
+        {
+            if (files == null || files.Count == 0)
+                return BadRequest(new { message = "No files provided." });
+            if (files.Count > 5)
+                return BadRequest(new { message = "Maximum 5 images allowed." });
+
+            var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp", ".gif" };
+            var uploadFolder = Path.Combine(_env.WebRootPath ?? "wwwroot", "uploads", "transfer-images");
+            Directory.CreateDirectory(uploadFolder);
+
+            var savedUrls = new List<string>();
+            foreach (var file in files)
+            {
+                var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+                if (!allowedExtensions.Contains(ext))
+                    return BadRequest(new { message = $"File type {ext} not allowed." });
+                var fileName = $"{Guid.NewGuid()}{ext}";
+                var filePath = Path.Combine(uploadFolder, fileName);
+                using var stream = System.IO.File.Create(filePath);
+                await file.CopyToAsync(stream);
+                savedUrls.Add($"/uploads/transfer-images/{fileName}");
+            }
+
+            var userId = GetCurrentUserId();
+            var images = await _rentalService.SaveReturnImagesAsync(id, savedUrls, userId);
+            return Ok(new { message = $"{images.Count} image(s) uploaded.", images });
         }
 
         [HttpGet]

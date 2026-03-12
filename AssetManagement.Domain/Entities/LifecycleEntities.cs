@@ -122,6 +122,9 @@ namespace AssetManagement.Domain.Entities
         public int? AssetUnitId { get; set; }
         public AssetUnit? AssetUnit { get; set; }
 
+        public int? RentalAgreementId { get; set; }
+        public RentalAgreement? RentalAgreement { get; set; }
+
         [MaxLength(500)]
         public string ImageUrl { get; set; } = string.Empty; // Relative URL, e.g. /uploads/transfer-images/abc.jpg
 

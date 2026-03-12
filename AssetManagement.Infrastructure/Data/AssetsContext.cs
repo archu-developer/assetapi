@@ -328,6 +328,13 @@ namespace AssetManagement.Infrastructure.Data
                 .IsRequired(false)
                 .OnDelete(DeleteBehavior.SetNull);
 
+            modelBuilder.Entity<AssetTransferImage>()
+                .HasOne(i => i.RentalAgreement)
+                .WithMany(r => r.ReturnImages)
+                .HasForeignKey(i => i.RentalAgreementId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.SetNull);
+
             modelBuilder.Entity<AssetMovementRequest>()
                 .HasMany(m => m.AssetUnits)
                 .WithMany(); // Many-to-many through a join table for simplicity of current tracking?

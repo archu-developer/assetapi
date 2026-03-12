@@ -845,6 +845,9 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<string>("LastModifiedBy")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("RentalAgreementId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("UploadedAt")
                         .HasColumnType("TEXT");
 
@@ -858,6 +861,8 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("AssetUnitId");
 
                     b.HasIndex("CompanyId");
+
+                    b.HasIndex("RentalAgreementId");
 
                     b.ToTable("AssetTransferImages");
                 });
@@ -1924,6 +1929,15 @@ namespace AssetManagement.Infrastructure.Migrations
 
                     b.Property<DateTime>("RentalStartDate")
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("ReturnRequestNotes")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ReturnRequestedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ReturnRequestedById")
+                        .HasColumnType("INTEGER");
 
                     b.Property<DateTime?>("ReturnedAt")
                         .HasColumnType("TEXT");
@@ -3164,11 +3178,18 @@ namespace AssetManagement.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("AssetManagement.Domain.Entities.RentalAgreement", "RentalAgreement")
+                        .WithMany("ReturnImages")
+                        .HasForeignKey("RentalAgreementId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("AssetMovementRequest");
 
                     b.Navigation("AssetUnit");
 
                     b.Navigation("Company");
+
+                    b.Navigation("RentalAgreement");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetUnit", b =>
@@ -3998,6 +4019,11 @@ namespace AssetManagement.Infrastructure.Migrations
             modelBuilder.Entity("AssetManagement.Domain.Entities.Region", b =>
                 {
                     b.Navigation("Districts");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.RentalAgreement", b =>
+                {
+                    b.Navigation("ReturnImages");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Role", b =>

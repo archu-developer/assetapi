@@ -27,5 +27,12 @@ namespace AssetManagement.Domain.Entities
         public string? InspectionNotes { get; set; }
         public DateTime? ReturnedAt { get; set; }
         public int? InspectedById { get; set; }
+
+        // Branch return request fields
+        public DateTime? ReturnRequestedAt { get; set; }
+        public string? ReturnRequestNotes { get; set; }
+        public int? ReturnRequestedById { get; set; }
+
+        public ICollection<AssetTransferImage> ReturnImages { get; set; } = new List<AssetTransferImage>();
     }
 }
