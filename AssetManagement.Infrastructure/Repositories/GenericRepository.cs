@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
@@ -12,9 +12,9 @@ namespace AssetManagement.Infrastructure.Repositories
 {
     public class GenericRepository<T> : IGenericRepository<T> where T : BaseEntity
     {
-        protected readonly SparePartsContext _context;
+        protected readonly AssetsContext _context;
 
-        public GenericRepository(SparePartsContext context)
+        public GenericRepository(AssetsContext context)
         {
             _context = context;
         }

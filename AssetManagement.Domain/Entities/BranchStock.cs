@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace AssetManagement.Domain.Entities
@@ -9,8 +9,8 @@ namespace AssetManagement.Domain.Entities
         public int CompanyId { get; set; }
         public Company? Company { get; set; }
 
-        public int PartMasterId { get; set; }
-        public PartMaster? PartMaster { get; set; }
+        public int AssetMasterId { get; set; }
+        public AssetMaster? AssetMaster { get; set; }
 
         public int BranchId { get; set; }
         public Branch? Branch { get; set; }

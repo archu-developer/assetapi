@@ -36,8 +36,8 @@ namespace AssetManagement.Domain.Entities
         [MaxLength(50)]
         public string AssetCode { get; set; } = string.Empty; // Human Friendly ID, e.g., BJ-CHN-LAP-000234
 
-        public int PartMasterId { get; set; }
-        public PartMaster PartMaster { get; set; } = null!;
+        public int AssetMasterId { get; set; }
+        public AssetMaster AssetMaster { get; set; } = null!;
 
         [Required]
         [MaxLength(100)]
@@ -74,5 +74,7 @@ namespace AssetManagement.Domain.Entities
 
         // Navigations
         public ICollection<AssetMovement> Movements { get; set; } = new List<AssetMovement>();
+        public ICollection<AssetInsurancePolicy> InsuranceHistories { get; set; } = new List<AssetInsurancePolicy>();
+        public ICollection<AssetWarrantyPolicy> WarrantyHistories { get; set; } = new List<AssetWarrantyPolicy>();
     }
 }

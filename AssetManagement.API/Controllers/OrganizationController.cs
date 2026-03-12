@@ -1,4 +1,4 @@
-using System.Threading.Tasks;
+﻿using System.Threading.Tasks;
 using AssetManagement.Application.Interfaces;
 using AssetManagement.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -246,10 +246,10 @@ namespace AssetManagement.API.Controllers
             foreach (var user in users.Where(u => u.BranchId == branchId))
                 await _unitOfWork.Repository<User>().DeleteAsync(user);
 
-            // Delete spare part requests linked to this branch (Restrict FK)
-            var requests = await _unitOfWork.Repository<SparePartRequest>().GetAllAsync();
+            // Delete spare asset requests linked to this branch (Restrict FK)
+            var requests = await _unitOfWork.Repository<AssetRequest>().GetAllAsync();
             foreach (var req in requests.Where(r => r.BranchId == branchId))
-                await _unitOfWork.Repository<SparePartRequest>().DeleteAsync(req);
+                await _unitOfWork.Repository<AssetRequest>().DeleteAsync(req);
         }
 
         [HttpGet("regions")]

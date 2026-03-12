@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using System.Threading.Tasks;
 using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Interfaces;
@@ -27,72 +27,88 @@ namespace AssetManagement.API.Controllers
         [HttpGet("catalog")]
         public async Task<IActionResult> GetCatalog()
         {
-            var parts = await _unitOfWork.Repository<PartMaster>()
+            var assets = await _unitOfWork.Repository<AssetMaster>()
                 .GetAsync(p => true, includeProperties: "Category,BranchStocks.Branch");
-            return Ok(parts);
+            return Ok(assets);
         }
 
         [HttpGet("stock/{branchId}")]
         public async Task<IActionResult> GetBranchStock(int branchId)
         {
-            var stocks = await _unitOfWork.Repository<BranchStock>()
-                .GetAsync(s => s.BranchId == branchId, includeProperties: "PartMaster");
-            return Ok(stocks);
+            // Derive stock from AssetUnit records so ALL statuses (Available, Assigned, Transferred) are included
+            var units = await _unitOfWork.Repository<AssetUnit>()
+                .GetAsync(u => u.BranchId == branchId, false, "AssetMaster");
+
+            var grouped = units
+                .GroupBy(u => u.AssetMasterId)
+                .Select(g => new
+                {
+                    assetMasterId = g.Key,
+                    assetName = g.First().AssetMaster?.AssetName ?? "",
+                    assetNumber = g.First().AssetMaster?.AssetNumber ?? "",
+                    totalQuantity = g.Count(),
+                    availableQuantity = g.Count(u => u.Status == "Available"),
+                    reservedQuantity = g.Count(u => u.Status == "Assigned"),
+                    transferredQuantity = g.Count(u => u.Status == "Transferred"),
+                })
+                .ToList();
+
+            return Ok(grouped);
         }
 
         [HttpGet("stock/all")]
         public async Task<IActionResult> GetAllStock()
         {
             var stocks = await _unitOfWork.Repository<BranchStock>()
-                .GetAsync(s => true, includeProperties: "PartMaster,Branch");
+                .GetAsync(s => true, includeProperties: "AssetMaster,Branch");
             return Ok(stocks);
         }
 
         [HttpGet("catalog/{id}")]
         public async Task<IActionResult> GetPartById(int id)
         {
-            var part = (await _unitOfWork.Repository<PartMaster>()
+            var asset = (await _unitOfWork.Repository<AssetMaster>()
                 .GetAsync(p => p.Id == id, includeProperties: "Category,BranchStocks")).FirstOrDefault();
             
-            if (part == null) return NotFound();
-            return Ok(part);
+            if (asset == null) return NotFound();
+            return Ok(asset);
         }
 
         [HttpPost("catalog")]
-        public async Task<IActionResult> CreatePartMaster([FromBody] PartMasterCreateDto dto)
+        public async Task<IActionResult> CreateAssetMaster([FromBody] AssetMasterCreateDto dto)
         {
             var companyId = _tenantService.GetCompanyId() ?? 1;
 
-            // Check for duplicate PartNumber
-            var existingPart = (await _unitOfWork.Repository<PartMaster>()
-                .GetAsync(p => p.CompanyId == companyId && p.PartNumber.ToLower() == dto.PartNumber.ToLower()))
+            // Check for duplicate AssetNumber
+            var existingPart = (await _unitOfWork.Repository<AssetMaster>()
+                .GetAsync(p => p.CompanyId == companyId && p.AssetNumber.ToLower() == dto.AssetNumber.ToLower()))
                 .FirstOrDefault();
             
             if (existingPart != null)
             {
-                return BadRequest(new { Message = $"Part number '{dto.PartNumber}' already exists." });
+                return BadRequest(new { Message = $"Asset number '{dto.AssetNumber}' already exists." });
             }
 
             // Find or Create Category
-            var category = (await _unitOfWork.Repository<PartCategory>()
+            var category = (await _unitOfWork.Repository<AssetCategory>()
                 .GetAsync(c => c.Name.ToLower() == dto.CategoryName.ToLower()))
                 .FirstOrDefault();
 
             if (category == null)
             {
-                category = new PartCategory 
+                category = new AssetCategory 
                 { 
                     Name = dto.CategoryName, 
                     CompanyId = companyId,
                     PrefixCode = dto.CategoryName.Length >= 3 ? dto.CategoryName.Substring(0, 3).ToUpper() : "GEN"
                 };
-                await _unitOfWork.Repository<PartCategory>().AddAsync(category);
+                await _unitOfWork.Repository<AssetCategory>().AddAsync(category);
             }
 
-            var part = new PartMaster
+            var asset = new AssetMaster
             {
-                PartNumber = dto.PartNumber,
-                PartName = dto.PartName,
+                AssetNumber = dto.AssetNumber,
+                AssetName = dto.AssetName,
                 Description = dto.Description,
                 CompatibleModels = dto.CompatibleModels,
                 SellingPrice = dto.SellingPrice,
@@ -102,7 +118,7 @@ namespace AssetManagement.API.Controllers
                 CompanyId = companyId
             };
 
-            await _unitOfWork.Repository<PartMaster>().AddAsync(part);
+            await _unitOfWork.Repository<AssetMaster>().AddAsync(asset);
 
             // Handle Initial Quantity if specified
             if (dto.InitialQuantity > 0)
@@ -125,10 +141,10 @@ namespace AssetManagement.API.Controllers
                     var stock = new BranchStock
                     {
                         CompanyId = companyId,
-                        PartMaster = part, // Use navigation property
+                        AssetMaster = asset, // Use navigation property
                         BranchId = branch.Id,
                         AvailableQuantity = dto.InitialQuantity,
-                        MinimumStockLevel = part.MinimumStockLevel,
+                        MinimumStockLevel = asset.MinimumStockLevel,
                         CreatedAt = System.DateTime.UtcNow,
                         RowVersion = new byte[8]
                     };
@@ -139,14 +155,14 @@ namespace AssetManagement.API.Controllers
                     {
                         CompanyId = companyId,
                         BranchId = branch.Id,
-                        PartMaster = part, // Use navigation property
+                        AssetMaster = asset, // Use navigation property
                         DeltaQuantity = dto.InitialQuantity,
                         Quantity = dto.InitialQuantity,
                         Type = TransactionType.OpeningBalance,
                         TransactionDate = System.DateTime.UtcNow,
-                        Remarks = "Initial stock upload during part creation",
-                        UnitCost = part.WeightedAverageCost,
-                        UnitPrice = part.SellingPrice,
+                        Remarks = "Initial stock upload during asset creation",
+                        UnitCost = asset.WeightedAverageCost,
+                        UnitPrice = asset.SellingPrice,
                         CreatedById = 1 // Default System/Admin
                     };
                     await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
@@ -154,52 +170,52 @@ namespace AssetManagement.API.Controllers
             }
 
             await _unitOfWork.CompleteAsync(); // Single atomic save
-            return Ok(part);
+            return Ok(asset);
         }
 
         [HttpPut("catalog/{id}")]
-        public async Task<IActionResult> UpdatePartMaster(int id, [FromBody] PartMasterUpdateDto dto)
+        public async Task<IActionResult> UpdateAssetMaster(int id, [FromBody] AssetMasterUpdateDto dto)
         {
             if (id != dto.Id) return BadRequest("ID mismatch");
 
-            var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(id);
-            if (part == null) return NotFound();
+            var asset = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(id);
+            if (asset == null) return NotFound();
 
             var companyId = _tenantService.GetCompanyId() ?? 1;
 
             // Find or Create Category
-            var category = (await _unitOfWork.Repository<PartCategory>()
+            var category = (await _unitOfWork.Repository<AssetCategory>()
                 .GetAsync(c => c.Name.ToLower() == dto.CategoryName.ToLower()))
                 .FirstOrDefault();
 
             if (category == null)
             {
-                category = new PartCategory 
+                category = new AssetCategory 
                 { 
                     Name = dto.CategoryName, 
                     CompanyId = companyId,
                     PrefixCode = dto.CategoryName.Length >= 3 ? dto.CategoryName.Substring(0, 3).ToUpper() : "GEN"
                 };
-                await _unitOfWork.Repository<PartCategory>().AddAsync(category);
+                await _unitOfWork.Repository<AssetCategory>().AddAsync(category);
             }
 
-            part.PartNumber = dto.PartNumber;
-            part.PartName = dto.PartName;
-            part.Description = dto.Description;
-            part.CompatibleModels = dto.CompatibleModels;
-            part.SellingPrice = dto.SellingPrice;
-            part.WeightedAverageCost = dto.WeightedAverageCost;
-            part.MinimumStockLevel = dto.MinimumStockLevel;
-            part.Category = category;
+            asset.AssetNumber = dto.AssetNumber;
+            asset.AssetName = dto.AssetName;
+            asset.Description = dto.Description;
+            asset.CompatibleModels = dto.CompatibleModels;
+            asset.SellingPrice = dto.SellingPrice;
+            asset.WeightedAverageCost = dto.WeightedAverageCost;
+            asset.MinimumStockLevel = dto.MinimumStockLevel;
+            asset.Category = category;
 
-            await _unitOfWork.Repository<PartMaster>().UpdateAsync(part);
+            await _unitOfWork.Repository<AssetMaster>().UpdateAsync(asset);
 
             // Handle Stock Adjustment if InitialQuantity is provided in update
             var branch = (await _unitOfWork.Repository<Branch>().GetAsync(b => b.CompanyId == companyId)).FirstOrDefault();
             if (branch != null)
             {
                 var stock = (await _unitOfWork.Repository<BranchStock>()
-                    .GetAsync(s => s.PartMasterId == part.Id && s.BranchId == branch.Id)).FirstOrDefault();
+                    .GetAsync(s => s.AssetMasterId == asset.Id && s.BranchId == branch.Id)).FirstOrDefault();
 
                 int currentTotal = stock?.AvailableQuantity ?? 0;
                 
@@ -212,10 +228,10 @@ namespace AssetManagement.API.Controllers
                         stock = new BranchStock
                         {
                             CompanyId = companyId,
-                            PartMaster = part,
+                            AssetMaster = asset,
                             BranchId = branch.Id,
                             AvailableQuantity = dto.InitialQuantity,
-                            MinimumStockLevel = part.MinimumStockLevel,
+                            MinimumStockLevel = asset.MinimumStockLevel,
                             CreatedAt = System.DateTime.UtcNow,
                             RowVersion = new byte[8]
                         };
@@ -232,14 +248,14 @@ namespace AssetManagement.API.Controllers
                     {
                         CompanyId = companyId,
                         BranchId = branch.Id,
-                        PartMaster = part,
+                        AssetMaster = asset,
                         DeltaQuantity = delta,
                         Quantity = dto.InitialQuantity,
                         Type = TransactionType.Adjustment,
                         TransactionDate = System.DateTime.UtcNow,
-                        Remarks = "Manual adjustment during part master update",
-                        UnitCost = part.WeightedAverageCost,
-                        UnitPrice = part.SellingPrice,
+                        Remarks = "Manual adjustment during asset master update",
+                        UnitCost = asset.WeightedAverageCost,
+                        UnitPrice = asset.SellingPrice,
                         CreatedById = 1
                     };
                     await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
@@ -247,25 +263,25 @@ namespace AssetManagement.API.Controllers
             }
 
             await _unitOfWork.CompleteAsync(); // Single atomic save
-            return Ok(part);
+            return Ok(asset);
         }
 
         [HttpDelete("catalog/{id}")]
-        public async Task<IActionResult> DeletePartMaster(int id)
+        public async Task<IActionResult> DeleteAssetMaster(int id)
         {
-            var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(id);
-            if (part == null) return NotFound();
+            var asset = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(id);
+            if (asset == null) return NotFound();
 
-            await _unitOfWork.Repository<PartMaster>().DeleteAsync(part);
+            await _unitOfWork.Repository<AssetMaster>().DeleteAsync(asset);
             await _unitOfWork.CompleteAsync();
-            return Ok(new { Message = "Part master deleted successfully" });
+            return Ok(new { Message = "Asset master deleted successfully" });
         }
 
-        [HttpGet("history/{partMasterId}")]
-        public async Task<IActionResult> GetTransactionHistory(int partMasterId, [FromQuery] int? branchId)
+        [HttpGet("history/{assetMasterId}")]
+        public async Task<IActionResult> GetTransactionHistory(int assetMasterId, [FromQuery] int? branchId)
         {
             var transactions = await _unitOfWork.Repository<StockTransaction>()
-                .GetAsync(t => t.PartMasterId == partMasterId && (!branchId.HasValue || t.BranchId == branchId));
+                .GetAsync(t => t.AssetMasterId == assetMasterId && (!branchId.HasValue || t.BranchId == branchId));
             
             return Ok(transactions.OrderByDescending(t => t.TransactionDate));
         }

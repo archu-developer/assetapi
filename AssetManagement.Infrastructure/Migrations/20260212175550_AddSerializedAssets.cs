@@ -19,7 +19,7 @@ namespace AssetManagement.Infrastructure.Migrations
                         .Annotation("Sqlite:Autoincrement", true),
                     CompanyId = table.Column<int>(type: "INTEGER", nullable: false),
                     AssetCode = table.Column<string>(type: "TEXT", maxLength: 50, nullable: false),
-                    PartMasterId = table.Column<int>(type: "INTEGER", nullable: false),
+                    AssetMasterId = table.Column<int>(type: "INTEGER", nullable: false),
                     SerialNumber = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
                     ProcurementRequestId = table.Column<int>(type: "INTEGER", nullable: true),
                     PurchaseDate = table.Column<DateTime>(type: "TEXT", nullable: false),
@@ -50,9 +50,9 @@ namespace AssetManagement.Infrastructure.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_Assets_PartMasters_PartMasterId",
-                        column: x => x.PartMasterId,
-                        principalTable: "PartMasters",
+                        name: "FK_Assets_AssetMasters_AssetMasterId",
+                        column: x => x.AssetMasterId,
+                        principalTable: "AssetMasters",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
@@ -126,9 +126,9 @@ namespace AssetManagement.Infrastructure.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_Assets_PartMasterId",
+                name: "IX_Assets_AssetMasterId",
                 table: "Assets",
-                column: "PartMasterId");
+                column: "AssetMasterId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Assets_ProcurementRequestId",

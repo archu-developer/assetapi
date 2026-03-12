@@ -79,6 +79,11 @@ app.UseCors("CorsPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
 
+// Serve static files (for transfer condition images)
+var wwwrootPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+if (!Directory.Exists(wwwrootPath)) Directory.CreateDirectory(wwwrootPath);
+app.UseStaticFiles();
+
 app.MapControllers();
 
 // Ensure DB Created and Seeded
@@ -87,7 +92,7 @@ using (var scope = app.Services.CreateScope())
     var services = scope.ServiceProvider;
     try 
     {
-        var context = services.GetRequiredService<AssetManagement.Infrastructure.Data.SparePartsContext>();
+        var context = services.GetRequiredService<AssetManagement.Infrastructure.Data.AssetsContext>();
         Console.WriteLine($"[INFO] Connection String: {context.Database.GetDbConnection().ConnectionString}");
         // Console.WriteLine("[INFO] Step 0: Deleting existing DB (Fresh Start)...");
         // context.Database.EnsureDeleted();

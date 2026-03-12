@@ -1,4 +1,4 @@
-using AssetManagement.Application.Interfaces;
+﻿using AssetManagement.Application.Interfaces;
 using AssetManagement.Domain.Interfaces;
 using AssetManagement.Infrastructure.Data;
 using AssetManagement.Infrastructure.Identity;
@@ -13,7 +13,7 @@ namespace AssetManagement.Infrastructure
     {
         public static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
         {
-            services.AddDbContext<SparePartsContext>(options =>
+            services.AddDbContext<AssetsContext>(options =>
                 options.UseSqlite(configuration.GetConnectionString("DefaultConnection"))
                        .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.DetachedLazyLoadingWarning)));
             
@@ -22,12 +22,17 @@ namespace AssetManagement.Infrastructure
             services.AddScoped<Application.Interfaces.IAuthService, Infrastructure.Identity.AuthService>();
             services.AddScoped<ITenantService, TenantService>();
             services.AddScoped<IProcurementService, Application.Services.ProcurementService>();
-            services.AddScoped<IPartMovementService, Application.Services.PartMovementService>();
+            services.AddScoped<IAssetMovementService, Application.Services.AssetMovementService>();
             services.AddScoped<IAssetService, Application.Services.AssetService>();
             services.AddScoped<IFinancialService, Application.Services.FinancialService>();
             services.AddScoped<IUserManagementService, Application.Services.UserManagementService>();
-            services.AddScoped<ISparePartRequestService, Application.Services.SparePartRequestService>();
+            services.AddScoped<IAssetRequestService, Application.Services.AssetRequestService>();
             services.AddScoped<IServiceIntakeService, Application.Services.ServiceIntakeService>();
+            services.AddScoped<IAssetLifecycleService, Application.Services.AssetLifecycleService>();
+            services.AddScoped<IRentalService, Application.Services.RentalService>();
+            services.AddScoped<IEmiService, Application.Services.EmiService>();
+            services.AddScoped<INotificationService, Application.Services.NotificationService>();
+            services.AddScoped<IInsuranceExtensionService, Application.Services.InsuranceExtensionService>();
             services.AddHttpContextAccessor();
         }
     }

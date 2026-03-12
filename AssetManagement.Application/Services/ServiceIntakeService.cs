@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -47,7 +47,7 @@ namespace AssetManagement.Application.Services
                 {
                     CompanyId = companyId,
                     ServiceIntakeId = intake.Id,
-                    PartMasterId = itemDto.PartMasterId,
+                    AssetMasterId = itemDto.AssetMasterId,
                     DamagedQuantity = itemDto.DamagedQuantity,
                     ApprovedQuantity = 0,
                     ReplacedQuantity = 0,
@@ -89,7 +89,7 @@ namespace AssetManagement.Application.Services
                     {
                         CompanyId = companyId,
                         ServiceIntakeId = intakeId,
-                        PartMasterId = itemDto.PartMasterId,
+                        AssetMasterId = itemDto.AssetMasterId,
                         DamagedQuantity = itemDto.DamagedQuantity,
                         FailureCategory = itemDto.FailureCategory,
                         DamageDescription = itemDto.DamageDescription,
@@ -244,35 +244,61 @@ namespace AssetManagement.Application.Services
 
                 // 1. Validate & deduct from admin source branch
                 var sourceStocks = await _unitOfWork.Repository<BranchStock>()
-                    .GetAsync(s => s.PartMasterId == item.PartMasterId && s.BranchId == dto.SourceBranchId);
+                    .GetAsync(s => s.AssetMasterId == item.AssetMasterId && s.BranchId == dto.SourceBranchId);
                 var sourceStock = sourceStocks.FirstOrDefault();
                 if (sourceStock == null || sourceStock.AvailableQuantity < replaceItem.Quantity)
-                    throw new InvalidOperationException($"Insufficient stock at source branch for part {item.PartMasterId}.");
+                    throw new InvalidOperationException($"Insufficient stock at source branch for asset {item.AssetMasterId}.");
 
                 sourceStock.AvailableQuantity -= replaceItem.Quantity;
                 await _unitOfWork.Repository<BranchStock>().UpdateAsync(sourceStock);
 
-                var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(item.PartMasterId);
+                var asset = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(item.AssetMasterId);
 
                 // TransferOut from source
                 await _unitOfWork.Repository<StockTransaction>().AddAsync(new StockTransaction
                 {
                     CompanyId = companyId,
                     BranchId = dto.SourceBranchId,
-                    PartMasterId = item.PartMasterId,
+                    AssetMasterId = item.AssetMasterId,
                     Quantity = -replaceItem.Quantity,
                     DeltaQuantity = -replaceItem.Quantity,
                     Type = TransactionType.TransferOut,
                     TransactionDate = DateTime.UtcNow,
                     Remarks = $"Replacement sent to Branch {intake.BranchId} (SI: {intake.IntakeNumber}, Item: {item.Id})",
-                    UnitCost = part?.WeightedAverageCost ?? 0,
+                    UnitCost = asset?.WeightedAverageCost ?? 0,
                     UnitPrice = 0,
                     CreatedById = adminUserId
                 });
 
+                // Handle Serialized AssetUnits for Replacement
+                if (replaceItem.AssetUnitIds != null && replaceItem.AssetUnitIds.Any())
+                {
+                    var units = await _unitOfWork.Repository<AssetUnit>()
+                        .GetAsync(u => replaceItem.AssetUnitIds.Contains(u.Id) && u.BranchId == dto.SourceBranchId);
+
+                    foreach (var unit in units)
+                    {
+                        unit.BranchId = intake.BranchId;
+                        unit.Status = "Transferred"; // Mark as transferred during replacement dispatch
+                        await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
+
+                        // Sync legacy Asset record
+                        var legacyAssets = await _unitOfWork.Repository<Asset>()
+                            .GetAsync(la => la.SerialNumber == unit.SerialNumber && la.AssetMasterId == unit.AssetMasterId);
+                        var legacyAsset = legacyAssets.FirstOrDefault();
+                        if (legacyAsset != null)
+                        {
+                            legacyAsset.CurrentLocationId = intake.BranchId;
+                            legacyAsset.CurrentLocationType = AssetLocationType.Branch;
+                            legacyAsset.Status = AssetStatus.Transferred;
+                            await _unitOfWork.Repository<Asset>().UpdateAsync(legacyAsset);
+                        }
+                    }
+                }
+
                 // 2. Add replacement stock to target (reporting) branch
                 var targetStocks = await _unitOfWork.Repository<BranchStock>()
-                    .GetAsync(s => s.PartMasterId == item.PartMasterId && s.BranchId == intake.BranchId);
+                    .GetAsync(s => s.AssetMasterId == item.AssetMasterId && s.BranchId == intake.BranchId);
                 var targetStock = targetStocks.FirstOrDefault();
 
                 if (targetStock != null)
@@ -285,10 +311,10 @@ namespace AssetManagement.Application.Services
                     targetStock = new BranchStock
                     {
                         CompanyId = companyId,
-                        PartMasterId = item.PartMasterId,
+                        AssetMasterId = item.AssetMasterId,
                         BranchId = intake.BranchId,
                         AvailableQuantity = replaceItem.Quantity,
-                        MinimumStockLevel = part?.MinimumStockLevel ?? 0,
+                        MinimumStockLevel = asset?.MinimumStockLevel ?? 0,
                         CreatedAt = DateTime.UtcNow,
                         RowVersion = new byte[8]
                     };
@@ -300,20 +326,20 @@ namespace AssetManagement.Application.Services
                 {
                     CompanyId = companyId,
                     BranchId = intake.BranchId,
-                    PartMasterId = item.PartMasterId,
+                    AssetMasterId = item.AssetMasterId,
                     Quantity = replaceItem.Quantity,
                     DeltaQuantity = replaceItem.Quantity,
                     Type = TransactionType.TransferIn,
                     TransactionDate = DateTime.UtcNow,
                     Remarks = $"Replacement from Branch {dto.SourceBranchId} (SI: {intake.IntakeNumber}, Item: {item.Id})",
-                    UnitCost = part?.WeightedAverageCost ?? 0,
+                    UnitCost = asset?.WeightedAverageCost ?? 0,
                     UnitPrice = 0,
                     CreatedById = adminUserId
                 });
 
                 // 3. Move damaged items to DefectiveQuantity on the reporting branch
                 var updatedTargetStocks = await _unitOfWork.Repository<BranchStock>()
-                    .GetAsync(s => s.PartMasterId == item.PartMasterId && s.BranchId == intake.BranchId);
+                    .GetAsync(s => s.AssetMasterId == item.AssetMasterId && s.BranchId == intake.BranchId);
                 var updatedTargetStock = updatedTargetStocks.First();
 
                 updatedTargetStock.AvailableQuantity -= replaceItem.Quantity;
@@ -324,13 +350,13 @@ namespace AssetManagement.Application.Services
                 {
                     CompanyId = companyId,
                     BranchId = intake.BranchId,
-                    PartMasterId = item.PartMasterId,
+                    AssetMasterId = item.AssetMasterId,
                     Quantity = replaceItem.Quantity,
                     DeltaQuantity = 0,
                     Type = TransactionType.Adjustment,
                     TransactionDate = DateTime.UtcNow,
                     Remarks = $"Moved to defective bucket (SI: {intake.IntakeNumber}, Item: {item.Id})",
-                    UnitCost = part?.WeightedAverageCost ?? 0,
+                    UnitCost = asset?.WeightedAverageCost ?? 0,
                     UnitPrice = 0,
                     CreatedById = adminUserId
                 });
@@ -385,13 +411,13 @@ namespace AssetManagement.Application.Services
             var itemDtos = new List<ServiceIntakeItemDto>();
             foreach (var item in items)
             {
-                var part = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(item.PartMasterId);
+                var asset = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(item.AssetMasterId);
                 itemDtos.Add(new ServiceIntakeItemDto
                 {
                     Id = item.Id,
-                    PartMasterId = item.PartMasterId,
-                    PartNumber = part?.PartNumber ?? "",
-                    PartName = part?.PartName ?? "",
+                    AssetMasterId = item.AssetMasterId,
+                    AssetNumber = asset?.AssetNumber ?? "",
+                    AssetName = asset?.AssetName ?? "",
                     DamagedQuantity = item.DamagedQuantity,
                     ApprovedQuantity = item.ApprovedQuantity,
                     ReplacedQuantity = item.ReplacedQuantity,
@@ -401,7 +427,8 @@ namespace AssetManagement.Application.Services
                     InspectionNotes = item.InspectionNotes,
                     WarrantyCovered = item.WarrantyCovered,
                     InsuranceCovered = item.InsuranceCovered,
-                    AdminRemarks = item.AdminRemarks
+                    AdminRemarks = item.AdminRemarks,
+                    TransferImages = await GetFirstShareImages(intake.BranchId, item.AssetMasterId)
                 });
             }
 
@@ -412,6 +439,7 @@ namespace AssetManagement.Application.Services
                 BranchId = intake.BranchId,
                 BranchName = branch?.Name ?? "",
                 ReportedByName = reportedBy?.Username ?? "",
+                ReportedByEmail = reportedBy?.Email ?? "",
                 Status = intake.Status,
                 Priority = intake.Priority,
                 Notes = intake.Notes,
@@ -421,6 +449,24 @@ namespace AssetManagement.Application.Services
                 CreatedAt = intake.CreatedAt,
                 Items = itemDtos
             };
+        }
+
+        private async Task<List<TransferImageDto>> GetFirstShareImages(int branchId, int assetMasterId)
+        {
+            // Find transfers of this asset master to this branch
+            var movements = await _unitOfWork.Repository<AssetMovementRequest>()
+                .GetAsync(m => m.TargetBranchId == branchId && m.AssetMasterId == assetMasterId, false, "TransferImages");
+            
+            // Collect all images from the movements (usually just one movement per branch stock share)
+            return movements.SelectMany(m => m.TransferImages).Select(i => new TransferImageDto
+            {
+                Id = i.Id,
+                AssetMovementRequestId = i.AssetMovementRequestId,
+                AssetUnitId = i.AssetUnitId,
+                ImageUrl = i.ImageUrl,
+                Caption = i.Caption,
+                UploadedAt = i.UploadedAt
+            }).ToList();
         }
     }
 }

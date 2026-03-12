@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
@@ -93,8 +93,8 @@ namespace AssetManagement.Domain.Entities
         public int SalesInvoiceId { get; set; }
         public SalesInvoice? SalesInvoice { get; set; }
 
-        public int PartMasterId { get; set; }
-        public PartMaster? PartMaster { get; set; }
+        public int AssetMasterId { get; set; }
+        public AssetMaster? AssetMaster { get; set; }
 
         public int Quantity { get; set; }
         public decimal UnitPrice { get; set; } 
@@ -157,7 +157,7 @@ namespace AssetManagement.Domain.Entities
         public int? VehicleId { get; set; }
         public Vehicle Vehicle { get; set; } = null!;
 
-        public int? AssetId { get; set; } // The serialized part being serviced
+        public int? AssetId { get; set; } // The serialized asset being serviced
         public Asset? Asset { get; set; }
 
         [Required]
@@ -229,8 +229,8 @@ namespace AssetManagement.Domain.Entities
         public int ServiceJobId { get; set; }
         public ServiceJob ServiceJob { get; set; } = null!;
 
-        public int PartMasterId { get; set; }
-        public PartMaster PartMaster { get; set; } = null!;
+        public int AssetMasterId { get; set; }
+        public AssetMaster AssetMaster { get; set; } = null!;
 
         public int Quantity { get; set; }
         public decimal UnitPrice { get; set; }
@@ -245,8 +245,8 @@ namespace AssetManagement.Domain.Entities
         public int OriginalInvoiceId { get; set; }
         public SalesInvoice OriginalInvoice { get; set; } = null!;
 
-        public int PartMasterId { get; set; } // Which part is being claimed
-        public PartMaster PartMaster { get; set; } = null!;
+        public int AssetMasterId { get; set; } // Which asset is being claimed
+        public AssetMaster AssetMaster { get; set; } = null!;
 
         public int Quantity { get; set; }
 

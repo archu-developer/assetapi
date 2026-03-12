@@ -86,10 +86,10 @@ namespace AssetManagement.Domain.Entities
         public string Email { get; set; } = string.Empty;
         public string Address { get; set; } = string.Empty;
         
-        public ICollection<PartMaster> PartMasterCatalog { get; set; } = new List<PartMaster>();
+        public ICollection<AssetMaster> AssetMasterCatalog { get; set; } = new List<AssetMaster>();
     }
 
-    public class PartCategory : BaseEntity
+    public class AssetCategory : BaseEntity
     {
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
@@ -98,7 +98,7 @@ namespace AssetManagement.Domain.Entities
         public string Description { get; set; } = string.Empty;
         public string PrefixCode { get; set; } = string.Empty;
         
-        public ICollection<PartMaster> PartMasterCatalog { get; set; } = new List<PartMaster>();
+        public ICollection<AssetMaster> AssetMasterCatalog { get; set; } = new List<AssetMaster>();
     }
 }
 

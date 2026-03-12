@@ -28,7 +28,7 @@ namespace AssetManagement.Application.Services
             var request = new ProcurementRequest
             {
                 CompanyId = companyId,
-                PartMasterId = dto.PartMasterId,
+                AssetMasterId = dto.AssetMasterId,
                 ItemDescription = dto.ItemDescription,
                 Quantity = dto.Quantity,
                 EstimatedCost = dto.EstimatedCost * dto.Quantity, // Total valuation for approval rules
@@ -96,7 +96,19 @@ namespace AssetManagement.Application.Services
                 .OrderBy(s => s.Id)
                 .FirstOrDefault();
 
-            if (currentStage == null) return request;
+            if (currentStage == null) 
+            {
+                // Fallback for seeded data: If no approval stages exist and the request is PENDING, 
+                // we'll just approve it directly.
+                if (request.Status?.ToUpper() == "PENDING")
+                {
+                    request.Status = "APPROVED";
+                    request.LastModifiedAt = DateTime.UtcNow;
+                    await _unitOfWork.Repository<ProcurementRequest>().UpdateAsync(request);
+                    await _unitOfWork.CompleteAsync();
+                }
+                return request;
+            }
 
             currentStage.Decision = "APPROVED";
             currentStage.ApproverId = userId;
@@ -119,8 +131,23 @@ namespace AssetManagement.Application.Services
             }
 
             request.LastModifiedAt = DateTime.UtcNow;
-            await _unitOfWork.Repository<ProcurementRequest>().UpdateAsync(request);
-            await _unitOfWork.CompleteAsync();
+            
+            // SQLite RowVersion handling: Ensure RowVersion is not null/empty for concurrency checks
+            if (request.RowVersion == null || request.RowVersion.Length == 0)
+            {
+                request.RowVersion = Guid.NewGuid().ToByteArray().Take(8).ToArray();
+            }
+
+            try 
+            {
+                await _unitOfWork.Repository<ProcurementRequest>().UpdateAsync(request);
+                await _unitOfWork.CompleteAsync();
+            }
+            catch (Exception ex)
+            {
+                // Log or re-wrap logic errors
+                throw new Exception($"Failed to commit procurement approval: {ex.Message}", ex);
+            }
 
             return request;
         }
@@ -128,25 +155,25 @@ namespace AssetManagement.Application.Services
         private async Task ProcessStockUpdateAsync(ProcurementRequest request, string grnNumber)
         {
             var companyId = request.CompanyId;
-            
-            // 1. Handle PartMaster
-            var partMaster = await _unitOfWork.Repository<PartMaster>().GetByIdAsync(request.PartMasterId ?? 0);
 
-            if (partMaster == null && !string.IsNullOrEmpty(request.ItemDescription))
+            // 1. Handle AssetMaster
+            var assetMaster = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(request.AssetMasterId ?? 0);
+
+            if (assetMaster == null && !string.IsNullOrEmpty(request.ItemDescription))
             {
-                var masters = await _unitOfWork.Repository<PartMaster>().GetAsync(p => p.PartName == request.ItemDescription && p.CompanyId == companyId);
-                partMaster = masters.FirstOrDefault();
+                var masters = await _unitOfWork.Repository<AssetMaster>().GetAsync(p => p.AssetName == request.ItemDescription && p.CompanyId == companyId);
+                assetMaster = masters.FirstOrDefault();
             }
 
-            if (partMaster == null)
+            if (assetMaster == null)
             {
                 // Resolve or create a Category
-                var categories = await _unitOfWork.Repository<PartCategory>().GetAsync(c => c.CompanyId == companyId);
+                var categories = await _unitOfWork.Repository<AssetCategory>().GetAsync(c => c.CompanyId == companyId);
                 var category = categories.FirstOrDefault();
                 if (category == null)
                 {
-                    category = new PartCategory { CompanyId = companyId, Name = "General", Description = "Auto-created Category" };
-                    await _unitOfWork.Repository<PartCategory>().AddAsync(category);
+                    category = new AssetCategory { CompanyId = companyId, Name = "General", Description = "Auto-created Category" };
+                    await _unitOfWork.Repository<AssetCategory>().AddAsync(category);
                     await _unitOfWork.CompleteAsync();
                 }
 
@@ -165,62 +192,51 @@ namespace AssetManagement.Application.Services
                     supplierId = supplier.Id;
                 }
 
-                partMaster = new PartMaster
+                assetMaster = new AssetMaster
                 {
                     CompanyId = companyId,
-                    PartName = request.ItemDescription,
-                    PartNumber = $"PN-{Guid.NewGuid().ToString().ToUpper().Substring(0, 8)}",
+                    AssetName = request.ItemDescription,
+                    AssetNumber = $"PN-{Guid.NewGuid().ToString().ToUpper().Substring(0, 8)}",
                     WeightedAverageCost = request.EstimatedCost / (request.Quantity == 0 ? 1 : request.Quantity),
-                    SellingPrice = (request.EstimatedCost / (request.Quantity == 0 ? 1 : request.Quantity)) * 1.25m, 
+                    SellingPrice = (request.EstimatedCost / (request.Quantity == 0 ? 1 : request.Quantity)) * 1.25m,
                     CategoryId = category.Id,
                     PreferredSupplierId = supplierId
                 };
-                await _unitOfWork.Repository<PartMaster>().AddAsync(partMaster);
+                await _unitOfWork.Repository<AssetMaster>().AddAsync(assetMaster);
                 await _unitOfWork.CompleteAsync(); // Commit to get the ID for related entities
             }
             else
             {
-                var allStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.PartMasterId == partMaster.Id);
+                var allStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(s => s.AssetMasterId == assetMaster.Id);
                 int currentTotalQty = allStocks.Sum(s => s.AvailableQuantity + s.ReservedQuantity);
-                decimal currentWacValue = partMaster.WeightedAverageCost;
+                decimal currentWacValue = assetMaster.WeightedAverageCost;
                 decimal newPurchaseValue = request.EstimatedCost;
-                
+
                 if (currentTotalQty > 0 || request.Quantity > 0)
                 {
-                    partMaster.WeightedAverageCost = ((currentTotalQty * currentWacValue) + newPurchaseValue) 
+                    assetMaster.WeightedAverageCost = ((currentTotalQty * currentWacValue) + newPurchaseValue)
                                                     / (currentTotalQty + request.Quantity);
-                    await _unitOfWork.Repository<PartMaster>().UpdateAsync(partMaster);
+                    await _unitOfWork.Repository<AssetMaster>().UpdateAsync(assetMaster);
                 }
             }
 
-            // 2. Handle BranchStock
+            // 2. Handle BranchStock — ALWAYS target RK BAJAJ main warehouse
             int targetBranchId = 0;
 
-            if (request.DepartmentId.HasValue)
-            {
-                var dept = await _unitOfWork.Repository<Department>().GetByIdAsync(request.DepartmentId.Value);
-                if (dept != null) targetBranchId = dept.BranchId;
-            }
-            
-            if (targetBranchId == 0)
-            {
-                var requester = await _unitOfWork.Repository<User>().GetByIdAsync(request.RequestedById);
-                if (requester != null && requester.Scope == "BRANCH" && requester.ScopeTargetId.HasValue)
-                {
-                    targetBranchId = requester.ScopeTargetId.Value;
-                }
-            }
-            
-            if (targetBranchId == 0)
-            {
-                var branches = await _unitOfWork.Repository<Branch>().GetAsync(b => b.CompanyId == companyId);
-                var firstBranch = branches.FirstOrDefault();
-                if (firstBranch != null) targetBranchId = firstBranch.Id;
-            }
+            // Find the main warehouse branch (RK BAJAJ)
+            var allBranches = await _unitOfWork.Repository<Branch>().GetAsync(b => b.CompanyId == companyId);
+            var mainBranch = allBranches.FirstOrDefault(b =>
+                b.OrganizationType != null &&
+                (b.OrganizationType.Equals("MainBranch", StringComparison.OrdinalIgnoreCase) ||
+                 b.OrganizationType.Equals("Main", StringComparison.OrdinalIgnoreCase) ||
+                 b.OrganizationType.Equals("Warehouse", StringComparison.OrdinalIgnoreCase)));
 
-            if (targetBranchId == 0) targetBranchId = 1; // absolute fallback
+            if (mainBranch != null)
+                targetBranchId = mainBranch.Id;
+            else
+                targetBranchId = allBranches.FirstOrDefault()?.Id ?? 1; // fallback
             
-            var branchStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(bs => bs.PartMasterId == partMaster.Id && bs.BranchId == targetBranchId);
+            var branchStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(bs => bs.AssetMasterId == assetMaster.Id && bs.BranchId == targetBranchId);
             var branchStock = branchStocks.FirstOrDefault();
 
             if (branchStock == null)
@@ -228,7 +244,7 @@ namespace AssetManagement.Application.Services
                 branchStock = new BranchStock
                 {
                     CompanyId = companyId,
-                    PartMasterId = partMaster.Id,
+                    AssetMasterId = assetMaster.Id,
                     BranchId = targetBranchId,
                     AvailableQuantity = request.Quantity,
                     MinimumStockLevel = 5,
@@ -248,17 +264,51 @@ namespace AssetManagement.Application.Services
             {
                 CompanyId = companyId,
                 BranchId = targetBranchId,
-                PartMasterId = partMaster.Id,
+                AssetMasterId = assetMaster.Id,
                 Quantity = request.Quantity,
                 DeltaQuantity = request.Quantity,
                 Type = TransactionType.Purchase,
                 TransactionDate = DateTime.UtcNow,
-                Remarks = $"Auto-update from Delivery: {grnNumber} (REQ: {request.RequestNumber ?? request.Id.ToString()})",
-                UnitCost = partMaster.WeightedAverageCost,
+                Remarks = $"Auto-update from Delivery: {grnNumber} (REQ: {request.RequestNumber ?? request.Id.ToString()})Detailed Serialized units created.",
+                UnitCost = assetMaster.WeightedAverageCost,
                 UnitPrice = 0,
                 CreatedById = request.RequestedById
             };
             await _unitOfWork.Repository<StockTransaction>().AddAsync(transaction);
+
+            // 4. Create Individual AssetUnits with lifecycle events
+            var createdUnits = new List<AssetUnit>();
+            for (int i = 1; i <= request.Quantity; i++)
+            {
+                var unit = new AssetUnit
+                {
+                    CompanyId = companyId,
+                    AssetMasterId = assetMaster.Id,
+                    SerialNumber = $"{assetMaster.AssetName.Replace(" ", "-")}-{Guid.NewGuid().ToString().Substring(0, 4).ToUpper()}-{i:D3}",
+                    BranchId = targetBranchId,
+                    Status = "Available",
+                    PurchaseType = "FullPurchase",
+                    CreatedAt = DateTime.UtcNow
+                };
+                await _unitOfWork.Repository<AssetUnit>().AddAsync(unit);
+                createdUnits.Add(unit);
+            }
+
+            await _unitOfWork.CompleteAsync();
+
+            // 5. Log lifecycle events for each created unit
+            foreach (var unit in createdUnits)
+            {
+                await _unitOfWork.Repository<AssetLifecycleEvent>().AddAsync(new AssetLifecycleEvent
+                {
+                    CompanyId = companyId,
+                    AssetUnitId = unit.Id,
+                    EventType = "Procured",
+                    Description = $"Procured via {request.RequestNumber}. Stored at main warehouse.",
+                    BranchId = targetBranchId,
+                    PerformedById = request.RequestedById
+                });
+            }
         }
 
         public async Task<bool> RecordGRNAsync(int requestId, string grnNumber)
