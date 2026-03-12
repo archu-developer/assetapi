@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -19,6 +20,14 @@ namespace AssetManagement.Domain.Entities
         public int BranchId { get; set; }
         public Branch Branch { get; set; } = null!;
 
+        [Required]
+        [MaxLength(50)]
+        public string Status { get; set; } = "Available"; // Available, Assigned, InService, Returned, Retired
+
+        [Required]
+        [MaxLength(50)]
+        public string PurchaseType { get; set; } = "FullPurchase"; // FullPurchase, EMI, Rental
+
         [MaxLength(100)]
         public string? InsurancePolicyNumber { get; set; }
         public DateTime? InsuranceStartDate { get; set; }
@@ -27,13 +36,10 @@ namespace AssetManagement.Domain.Entities
         public DateTime? WarrantyStartDate { get; set; }
         public DateTime? WarrantyEndDate { get; set; }
 
-        [Required]
-        [MaxLength(50)]
-        public string Status { get; set; } = "Available"; // Available / Transferred / Maintenance
-
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-
         // Navigations
         public ICollection<AssetTransferImage> TransferImages { get; set; } = new List<AssetTransferImage>();
+        public ICollection<AssetLifecycleEvent> LifecycleEvents { get; set; } = new List<AssetLifecycleEvent>();
+        public ICollection<RentalAgreement> RentalAgreements { get; set; } = new List<RentalAgreement>();
+        public ICollection<EmiSchedule> EmiSchedules { get; set; } = new List<EmiSchedule>();
     }
 }

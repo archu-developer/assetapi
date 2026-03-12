@@ -67,6 +67,13 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<ServiceIntake> ServiceIntakes { get; set; }
         public DbSet<ServiceIntakeItem> ServiceIntakeItems { get; set; }
 
+        // Asset Lifecycle Management
+        public DbSet<AssetLifecycleEvent> AssetLifecycleEvents { get; set; }
+        public DbSet<RentalAgreement> RentalAgreements { get; set; }
+        public DbSet<EmiSchedule> EmiSchedules { get; set; }
+        public DbSet<EmiPayment> EmiPayments { get; set; }
+        public DbSet<Notification> Notifications { get; set; }
+
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             optionsBuilder.ConfigureWarnings(warnings => 
@@ -321,10 +328,65 @@ namespace AssetManagement.Infrastructure.Data
 
             modelBuilder.Entity<AssetMovementRequest>()
                 .HasMany(m => m.AssetUnits)
-                .WithMany(); // Many-to-many through a join table for simplicity of current tracking? 
+                .WithMany(); // Many-to-many through a join table for simplicity of current tracking?
                              // Wait, requirement says "Transfers must move specific AssetUnit records".
                              // So a movement request can involve multiple units.
                              // EF will create a join table for AssetMovementRequestAssetUnit.
+
+            // ── Asset Lifecycle Event ──
+            modelBuilder.Entity<AssetLifecycleEvent>().HasQueryFilter(e => (_tenantService.GetCompanyId() == null || e.CompanyId == _tenantService.GetCompanyId()) && !e.IsDeleted);
+            modelBuilder.Entity<AssetLifecycleEvent>()
+                .HasOne(e => e.AssetUnit)
+                .WithMany(u => u.LifecycleEvents)
+                .HasForeignKey(e => e.AssetUnitId)
+                .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<AssetLifecycleEvent>()
+                .HasOne(e => e.Branch)
+                .WithMany()
+                .HasForeignKey(e => e.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // ── Rental Agreement ──
+            modelBuilder.Entity<RentalAgreement>().HasQueryFilter(r => (_tenantService.GetCompanyId() == null || r.CompanyId == _tenantService.GetCompanyId()) && !r.IsDeleted);
+            modelBuilder.Entity<RentalAgreement>()
+                .HasOne(r => r.AssetUnit)
+                .WithMany(u => u.RentalAgreements)
+                .HasForeignKey(r => r.AssetUnitId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<RentalAgreement>()
+                .HasOne(r => r.Branch)
+                .WithMany()
+                .HasForeignKey(r => r.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // ── EMI Schedule ──
+            modelBuilder.Entity<EmiSchedule>().HasQueryFilter(e => (_tenantService.GetCompanyId() == null || e.CompanyId == _tenantService.GetCompanyId()) && !e.IsDeleted);
+            modelBuilder.Entity<EmiSchedule>()
+                .HasOne(e => e.AssetUnit)
+                .WithMany(u => u.EmiSchedules)
+                .HasForeignKey(e => e.AssetUnitId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<EmiSchedule>()
+                .HasOne(e => e.Branch)
+                .WithMany()
+                .HasForeignKey(e => e.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // ── EMI Payment ──
+            modelBuilder.Entity<EmiPayment>().HasQueryFilter(p => (_tenantService.GetCompanyId() == null || p.CompanyId == _tenantService.GetCompanyId()) && !p.IsDeleted);
+            modelBuilder.Entity<EmiPayment>()
+                .HasOne(p => p.EmiSchedule)
+                .WithMany(s => s.Payments)
+                .HasForeignKey(p => p.EmiScheduleId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // ── Notification ──
+            modelBuilder.Entity<Notification>().HasQueryFilter(n => (_tenantService.GetCompanyId() == null || n.CompanyId == _tenantService.GetCompanyId()) && !n.IsDeleted);
+            modelBuilder.Entity<Notification>()
+                .HasOne(n => n.User)
+                .WithMany()
+                .HasForeignKey(n => n.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

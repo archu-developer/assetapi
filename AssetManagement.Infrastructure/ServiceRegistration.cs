@@ -28,6 +28,10 @@ namespace AssetManagement.Infrastructure
             services.AddScoped<IUserManagementService, Application.Services.UserManagementService>();
             services.AddScoped<IAssetRequestService, Application.Services.AssetRequestService>();
             services.AddScoped<IServiceIntakeService, Application.Services.ServiceIntakeService>();
+            services.AddScoped<IAssetLifecycleService, Application.Services.AssetLifecycleService>();
+            services.AddScoped<IRentalService, Application.Services.RentalService>();
+            services.AddScoped<IEmiService, Application.Services.EmiService>();
+            services.AddScoped<INotificationService, Application.Services.NotificationService>();
             services.AddHttpContextAccessor();
         }
     }

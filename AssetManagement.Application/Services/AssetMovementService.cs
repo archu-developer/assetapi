@@ -209,9 +209,20 @@ namespace AssetManagement.Application.Services
                     foreach (var unit in units)
                     {
                         unit.BranchId = dto.TargetBranchId;
-                        unit.Status = "Transferred";
+                        unit.Status = "Assigned";
                         movement.AssetUnits.Add(unit);
                         await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
+
+                        // Log lifecycle event for transfer
+                        await _unitOfWork.Repository<AssetLifecycleEvent>().AddAsync(new AssetLifecycleEvent
+                        {
+                            CompanyId = companyId,
+                            AssetUnitId = unit.Id,
+                            EventType = "Transferred",
+                            Description = $"Transferred to Branch {dto.TargetBranchId}. Reason: {dto.Remarks ?? "Admin Allocation"}",
+                            BranchId = dto.TargetBranchId,
+                            PerformedById = adminUserId
+                        });
 
                         // Sync legacy Asset record if it exists
                         var legacyAssets = await _unitOfWork.Repository<Asset>()
