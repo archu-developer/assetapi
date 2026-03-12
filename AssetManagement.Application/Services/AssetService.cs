@@ -515,11 +515,18 @@ namespace AssetManagement.Application.Services
 
         public async Task<List<Asset>> GetUnitsByAssetMasterAsync(int assetMasterId)
         {
-            // We return Asset objects instead of AssetUnit because Asset contains the full 
+            // We return Asset objects instead of AssetUnit because Asset contains the full
             // insurance and warranty history required by the Branch details view.
             var assets = await _unitOfWork.Repository<Asset>()
                 .GetAsync(a => a.AssetMasterId == assetMasterId, false, "InsuranceHistories,WarrantyHistories");
             return assets.ToList();
+        }
+
+        public async Task<List<AssetUnit>> GetAssetUnitsWithImagesAsync(int assetMasterId, int branchId)
+        {
+            var units = await _unitOfWork.Repository<AssetUnit>()
+                .GetAsync(u => u.AssetMasterId == assetMasterId && u.BranchId == branchId, false, "TransferImages,AssetMaster");
+            return units.ToList();
         }
     }
 }

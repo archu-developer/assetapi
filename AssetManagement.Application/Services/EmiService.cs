@@ -29,6 +29,7 @@ namespace AssetManagement.Application.Services
                 u => u.Id == dto.AssetUnitId, false, "AssetMaster");
             var assetUnit = unit.FirstOrDefault();
             if (assetUnit == null) throw new InvalidOperationException("Asset unit not found.");
+            if (assetUnit.Status != "Available") throw new InvalidOperationException("Asset unit is not available for EMI (current status: " + assetUnit.Status + ").");
 
             var monthlyAmount = dto.TotalAmount / dto.TotalInstallments;
 
@@ -62,8 +63,9 @@ namespace AssetManagement.Application.Services
                 await _unitOfWork.Repository<EmiPayment>().AddAsync(payment);
             }
 
-            // Update asset unit
+            // Update asset unit — mark as Assigned (on EMI, not freely available)
             assetUnit.PurchaseType = "EMI";
+            assetUnit.Status = "Assigned";
             await _unitOfWork.Repository<AssetUnit>().UpdateAsync(assetUnit);
 
             await _unitOfWork.CompleteAsync();
@@ -100,6 +102,14 @@ namespace AssetManagement.Application.Services
                 {
                     schedule.Status = "Completed";
                     await _unitOfWork.Repository<EmiSchedule>().UpdateAsync(schedule);
+
+                    // All EMIs paid — asset is now permanently owned by the branch
+                    var emiUnit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(schedule.AssetUnitId);
+                    if (emiUnit != null)
+                    {
+                        emiUnit.Status = "Transferred";
+                        await _unitOfWork.Repository<AssetUnit>().UpdateAsync(emiUnit);
+                    }
                 }
             }
 

@@ -160,7 +160,7 @@ namespace AssetManagement.Application.DTOs
     public class TransferImageDto
     {
         public int Id { get; set; }
-        public int AssetMovementRequestId { get; set; }
+        public int? AssetMovementRequestId { get; set; }
         public int? AssetUnitId { get; set; }
         public string ImageUrl { get; set; } = string.Empty;
         public string? Caption { get; set; }

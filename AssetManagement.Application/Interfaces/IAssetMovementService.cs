@@ -23,6 +23,8 @@ namespace AssetManagement.Application.Interfaces
         // Transfer Condition Images
         Task<List<TransferImageDto>> SaveTransferImagesAsync(int transferId, List<string> imageUrls, int uploadedById, int? assetUnitId = null);
         Task<List<TransferImageDto>> GetTransferImagesAsync(int transferId);
+        Task<List<TransferImageDto>> SaveAssetUnitImagesAsync(int assetUnitId, List<string> imageUrls, int uploadedById);
+        Task<List<TransferImageDto>> GetAssetUnitImagesAsync(int assetUnitId);
 
         // Insurance Expiry Alerts (sub-branch transferred assets only)
         Task<List<InsuranceExpiryAlertDto>> GetInsuranceExpiryAlertsAsync();

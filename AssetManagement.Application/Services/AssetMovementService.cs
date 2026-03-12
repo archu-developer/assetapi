@@ -454,6 +454,59 @@ namespace AssetManagement.Application.Services
                 }).ToList();
         }
 
+        public async Task<List<TransferImageDto>> SaveAssetUnitImagesAsync(int assetUnitId, List<string> imageUrls, int uploadedById)
+        {
+            var unit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(assetUnitId);
+            if (unit == null) throw new InvalidOperationException($"Asset unit {assetUnitId} not found.");
+
+            var existing = await _unitOfWork.Repository<AssetTransferImage>()
+                .GetAsync(i => i.AssetUnitId == assetUnitId && i.AssetMovementRequestId == null);
+            int remaining = 5 - existing.Count;
+            if (remaining <= 0)
+                throw new InvalidOperationException("Maximum of 5 images already uploaded for this unit.");
+
+            var saved = new List<AssetTransferImage>();
+            foreach (var url in imageUrls.Take(remaining))
+            {
+                var img = new AssetTransferImage
+                {
+                    CompanyId = unit.CompanyId,
+                    AssetMovementRequestId = null,
+                    AssetUnitId = assetUnitId,
+                    ImageUrl = url,
+                    UploadedById = uploadedById,
+                    UploadedAt = DateTime.UtcNow
+                };
+                await _unitOfWork.Repository<AssetTransferImage>().AddAsync(img);
+                saved.Add(img);
+            }
+            await _unitOfWork.CompleteAsync();
+
+            return saved.Select(i => new TransferImageDto
+            {
+                Id = i.Id,
+                AssetMovementRequestId = null,
+                AssetUnitId = i.AssetUnitId,
+                ImageUrl = i.ImageUrl,
+                UploadedAt = i.UploadedAt
+            }).ToList();
+        }
+
+        public async Task<List<TransferImageDto>> GetAssetUnitImagesAsync(int assetUnitId)
+        {
+            var images = await _unitOfWork.Repository<AssetTransferImage>()
+                .GetAsync(i => i.AssetUnitId == assetUnitId);
+            return images.OrderBy(i => i.UploadedAt).Select(i => new TransferImageDto
+            {
+                Id = i.Id,
+                AssetMovementRequestId = i.AssetMovementRequestId,
+                AssetUnitId = i.AssetUnitId,
+                ImageUrl = i.ImageUrl,
+                Caption = i.Caption,
+                UploadedAt = i.UploadedAt
+            }).ToList();
+        }
+
         public async Task<List<InsuranceExpiryAlertDto>> GetInsuranceExpiryAlertsAsync()
         {
             var today = DateTime.UtcNow.Date;

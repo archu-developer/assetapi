@@ -60,6 +60,13 @@ namespace AssetManagement.API.Controllers
             return Ok(units);
         }
 
+        [HttpGet("units/{assetMasterId}/images")]
+        public async Task<IActionResult> GetAssetUnitsWithImages(int assetMasterId, [FromQuery] int branchId)
+        {
+            var units = await _assetService.GetAssetUnitsWithImagesAsync(assetMasterId, branchId);
+            return Ok(units);
+        }
+
         // POST api/assets/procure/{requestId}
         [HttpPost("procure/{requestId}")]
         public async Task<ActionResult<List<Asset>>> CreateFromProcurement(int requestId, [FromBody] List<AssetCreationDto> assets)

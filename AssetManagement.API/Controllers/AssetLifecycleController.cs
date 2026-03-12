@@ -1,9 +1,13 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Interfaces;
 using AssetManagement.Domain.Interfaces;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AssetManagement.API.Controllers
@@ -14,12 +18,16 @@ namespace AssetManagement.API.Controllers
     public class AssetLifecycleController : ControllerBase
     {
         private readonly IAssetLifecycleService _lifecycleService;
+        private readonly IAssetMovementService _movementService;
         private readonly ITenantService _tenantService;
+        private readonly IWebHostEnvironment _env;
 
-        public AssetLifecycleController(IAssetLifecycleService lifecycleService, ITenantService tenantService)
+        public AssetLifecycleController(IAssetLifecycleService lifecycleService, IAssetMovementService movementService, ITenantService tenantService, IWebHostEnvironment env)
         {
             _lifecycleService = lifecycleService;
+            _movementService = movementService;
             _tenantService = tenantService;
+            _env = env;
         }
 
         // ── Asset Units ──
@@ -57,6 +65,49 @@ namespace AssetManagement.API.Controllers
         {
             var units = await _lifecycleService.GetBranchAssetUnitsAsync(branchId);
             return Ok(units);
+        }
+
+        // ── Asset Unit Images (for Rental/EMI condition photos) ──
+
+        [HttpPost("units/{assetUnitId}/images")]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> UploadUnitImages(int assetUnitId, [FromForm] IFormFileCollection files)
+        {
+            var userId = GetCurrentUserId();
+
+            if (files == null || files.Count == 0)
+                return BadRequest(new { message = "No files provided." });
+            if (files.Count > 5)
+                return BadRequest(new { message = "Maximum 5 images allowed." });
+
+            var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp", ".gif" };
+            var uploadFolder = Path.Combine(_env.WebRootPath ?? "wwwroot", "uploads", "transfer-images");
+            Directory.CreateDirectory(uploadFolder);
+
+            var savedUrls = new List<string>();
+            foreach (var file in files)
+            {
+                if (file.Length == 0) continue;
+                var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+                if (!allowedExtensions.Contains(ext))
+                    return BadRequest(new { message = $"File type '{ext}' not allowed." });
+
+                var fileName = $"{Guid.NewGuid()}{ext}";
+                var filePath = Path.Combine(uploadFolder, fileName);
+                using var stream = System.IO.File.Create(filePath);
+                await file.CopyToAsync(stream);
+                savedUrls.Add($"/uploads/transfer-images/{fileName}");
+            }
+
+            try
+            {
+                var images = await _movementService.SaveAssetUnitImagesAsync(assetUnitId, savedUrls, userId);
+                return Ok(new { message = $"{images.Count} image(s) uploaded.", images });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
 
         // ── Lifecycle Events ──

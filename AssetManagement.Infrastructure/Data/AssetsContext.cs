@@ -73,6 +73,7 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<EmiSchedule> EmiSchedules { get; set; }
         public DbSet<EmiPayment> EmiPayments { get; set; }
         public DbSet<Notification> Notifications { get; set; }
+        public DbSet<InsuranceExtensionRequest> InsuranceExtensionRequests { get; set; }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
@@ -312,16 +313,17 @@ namespace AssetManagement.Infrastructure.Data
                 .HasForeignKey(u => u.BranchId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // AssetTransferImage → AssetMovementRequest
+            // AssetTransferImage → AssetMovementRequest (nullable — images can be uploaded directly for asset units)
             modelBuilder.Entity<AssetTransferImage>()
                 .HasOne(i => i.AssetMovementRequest)
                 .WithMany(m => m.TransferImages)
                 .HasForeignKey(i => i.AssetMovementRequestId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.SetNull);
 
             modelBuilder.Entity<AssetTransferImage>()
                 .HasOne(i => i.AssetUnit)
-                .WithMany()
+                .WithMany(u => u.TransferImages)
                 .HasForeignKey(i => i.AssetUnitId)
                 .IsRequired(false)
                 .OnDelete(DeleteBehavior.SetNull);
@@ -382,6 +384,17 @@ namespace AssetManagement.Infrastructure.Data
 
             // ── Notification ──
             modelBuilder.Entity<Notification>().HasQueryFilter(n => (_tenantService.GetCompanyId() == null || n.CompanyId == _tenantService.GetCompanyId()) && !n.IsDeleted);
+
+            // ── Insurance Extension Request ──
+            modelBuilder.Entity<InsuranceExtensionRequest>().HasQueryFilter(r => (_tenantService.GetCompanyId() == null || r.CompanyId == _tenantService.GetCompanyId()) && !r.IsDeleted);
+            modelBuilder.Entity<InsuranceExtensionRequest>()
+                .HasOne(r => r.AssetUnit).WithMany().HasForeignKey(r => r.AssetUnitId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<InsuranceExtensionRequest>()
+                .HasOne(r => r.Branch).WithMany().HasForeignKey(r => r.BranchId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<InsuranceExtensionRequest>()
+                .HasOne(r => r.RequestedBy).WithMany().HasForeignKey(r => r.RequestedById).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<InsuranceExtensionRequest>()
+                .HasOne(r => r.ReviewedBy).WithMany().HasForeignKey(r => r.ReviewedById).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<Notification>()
                 .HasOne(n => n.User)
                 .WithMany()

@@ -116,8 +116,8 @@ namespace AssetManagement.Domain.Entities
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;
 
-        public int AssetMovementRequestId { get; set; }
-        public AssetMovementRequest AssetMovementRequest { get; set; } = null!;
+        public int? AssetMovementRequestId { get; set; }
+        public AssetMovementRequest? AssetMovementRequest { get; set; }
 
         public int? AssetUnitId { get; set; }
         public AssetUnit? AssetUnit { get; set; }
@@ -162,5 +162,54 @@ namespace AssetManagement.Domain.Entities
 
         public DateTime ArchivedAt { get; set; } = DateTime.UtcNow;
         public string? Remarks { get; set; }
+    }
+
+    /// <summary>
+    /// Branch-initiated request to extend insurance coverage on a specific AssetUnit.
+    /// Admin reviews, confirms payment received, then approves which updates the AssetUnit.
+    /// </summary>
+    public class InsuranceExtensionRequest : BaseEntity
+    {
+        public int CompanyId { get; set; }
+        public Company Company { get; set; } = null!;
+
+        [MaxLength(30)]
+        public string RequestNumber { get; set; } = string.Empty; // IER-XXXXXX
+
+        public int AssetUnitId { get; set; }
+        public AssetUnit AssetUnit { get; set; } = null!;
+
+        public int BranchId { get; set; }
+        public Branch Branch { get; set; } = null!;
+
+        public int RequestedById { get; set; }
+        public User RequestedBy { get; set; } = null!;
+
+        // Snapshot of current policy at time of request
+        public DateTime? CurrentInsuranceEndDate { get; set; }
+        [MaxLength(100)]
+        public string? CurrentPolicyNumber { get; set; }
+
+        // Requested extension details
+        public DateTime RequestedNewEndDate { get; set; }
+        [MaxLength(100)]
+        public string? NewPolicyNumber { get; set; }
+        [MaxLength(150)]
+        public string? InsuranceProvider { get; set; }
+        public decimal? PremiumAmount { get; set; }
+
+        [MaxLength(500)]
+        public string? Notes { get; set; }
+
+        // Status: SUBMITTED, APPROVED, REJECTED
+        [MaxLength(30)]
+        public string Status { get; set; } = "SUBMITTED";
+
+        // Admin review
+        public int? ReviewedById { get; set; }
+        public User? ReviewedBy { get; set; }
+        public DateTime? ReviewedAt { get; set; }
+        [MaxLength(500)]
+        public string? ReviewRemarks { get; set; }
     }
 }

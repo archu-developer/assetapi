@@ -210,4 +210,46 @@ namespace AssetManagement.Application.DTOs
         public string? NewPolicyNumber { get; set; }
         public decimal? ExtensionCost { get; set; }
     }
+
+    // ── Insurance Extension Request DTOs ──
+
+    public class CreateInsuranceExtensionRequestDto
+    {
+        public int AssetUnitId { get; set; }
+        public DateTime RequestedNewEndDate { get; set; }
+        public string? NewPolicyNumber { get; set; }
+        public string? InsuranceProvider { get; set; }
+        public string? Notes { get; set; }
+    }
+
+    public class ReviewInsuranceExtensionDto
+    {
+        public string Decision { get; set; } = string.Empty; // APPROVED or REJECTED
+        public string? ReviewRemarks { get; set; }
+        public decimal? PremiumAmount { get; set; }
+    }
+
+    public class InsuranceExtensionRequestDto
+    {
+        public int Id { get; set; }
+        public string RequestNumber { get; set; } = string.Empty;
+        public int AssetUnitId { get; set; }
+        public string SerialNumber { get; set; } = string.Empty;
+        public string AssetName { get; set; } = string.Empty;
+        public int BranchId { get; set; }
+        public string BranchName { get; set; } = string.Empty;
+        public string RequestedByName { get; set; } = string.Empty;
+        public DateTime? CurrentInsuranceEndDate { get; set; }
+        public string? CurrentPolicyNumber { get; set; }
+        public DateTime RequestedNewEndDate { get; set; }
+        public string? NewPolicyNumber { get; set; }
+        public string? InsuranceProvider { get; set; }
+        public decimal? PremiumAmount { get; set; }
+        public string? Notes { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public string? ReviewRemarks { get; set; }
+        public string? ReviewedByName { get; set; }
+        public DateTime? ReviewedAt { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
 }

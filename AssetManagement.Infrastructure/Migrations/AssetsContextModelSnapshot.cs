@@ -813,13 +813,10 @@ namespace AssetManagement.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("AssetMovementRequestId")
+                    b.Property<int?>("AssetMovementRequestId")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("AssetUnitId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int?>("AssetUnitId1")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Caption")
@@ -859,8 +856,6 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("AssetMovementRequestId");
 
                     b.HasIndex("AssetUnitId");
-
-                    b.HasIndex("AssetUnitId1");
 
                     b.HasIndex("CompanyId");
 
@@ -1556,6 +1551,99 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("EmployeeId");
 
                     b.ToTable("HandoverDocuments");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.InsuranceExtensionRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AssetUnitId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("CurrentInsuranceEndDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CurrentPolicyNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InsuranceProvider")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NewPolicyNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("PremiumAmount")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RequestNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RequestedById")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("RequestedNewEndDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReviewRemarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ReviewedById")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetUnitId");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("RequestedById");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.ToTable("InsuranceExtensionRequests");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.InsurancePolicy", b =>
@@ -3063,17 +3151,12 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasOne("AssetManagement.Domain.Entities.AssetMovementRequest", "AssetMovementRequest")
                         .WithMany("TransferImages")
                         .HasForeignKey("AssetMovementRequestId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("AssetManagement.Domain.Entities.AssetUnit", "AssetUnit")
-                        .WithMany()
-                        .HasForeignKey("AssetUnitId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.HasOne("AssetManagement.Domain.Entities.AssetUnit", null)
+                    b.HasOne("AssetManagement.Domain.Entities.AssetUnit", "AssetUnit")
                         .WithMany("TransferImages")
-                        .HasForeignKey("AssetUnitId1");
+                        .HasForeignKey("AssetUnitId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
                         .WithMany()
@@ -3322,6 +3405,48 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("Company");
 
                     b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.InsuranceExtensionRequest", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.AssetUnit", "AssetUnit")
+                        .WithMany()
+                        .HasForeignKey("AssetUnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.User", "RequestedBy")
+                        .WithMany()
+                        .HasForeignKey("RequestedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.User", "ReviewedBy")
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AssetUnit");
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("Company");
+
+                    b.Navigation("RequestedBy");
+
+                    b.Navigation("ReviewedBy");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.InsurancePolicy", b =>

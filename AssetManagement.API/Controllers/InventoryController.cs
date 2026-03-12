@@ -35,9 +35,25 @@ namespace AssetManagement.API.Controllers
         [HttpGet("stock/{branchId}")]
         public async Task<IActionResult> GetBranchStock(int branchId)
         {
-            var stocks = await _unitOfWork.Repository<BranchStock>()
-                .GetAsync(s => s.BranchId == branchId, includeProperties: "AssetMaster");
-            return Ok(stocks);
+            // Derive stock from AssetUnit records so ALL statuses (Available, Assigned, Transferred) are included
+            var units = await _unitOfWork.Repository<AssetUnit>()
+                .GetAsync(u => u.BranchId == branchId, false, "AssetMaster");
+
+            var grouped = units
+                .GroupBy(u => u.AssetMasterId)
+                .Select(g => new
+                {
+                    assetMasterId = g.Key,
+                    assetName = g.First().AssetMaster?.AssetName ?? "",
+                    assetNumber = g.First().AssetMaster?.AssetNumber ?? "",
+                    totalQuantity = g.Count(),
+                    availableQuantity = g.Count(u => u.Status == "Available"),
+                    reservedQuantity = g.Count(u => u.Status == "Assigned"),
+                    transferredQuantity = g.Count(u => u.Status == "Transferred"),
+                })
+                .ToList();
+
+            return Ok(grouped);
         }
 
         [HttpGet("stock/all")]

@@ -82,10 +82,53 @@ namespace AssetManagement.Application.Services
             var unit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(rental.AssetUnitId);
             if (unit != null)
             {
+                int subBranchId = unit.BranchId;
                 unit.BranchId = returnBranchId;
                 unit.Status = "Available";
                 unit.PurchaseType = "FullPurchase";
                 await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
+
+                // Sync Asset record so branch stock view reflects the return
+                var matchingAssets = await _unitOfWork.Repository<Asset>().GetAsync(
+                    a => a.SerialNumber == unit.SerialNumber && a.AssetMasterId == unit.AssetMasterId);
+                var asset = matchingAssets.FirstOrDefault();
+                if (asset != null)
+                {
+                    asset.CurrentLocationId = returnBranchId;
+                    asset.CurrentLocationType = AssetLocationType.Branch;
+                    await _unitOfWork.Repository<Asset>().UpdateAsync(asset);
+
+                    // Decrease sub-branch stock
+                    var subStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(
+                        s => s.AssetMasterId == unit.AssetMasterId && s.BranchId == subBranchId);
+                    var subStock = subStocks.FirstOrDefault();
+                    if (subStock != null && subStock.AvailableQuantity > 0)
+                    {
+                        subStock.AvailableQuantity--;
+                        await _unitOfWork.Repository<BranchStock>().UpdateAsync(subStock);
+                    }
+
+                    // Increase main branch stock (create if missing)
+                    var mainStocks = await _unitOfWork.Repository<BranchStock>().GetAsync(
+                        s => s.AssetMasterId == unit.AssetMasterId && s.BranchId == returnBranchId);
+                    var mainStock = mainStocks.FirstOrDefault();
+                    if (mainStock != null)
+                    {
+                        mainStock.AvailableQuantity++;
+                        await _unitOfWork.Repository<BranchStock>().UpdateAsync(mainStock);
+                    }
+                    else
+                    {
+                        await _unitOfWork.Repository<BranchStock>().AddAsync(new BranchStock
+                        {
+                            CompanyId = rental.CompanyId,
+                            AssetMasterId = unit.AssetMasterId,
+                            BranchId = returnBranchId,
+                            AvailableQuantity = 1,
+                            MinimumStockLevel = 0
+                        });
+                    }
+                }
             }
 
             await _unitOfWork.CompleteAsync();

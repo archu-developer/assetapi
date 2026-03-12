@@ -32,6 +32,7 @@ namespace AssetManagement.Infrastructure
             services.AddScoped<IRentalService, Application.Services.RentalService>();
             services.AddScoped<IEmiService, Application.Services.EmiService>();
             services.AddScoped<INotificationService, Application.Services.NotificationService>();
+            services.AddScoped<IInsuranceExtensionService, Application.Services.InsuranceExtensionService>();
             services.AddHttpContextAccessor();
         }
     }
