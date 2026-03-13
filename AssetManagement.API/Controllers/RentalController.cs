@@ -148,6 +148,55 @@ namespace AssetManagement.API.Controllers
             return Ok(rentals);
         }
 
+        // ── Rental Extension Endpoints ──
+
+        [HttpPost("{id}/request-extension")]
+        public async Task<IActionResult> RequestExtension(int id, [FromBody] CreateRentalExtensionRequestDto dto)
+        {
+            var userId = GetCurrentUserId();
+            try
+            {
+                var result = await _rentalService.CreateExtensionRequestAsync(id, userId, dto);
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpPost("extensions/{id}/approve")]
+        public async Task<IActionResult> ApproveExtension(int id, [FromBody] ApproveRentalExtensionRequestDto dto)
+        {
+            EnsureGlobalScope();
+            var userId = GetCurrentUserId();
+            try
+            {
+                var result = await _rentalService.ApproveExtensionRequestAsync(id, userId, dto);
+                if (result == null) return NotFound();
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpGet("extensions")]
+        public async Task<IActionResult> GetExtensions([FromQuery] string? status)
+        {
+            var scope = _tenantService.GetUserScope();
+            if (scope == "BRANCH")
+            {
+                var branchId = _tenantService.GetScopeTargetId()
+                    ?? throw new UnauthorizedAccessException("No branch assigned.");
+                var branchExtensions = await _rentalService.GetBranchExtensionRequestsAsync(branchId);
+                return Ok(branchExtensions);
+            }
+            var extensions = await _rentalService.GetExtensionRequestsAsync(status);
+            return Ok(extensions);
+        }
+
         private void EnsureGlobalScope()
         {
             if (_tenantService.GetUserScope() != "GLOBAL")

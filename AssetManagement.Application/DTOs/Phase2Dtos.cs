@@ -118,6 +118,7 @@ namespace AssetManagement.Application.DTOs
         public int FulfilledQuantity { get; set; }
         public string ItemStatus { get; set; } = string.Empty;
         public string? AdminRemarks { get; set; }
+        public decimal SellingPrice { get; set; }
         public List<TransferImageDto> TransferImages { get; set; } = new();
     }
 

@@ -74,6 +74,7 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<EmiPayment> EmiPayments { get; set; }
         public DbSet<Notification> Notifications { get; set; }
         public DbSet<InsuranceExtensionRequest> InsuranceExtensionRequests { get; set; }
+        public DbSet<RentalExtensionRequest> RentalExtensionRequests { get; set; }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
