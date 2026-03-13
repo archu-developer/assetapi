@@ -168,6 +168,51 @@ namespace AssetManagement.Domain.Entities
     }
 
     /// <summary>
+    /// Branch-initiated request to extend a rental agreement.
+    /// Admin reviews, confirms payment received, then approves which extends the rental end date.
+    /// </summary>
+    public class RentalExtensionRequest : BaseEntity
+    {
+        public int CompanyId { get; set; }
+        public Company Company { get; set; } = null!;
+
+        [MaxLength(30)]
+        public string RequestNumber { get; set; } = string.Empty; // RER-XXXXXX
+
+        public int RentalAgreementId { get; set; }
+        public RentalAgreement RentalAgreement { get; set; } = null!;
+
+        public int BranchId { get; set; }
+        public Branch Branch { get; set; } = null!;
+
+        public int RequestedById { get; set; }
+        public User RequestedBy { get; set; } = null!;
+
+        // Current rental end date at time of request
+        public DateTime CurrentRentalEndDate { get; set; }
+
+        // Requested new end date
+        public DateTime RequestedNewEndDate { get; set; }
+
+        // Extension amount (monthly rate × extension months)
+        public decimal ExtensionAmount { get; set; }
+
+        [MaxLength(500)]
+        public string? Notes { get; set; }
+
+        // Status: SUBMITTED, APPROVED, REJECTED
+        [MaxLength(30)]
+        public string Status { get; set; } = "SUBMITTED";
+
+        // Admin review
+        public int? ReviewedById { get; set; }
+        public User? ReviewedBy { get; set; }
+        public DateTime? ReviewedAt { get; set; }
+        [MaxLength(500)]
+        public string? ReviewRemarks { get; set; }
+    }
+
+    /// <summary>
     /// Branch-initiated request to extend insurance coverage on a specific AssetUnit.
     /// Admin reviews, confirms payment received, then approves which updates the AssetUnit.
     /// </summary>

@@ -309,11 +309,11 @@ namespace AssetManagement.Application.Services
                     AssetMasterId = item.AssetMasterId,
                     Quantity = -fulfillItem.Quantity,
                     DeltaQuantity = -fulfillItem.Quantity,
-                    Type = TransactionType.TransferOut,
+                    Type = TransactionType.Sale,
                     TransactionDate = DateTime.UtcNow,
-                    Remarks = $"Dispatched to Branch {request.BranchId} (SPR: {request.RequestNumber}, Item: {item.Id})",
+                    Remarks = $"Fulfilled to Branch {request.BranchId} (SPR: {request.RequestNumber}, Item: {item.Id})",
                     UnitCost = asset?.WeightedAverageCost ?? 0,
-                    UnitPrice = 0,
+                    UnitPrice = asset?.SellingPrice ?? 0,
                     CreatedById = adminUserId
                 });
 
@@ -464,6 +464,7 @@ namespace AssetManagement.Application.Services
                     FulfilledQuantity = item.FulfilledQuantity,
                     ItemStatus = item.ItemStatus,
                     AdminRemarks = item.AdminRemarks,
+                    SellingPrice = asset?.SellingPrice ?? 0,
                     TransferImages = imageDtos
                 });
             }

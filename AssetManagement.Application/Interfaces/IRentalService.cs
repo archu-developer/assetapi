@@ -14,5 +14,11 @@ namespace AssetManagement.Application.Interfaces
         Task<IEnumerable<RentalAgreementDto>> GetBranchRentalsAsync(int branchId);
         Task<RentalAgreementDto?> GetRentalByIdAsync(int rentalId);
         Task<IEnumerable<RentalAgreementDto>> GetExpiringRentalsAsync(int daysThreshold = 30);
+
+        // Rental Extension
+        Task<RentalExtensionRequestDto> CreateExtensionRequestAsync(int rentalId, int branchUserId, CreateRentalExtensionRequestDto dto);
+        Task<RentalExtensionRequestDto?> ApproveExtensionRequestAsync(int extensionRequestId, int adminUserId, ApproveRentalExtensionRequestDto dto);
+        Task<IEnumerable<RentalExtensionRequestDto>> GetExtensionRequestsAsync(string? status = null);
+        Task<IEnumerable<RentalExtensionRequestDto>> GetBranchExtensionRequestsAsync(int branchId);
     }
 }
