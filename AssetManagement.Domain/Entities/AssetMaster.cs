@@ -18,7 +18,19 @@ namespace AssetManagement.Domain.Entities
         public string AssetName { get; set; } = string.Empty;
 
         public string Description { get; set; } = string.Empty;
-        
+
+        public string? ModelNumber { get; set; }
+
+        [MaxLength(100)]
+        public string? Brand { get; set; }
+
+        public int? DefaultWarrantyPeriodMonths { get; set; }
+
+        public int? DefaultInsurancePeriodMonths { get; set; }
+
+        [MaxLength(30)]
+        public string? DepreciationMethod { get; set; }
+
         // CSV or JSON of compatible models e.g. "Pulsar 150, Avenger 220"
         public string CompatibleModels { get; set; } = string.Empty; 
 
