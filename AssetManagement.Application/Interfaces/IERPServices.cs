@@ -12,6 +12,9 @@ namespace AssetManagement.Application.Interfaces
         Task<VendorDto?> UpdateVendorAsync(int id, UpdateVendorDto dto);
         Task<bool> ToggleVendorStatusAsync(int id);
         Task<bool> DeleteVendorAsync(int id);
+        Task<IEnumerable<VendorAssetDto>> GetVendorAssetsAsync(int vendorId);
+        Task<VendorAssetDto> AddVendorAssetAsync(int vendorId, AddVendorAssetDto dto);
+        Task<bool> RemoveVendorAssetAsync(int vendorId, int assetMasterId);
     }
 
     public interface IVendorContractService
@@ -29,7 +32,10 @@ namespace AssetManagement.Application.Interfaces
         Task<AssetProcurementDto?> GetProcurementByIdAsync(int id);
         Task<AssetProcurementDto> CreateProcurementAsync(CreateAssetProcurementDto dto, int procuredByUserId);
         Task<AssetProcurementDto?> UpdatePaymentAsync(int id, UpdatePaymentDto dto);
+        Task<AssetProcurementDto?> ReceiveProcurementAsync(int id);
         Task<bool> DeleteProcurementAsync(int id);
+        Task<IEnumerable<ProcurementPaymentHistoryDto>> GetPaymentHistoryAsync(int procurementId);
+        Task<AssetProcurementInvoiceDto?> GetInvoiceAsync(int id);
     }
 
     public interface IAMCService

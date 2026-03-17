@@ -11,8 +11,8 @@ namespace AssetManagement.Domain.Entities
         public int AssetUnitId { get; set; }
         public AssetUnit AssetUnit { get; set; } = null!;
 
-        public int BranchId { get; set; }
-        public Branch Branch { get; set; } = null!;
+        public int VendorId { get; set; }
+        public Vendor Vendor { get; set; } = null!;
 
         public DateTime RentalStartDate { get; set; }
         public DateTime RentalEndDate { get; set; }

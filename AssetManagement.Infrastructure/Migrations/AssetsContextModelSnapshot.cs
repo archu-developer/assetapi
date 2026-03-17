@@ -899,6 +899,11 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<string>("CreatedBy")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("DeliveryStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("InvoiceNumber")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1686,9 +1691,6 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<int>("AssetUnitId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("BranchId")
-                        .HasColumnType("INTEGER");
-
                     b.Property<int>("CompanyId")
                         .HasColumnType("INTEGER");
 
@@ -1721,13 +1723,16 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<int>("TotalInstallments")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("VendorId")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AssetUnitId");
 
-                    b.HasIndex("BranchId");
-
                     b.HasIndex("CompanyId");
+
+                    b.HasIndex("VendorId");
 
                     b.ToTable("EmiSchedules");
                 });
@@ -2194,6 +2199,64 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.ToTable("PreventiveMaintenanceSchedules");
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.ProcurementPaymentHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("AmountPaid")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PaymentStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ProcurementId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RecordedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("RemainingAfter")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("TotalPaidAfter")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("ProcurementId");
+
+                    b.HasIndex("RecordedByUserId");
+
+                    b.ToTable("ProcurementPaymentHistories");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.ProcurementRequest", b =>
                 {
                     b.Property<int>("Id")
@@ -2312,9 +2375,6 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<int>("AssetUnitId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("BranchId")
-                        .HasColumnType("INTEGER");
-
                     b.Property<int>("CompanyId")
                         .HasColumnType("INTEGER");
 
@@ -2368,13 +2428,16 @@ namespace AssetManagement.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("VendorId")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AssetUnitId");
 
-                    b.HasIndex("BranchId");
-
                     b.HasIndex("CompanyId");
+
+                    b.HasIndex("VendorId");
 
                     b.ToTable("RentalAgreements");
                 });
@@ -3352,6 +3415,53 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.ToTable("Vendors");
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.VendorAsset", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AssetMasterId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("UnitPrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("VendorId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetMasterId");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("VendorId");
+
+                    b.ToTable("VendorAssets");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.VendorContract", b =>
                 {
                     b.Property<int>("Id")
@@ -4126,23 +4236,23 @@ namespace AssetManagement.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("AssetManagement.Domain.Entities.Branch", "Branch")
-                        .WithMany()
-                        .HasForeignKey("BranchId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
                         .WithMany()
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("AssetManagement.Domain.Entities.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("AssetUnit");
 
-                    b.Navigation("Branch");
-
                     b.Navigation("Company");
+
+                    b.Navigation("Vendor");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Employee", b =>
@@ -4325,6 +4435,33 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("Vendor");
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.ProcurementPaymentHistory", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.AssetProcurement", "Procurement")
+                        .WithMany("PaymentHistories")
+                        .HasForeignKey("ProcurementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.User", "RecordedBy")
+                        .WithMany()
+                        .HasForeignKey("RecordedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("Procurement");
+
+                    b.Navigation("RecordedBy");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.ProcurementRequest", b =>
                 {
                     b.HasOne("AssetManagement.Domain.Entities.AssetMaster", "AssetMaster")
@@ -4381,23 +4518,23 @@ namespace AssetManagement.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("AssetManagement.Domain.Entities.Branch", "Branch")
-                        .WithMany()
-                        .HasForeignKey("BranchId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
                         .WithMany()
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("AssetManagement.Domain.Entities.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("AssetUnit");
 
-                    b.Navigation("Branch");
-
                     b.Navigation("Company");
+
+                    b.Navigation("Vendor");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.RentalExtensionRequest", b =>
@@ -4746,6 +4883,33 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("Company");
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.VendorAsset", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.AssetMaster", "AssetMaster")
+                        .WithMany()
+                        .HasForeignKey("AssetMasterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.Vendor", "Vendor")
+                        .WithMany("VendorAssets")
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AssetMaster");
+
+                    b.Navigation("Company");
+
+                    b.Navigation("Vendor");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.VendorContract", b =>
                 {
                     b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
@@ -4836,6 +5000,11 @@ namespace AssetManagement.Infrastructure.Migrations
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetMovementRequest", b =>
                 {
                     b.Navigation("TransferImages");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetProcurement", b =>
+                {
+                    b.Navigation("PaymentHistories");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetRequest", b =>
@@ -4977,6 +5146,8 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("MaintenanceSchedules");
 
                     b.Navigation("Procurements");
+
+                    b.Navigation("VendorAssets");
                 });
 #pragma warning restore 612, 618
         }

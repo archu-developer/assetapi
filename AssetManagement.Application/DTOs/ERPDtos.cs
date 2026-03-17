@@ -119,6 +119,31 @@ namespace AssetManagement.Application.DTOs
         public string? ReviewRemarks { get; set; }
     }
 
+    public class RejectContractReasonDto
+    {
+        public string? Reason { get; set; }
+    }
+
+    // ─── VendorAsset ──────────────────────────────────────────────────────────
+    public class VendorAssetDto
+    {
+        public int Id { get; set; }
+        public int VendorId { get; set; }
+        public int AssetMasterId { get; set; }
+        public string AssetName { get; set; } = string.Empty;
+        public string AssetNumber { get; set; } = string.Empty;
+        public decimal? UnitPrice { get; set; }
+        public string? Notes { get; set; }
+    }
+
+    public class AddVendorAssetDto
+    {
+        [Required]
+        public int AssetMasterId { get; set; }
+        public decimal? UnitPrice { get; set; }
+        public string? Notes { get; set; }
+    }
+
     // ─── AssetProcurement ─────────────────────────────────────────────────────
     public class AssetProcurementDto
     {
@@ -138,6 +163,7 @@ namespace AssetManagement.Application.DTOs
         public string InvoiceNumber { get; set; } = string.Empty;
         public string? Notes { get; set; }
         public string ProcuredByName { get; set; } = string.Empty;
+        public string DeliveryStatus { get; set; } = "Pending";
         public DateTime CreatedAt { get; set; }
     }
 
@@ -167,6 +193,45 @@ namespace AssetManagement.Application.DTOs
 
         [MaxLength(30)]
         public string PaymentStatus { get; set; } = string.Empty;
+
+        public string? Notes { get; set; }
+    }
+
+    public class AssetProcurementInvoiceDto
+    {
+        public int Id { get; set; }
+        public string ProcurementNumber { get; set; } = string.Empty;
+        public string InvoiceNumber { get; set; } = string.Empty;
+        public DateTime PurchaseDate { get; set; }
+        // Vendor details
+        public string VendorName { get; set; } = string.Empty;
+        public string? VendorEmail { get; set; }
+        public string? VendorPhone { get; set; }
+        public string? VendorAddress { get; set; }
+        public string? VendorGST { get; set; }
+        // Asset details
+        public string AssetName { get; set; } = string.Empty;
+        public string? AssetCategory { get; set; }
+        // Amounts
+        public int Quantity { get; set; }
+        public decimal UnitPrice { get; set; }
+        public decimal TotalAmount { get; set; }
+        public decimal PaidAmount { get; set; }
+        public string PaymentStatus { get; set; } = string.Empty;
+        public string? Notes { get; set; }
+    }
+
+    public class ProcurementPaymentHistoryDto
+    {
+        public int Id { get; set; }
+        public int ProcurementId { get; set; }
+        public decimal AmountPaid { get; set; }
+        public decimal TotalPaidAfter { get; set; }
+        public decimal RemainingAfter { get; set; }
+        public string PaymentStatus { get; set; } = string.Empty;
+        public string? Notes { get; set; }
+        public string RecordedByName { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; }
     }
 
     // ─── AMCContract ──────────────────────────────────────────────────────────

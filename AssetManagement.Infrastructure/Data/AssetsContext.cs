@@ -78,6 +78,7 @@ namespace AssetManagement.Infrastructure.Data
 
         // ERP Module: Vendor Management
         public DbSet<Vendor> Vendors { get; set; }
+        public DbSet<VendorAsset> VendorAssets { get; set; }
         public DbSet<VendorContract> VendorContracts { get; set; }
         public DbSet<AssetProcurement> AssetProcurements { get; set; }
         public DbSet<AMCContract> AMCContracts { get; set; }
@@ -85,6 +86,7 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<MaintenanceHistory> MaintenanceHistories { get; set; }
         public DbSet<AssetDepreciation> AssetDepreciations { get; set; }
         public DbSet<AssetAuditRecord> AssetAuditRecords { get; set; }
+        public DbSet<ProcurementPaymentHistory> ProcurementPaymentHistories { get; set; }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
@@ -374,9 +376,9 @@ namespace AssetManagement.Infrastructure.Data
                 .HasForeignKey(r => r.AssetUnitId)
                 .OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<RentalAgreement>()
-                .HasOne(r => r.Branch)
+                .HasOne(r => r.Vendor)
                 .WithMany()
-                .HasForeignKey(r => r.BranchId)
+                .HasForeignKey(r => r.VendorId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             // ── EMI Schedule ──
@@ -387,9 +389,9 @@ namespace AssetManagement.Infrastructure.Data
                 .HasForeignKey(e => e.AssetUnitId)
                 .OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<EmiSchedule>()
-                .HasOne(e => e.Branch)
+                .HasOne(e => e.Vendor)
                 .WithMany()
-                .HasForeignKey(e => e.BranchId)
+                .HasForeignKey(e => e.VendorId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             // ── EMI Payment ──
@@ -421,6 +423,7 @@ namespace AssetManagement.Infrastructure.Data
 
             // ERP Module Query Filters
             modelBuilder.Entity<Vendor>().HasQueryFilter(v => (int?)v.CompanyId == _tenantService.GetCompanyId() && !v.IsDeleted);
+            modelBuilder.Entity<VendorAsset>().HasQueryFilter(va => (int?)va.CompanyId == _tenantService.GetCompanyId() && !va.IsDeleted);
             modelBuilder.Entity<VendorContract>().HasQueryFilter(v => (int?)v.CompanyId == _tenantService.GetCompanyId() && !v.IsDeleted);
             modelBuilder.Entity<AssetProcurement>().HasQueryFilter(p => (int?)p.CompanyId == _tenantService.GetCompanyId() && !p.IsDeleted);
             modelBuilder.Entity<AMCContract>().HasQueryFilter(a => (int?)a.CompanyId == _tenantService.GetCompanyId() && !a.IsDeleted);
@@ -428,6 +431,7 @@ namespace AssetManagement.Infrastructure.Data
             modelBuilder.Entity<MaintenanceHistory>().HasQueryFilter(m => (int?)m.CompanyId == _tenantService.GetCompanyId() && !m.IsDeleted);
             modelBuilder.Entity<AssetDepreciation>().HasQueryFilter(d => (int?)d.CompanyId == _tenantService.GetCompanyId() && !d.IsDeleted);
             modelBuilder.Entity<AssetAuditRecord>().HasQueryFilter(a => (int?)a.CompanyId == _tenantService.GetCompanyId() && !a.IsDeleted);
+            modelBuilder.Entity<ProcurementPaymentHistory>().HasQueryFilter(h => (int?)h.CompanyId == _tenantService.GetCompanyId() && !h.IsDeleted);
 
             // ERP FK Configurations (prevent multiple cascade paths)
             modelBuilder.Entity<VendorContract>()
@@ -496,6 +500,18 @@ namespace AssetManagement.Infrastructure.Data
                 .HasOne(r => r.AuditedBy)
                 .WithMany()
                 .HasForeignKey(r => r.AuditedById)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<ProcurementPaymentHistory>()
+                .HasOne(h => h.Procurement)
+                .WithMany(p => p.PaymentHistories)
+                .HasForeignKey(h => h.ProcurementId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<ProcurementPaymentHistory>()
+                .HasOne(h => h.RecordedBy)
+                .WithMany()
+                .HasForeignKey(h => h.RecordedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
         }
     }

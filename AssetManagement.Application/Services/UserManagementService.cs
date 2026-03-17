@@ -9,6 +9,16 @@ using AssetManagement.Domain.Interfaces;
 
 namespace AssetManagement.Application.Services
 {
+    /// <summary>
+    /// Roles assigned to main-branch (RK BAJAJ) users — they receive GLOBAL scope.
+    /// Sub-branch users (SubBranchManager) receive BRANCH scope.
+    /// </summary>
+    public static class RoleConstants
+    {
+        public static readonly string[] GlobalScopeRoles = { "Admin", "StaffManager", "TechnicalStaff", "Finance" };
+        public const string SubBranchRole = "SubBranchManager";
+    }
+
     public class UserManagementService : IUserManagementService
     {
         private readonly IUnitOfWork _unitOfWork;
@@ -31,9 +41,11 @@ namespace AssetManagement.Application.Services
             if (existing != null)
                 throw new InvalidOperationException("A user with this email already exists.");
 
-            // Determine scope based on branch assignment
-            var scope = dto.BranchId.HasValue ? "BRANCH" : "GLOBAL";
-            var scopeTargetId = dto.BranchId;
+            // Determine scope based on role: main-branch roles get GLOBAL, sub-branch manager gets BRANCH
+            var role = await _unitOfWork.Repository<Role>().GetByIdAsync(dto.RoleId);
+            bool isGlobalRole = role != null && RoleConstants.GlobalScopeRoles.Contains(role.Name);
+            var scope = isGlobalRole ? "GLOBAL" : "BRANCH";
+            var scopeTargetId = isGlobalRole ? (int?)null : dto.BranchId;
 
             var user = new User
             {
@@ -45,7 +57,7 @@ namespace AssetManagement.Application.Services
                 BranchId = dto.BranchId,
                 Scope = scope,
                 ScopeTargetId = scopeTargetId,
-                MustChangePassword = true
+                MustChangePassword = false
             };
 
             await _unitOfWork.Repository<User>().AddAsync(user);
@@ -81,11 +93,14 @@ namespace AssetManagement.Application.Services
             if (!string.IsNullOrEmpty(dto.Email)) user.Email = dto.Email;
             if (dto.RoleId.HasValue) user.RoleId = dto.RoleId.Value;
 
-            if (dto.BranchId.HasValue)
+            if (dto.RoleId.HasValue || dto.BranchId.HasValue)
             {
-                user.BranchId = dto.BranchId.Value;
-                user.Scope = "BRANCH";
-                user.ScopeTargetId = dto.BranchId.Value;
+                var roleId = dto.RoleId ?? user.RoleId;
+                var updatedRole = await _unitOfWork.Repository<Role>().GetByIdAsync(roleId);
+                bool isGlobal = updatedRole != null && RoleConstants.GlobalScopeRoles.Contains(updatedRole.Name);
+                user.Scope = isGlobal ? "GLOBAL" : "BRANCH";
+                user.ScopeTargetId = isGlobal ? (int?)null : (dto.BranchId ?? user.BranchId);
+                if (dto.BranchId.HasValue) user.BranchId = dto.BranchId.Value;
             }
 
             await _unitOfWork.Repository<User>().UpdateAsync(user);
@@ -110,7 +125,7 @@ namespace AssetManagement.Application.Services
             if (user == null) return false;
 
             user.PasswordHash = _authService.HashPassword(newPassword);
-            user.MustChangePassword = true;
+            user.MustChangePassword = false;
             await _unitOfWork.Repository<User>().UpdateAsync(user);
             await _unitOfWork.CompleteAsync();
             return true;

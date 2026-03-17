@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Interfaces;
@@ -8,7 +9,7 @@ namespace AssetManagement.API.Controllers
 {
     [Authorize]
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("api/asset-procurement")]
     public class AssetProcurementController : ControllerBase
     {
         private readonly IAssetProcurementService _procurementService;
@@ -42,13 +43,44 @@ namespace AssetManagement.API.Controllers
             return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
         }
 
+        [HttpPost("{id}/receive")]
+        public async Task<IActionResult> Receive(int id)
+        {
+            try
+            {
+                var item = await _procurementService.ReceiveProcurementAsync(id);
+                if (item == null) return NotFound();
+                return Ok(item);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
         [HttpPatch("{id}/payment")]
+        [HttpPut("{id}/payment")]
         public async Task<IActionResult> UpdatePayment(int id, [FromBody] UpdatePaymentDto dto)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
             var item = await _procurementService.UpdatePaymentAsync(id, dto);
             if (item == null) return NotFound();
             return Ok(item);
+        }
+
+        [HttpGet("{id}/invoice")]
+        public async Task<IActionResult> GetInvoice(int id)
+        {
+            var invoice = await _procurementService.GetInvoiceAsync(id);
+            if (invoice == null) return NotFound();
+            return Ok(invoice);
+        }
+
+        [HttpGet("{id}/payment-history")]
+        public async Task<IActionResult> GetPaymentHistory(int id)
+        {
+            var history = await _procurementService.GetPaymentHistoryAsync(id);
+            return Ok(history);
         }
 
         [HttpDelete("{id}")]

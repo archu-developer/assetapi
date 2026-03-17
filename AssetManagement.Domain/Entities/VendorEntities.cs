@@ -38,6 +38,24 @@ namespace AssetManagement.Domain.Entities
         public ICollection<AMCContract> AMCContracts { get; set; } = new List<AMCContract>();
         public ICollection<PreventiveMaintenanceSchedule> MaintenanceSchedules { get; set; } = new List<PreventiveMaintenanceSchedule>();
         public ICollection<MaintenanceHistory> MaintenanceHistories { get; set; } = new List<MaintenanceHistory>();
+        public ICollection<VendorAsset> VendorAssets { get; set; } = new List<VendorAsset>();
+    }
+
+    public class VendorAsset : BaseEntity
+    {
+        public int CompanyId { get; set; }
+        public Company Company { get; set; } = null!;
+
+        public int VendorId { get; set; }
+        public Vendor Vendor { get; set; } = null!;
+
+        public int AssetMasterId { get; set; }
+        public AssetMaster AssetMaster { get; set; } = null!;
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal? UnitPrice { get; set; }
+
+        public string? Notes { get; set; }
     }
 
     public class VendorContract : BaseEntity
@@ -117,6 +135,37 @@ namespace AssetManagement.Domain.Entities
 
         public int ProcuredById { get; set; }
         public User ProcuredBy { get; set; } = null!;
+
+        [MaxLength(20)]
+        public string DeliveryStatus { get; set; } = "Pending"; // Pending, Received
+
+        public ICollection<ProcurementPaymentHistory> PaymentHistories { get; set; } = new List<ProcurementPaymentHistory>();
+    }
+
+    public class ProcurementPaymentHistory : BaseEntity
+    {
+        public int CompanyId { get; set; }
+        public Company Company { get; set; } = null!;
+
+        public int ProcurementId { get; set; }
+        public AssetProcurement Procurement { get; set; } = null!;
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal AmountPaid { get; set; }
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal TotalPaidAfter { get; set; }
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal RemainingAfter { get; set; }
+
+        [MaxLength(30)]
+        public string PaymentStatus { get; set; } = string.Empty;
+
+        public string? Notes { get; set; }
+
+        public int RecordedByUserId { get; set; }
+        public User? RecordedBy { get; set; }
     }
 
     public class AMCContract : BaseEntity

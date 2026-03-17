@@ -8,7 +8,7 @@ namespace AssetManagement.API.Controllers
 {
     [Authorize]
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("api/vendor-contracts")]
     public class VendorContractController : ControllerBase
     {
         private readonly IVendorContractService _contractService;
@@ -47,6 +47,26 @@ namespace AssetManagement.API.Controllers
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
             var userId = GetUserId();
+            var contract = await _contractService.ReviewContractAsync(id, dto, userId);
+            if (contract == null) return NotFound();
+            return Ok(contract);
+        }
+
+        [HttpPost("{id}/approve")]
+        public async Task<IActionResult> Approve(int id)
+        {
+            var userId = GetUserId();
+            var dto = new ReviewVendorContractDto { Action = "Approved" };
+            var contract = await _contractService.ReviewContractAsync(id, dto, userId);
+            if (contract == null) return NotFound();
+            return Ok(contract);
+        }
+
+        [HttpPost("{id}/reject")]
+        public async Task<IActionResult> Reject(int id, [FromBody] RejectContractReasonDto? body = null)
+        {
+            var userId = GetUserId();
+            var dto = new ReviewVendorContractDto { Action = "Rejected", ReviewRemarks = body?.Reason };
             var contract = await _contractService.ReviewContractAsync(id, dto, userId);
             if (contract == null) return NotFound();
             return Ok(contract);

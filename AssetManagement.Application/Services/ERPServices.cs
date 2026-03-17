@@ -105,6 +105,51 @@ namespace AssetManagement.Application.Services
             return true;
         }
 
+        public async Task<IEnumerable<VendorAssetDto>> GetVendorAssetsAsync(int vendorId)
+        {
+            var list = await _uow.Repository<VendorAsset>().GetAsync(
+                va => va.VendorId == vendorId, false, "AssetMaster");
+            return list.OrderBy(va => va.AssetMaster?.AssetName).Select(MapVendorAssetToDto);
+        }
+
+        public async Task<VendorAssetDto> AddVendorAssetAsync(int vendorId, AddVendorAssetDto dto)
+        {
+            var companyId = _tenantService.GetCompanyId() ?? throw new InvalidOperationException("Company context required");
+            // Prevent duplicate
+            var existing = await _uow.Repository<VendorAsset>().GetAsync(
+                va => va.VendorId == vendorId && va.AssetMasterId == dto.AssetMasterId);
+            if (existing.Any())
+                throw new InvalidOperationException("This asset is already linked to the vendor.");
+
+            var va = new VendorAsset
+            {
+                CompanyId = companyId,
+                VendorId = vendorId,
+                AssetMasterId = dto.AssetMasterId,
+                UnitPrice = dto.UnitPrice,
+                Notes = dto.Notes,
+                CreatedAt = DateTime.UtcNow
+            };
+            await _uow.Repository<VendorAsset>().AddAsync(va);
+            await _uow.CompleteAsync();
+
+            var withInclude = await _uow.Repository<VendorAsset>().GetAsync(x => x.Id == va.Id, false, "AssetMaster");
+            return MapVendorAssetToDto(withInclude.First());
+        }
+
+        public async Task<bool> RemoveVendorAssetAsync(int vendorId, int assetMasterId)
+        {
+            var list = await _uow.Repository<VendorAsset>().GetAsync(
+                va => va.VendorId == vendorId && va.AssetMasterId == assetMasterId);
+            var va = list.FirstOrDefault();
+            if (va == null) return false;
+            va.IsDeleted = true;
+            va.LastModifiedAt = DateTime.UtcNow;
+            await _uow.Repository<VendorAsset>().UpdateAsync(va);
+            await _uow.CompleteAsync();
+            return true;
+        }
+
         private static VendorDto MapToDto(Vendor v) => new VendorDto
         {
             Id = v.Id,
@@ -117,6 +162,17 @@ namespace AssetManagement.Application.Services
             GSTNumber = v.GSTNumber,
             Status = v.Status,
             CreatedAt = v.CreatedAt
+        };
+
+        private static VendorAssetDto MapVendorAssetToDto(VendorAsset va) => new VendorAssetDto
+        {
+            Id = va.Id,
+            VendorId = va.VendorId,
+            AssetMasterId = va.AssetMasterId,
+            AssetName = va.AssetMaster?.AssetName ?? string.Empty,
+            AssetNumber = va.AssetMaster?.AssetNumber ?? string.Empty,
+            UnitPrice = va.UnitPrice,
+            Notes = va.Notes
         };
     }
 
@@ -303,6 +359,110 @@ namespace AssetManagement.Application.Services
             proc.LastModifiedAt = DateTime.UtcNow;
             await _uow.Repository<AssetProcurement>().UpdateAsync(proc);
             await _uow.CompleteAsync();
+
+            // Save payment history
+            var companyId2 = _tenantService.GetCompanyId() ?? 1;
+            var history = new ProcurementPaymentHistory
+            {
+                CompanyId = companyId2,
+                ProcurementId = id,
+                AmountPaid = dto.AdditionalPayment,
+                TotalPaidAfter = proc.PaidAmount,
+                RemainingAfter = proc.RemainingAmount,
+                PaymentStatus = proc.PaymentStatus,
+                Notes = dto.Notes,
+                RecordedByUserId = int.TryParse(_tenantService.GetUserId(), out var uid) ? uid : 0,
+                CreatedAt = DateTime.UtcNow
+            };
+            await _uow.Repository<ProcurementPaymentHistory>().AddAsync(history);
+            await _uow.CompleteAsync();
+
+            return MapToDto(proc);
+        }
+
+        public async Task<AssetProcurementDto?> ReceiveProcurementAsync(int id)
+        {
+            var list = await _uow.Repository<AssetProcurement>().GetAsync(p => p.Id == id, false, "Vendor,AssetMaster,ProcuredBy");
+            var proc = list.FirstOrDefault();
+            if (proc == null) return null;
+
+            if (proc.DeliveryStatus == "Received")
+                throw new InvalidOperationException("Assets have already been received for this procurement.");
+
+            var companyId = proc.CompanyId;
+            var assetMaster = proc.AssetMaster;
+
+            // Find main branch (RK BAJAJ)
+            var allBranches = await _uow.Repository<Branch>().GetAsync(b => b.CompanyId == companyId);
+            var mainBranch = allBranches.FirstOrDefault(b =>
+                b.OrganizationType != null &&
+                (b.OrganizationType.Equals("Main", StringComparison.OrdinalIgnoreCase) ||
+                 b.OrganizationType.Equals("MainBranch", StringComparison.OrdinalIgnoreCase)));
+            int targetBranchId = mainBranch?.Id ?? allBranches.FirstOrDefault()?.Id ?? 1;
+
+            // Update BranchStock
+            var stocks = await _uow.Repository<BranchStock>().GetAsync(
+                bs => bs.AssetMasterId == assetMaster.Id && bs.BranchId == targetBranchId);
+            var stock = stocks.FirstOrDefault();
+            if (stock == null)
+            {
+                stock = new BranchStock
+                {
+                    CompanyId = companyId,
+                    AssetMasterId = assetMaster.Id,
+                    BranchId = targetBranchId,
+                    AvailableQuantity = proc.Quantity,
+                    MinimumStockLevel = 5,
+                    RowVersion = new byte[8]
+                };
+                await _uow.Repository<BranchStock>().AddAsync(stock);
+            }
+            else
+            {
+                stock.AvailableQuantity += proc.Quantity;
+                if (stock.RowVersion == null || stock.RowVersion.Length == 0) stock.RowVersion = new byte[8];
+                await _uow.Repository<BranchStock>().UpdateAsync(stock);
+            }
+
+            // Record StockTransaction
+            var txn = new StockTransaction
+            {
+                CompanyId = companyId,
+                BranchId = targetBranchId,
+                AssetMasterId = assetMaster.Id,
+                Quantity = proc.Quantity,
+                DeltaQuantity = proc.Quantity,
+                Type = TransactionType.Purchase,
+                TransactionDate = DateTime.UtcNow,
+                Remarks = $"Received via {proc.ProcurementNumber} from vendor {proc.Vendor?.VendorName ?? "Unknown"}.",
+                UnitCost = proc.UnitPrice,
+                UnitPrice = 0,
+                CreatedById = proc.ProcuredById
+            };
+            await _uow.Repository<StockTransaction>().AddAsync(txn);
+
+            // Create individual AssetUnits
+            for (int i = 1; i <= proc.Quantity; i++)
+            {
+                var unit = new AssetUnit
+                {
+                    CompanyId = companyId,
+                    AssetMasterId = assetMaster.Id,
+                    SerialNumber = $"{assetMaster.AssetName.Replace(" ", "-")}-{Guid.NewGuid().ToString().Substring(0, 4).ToUpper()}-{i:D3}",
+                    BranchId = targetBranchId,
+                    Status = "Available",
+                    PurchaseType = "FullPurchase",
+                    CreatedAt = DateTime.UtcNow
+                };
+                await _uow.Repository<AssetUnit>().AddAsync(unit);
+            }
+
+            // Mark as received
+            proc.DeliveryStatus = "Received";
+            proc.LastModifiedAt = DateTime.UtcNow;
+            await _uow.Repository<AssetProcurement>().UpdateAsync(proc);
+            await _uow.CompleteAsync();
+
             return MapToDto(proc);
         }
 
@@ -337,8 +497,55 @@ namespace AssetManagement.Application.Services
             InvoiceNumber = p.InvoiceNumber,
             Notes = p.Notes,
             ProcuredByName = p.ProcuredBy?.Username ?? string.Empty,
+            DeliveryStatus = p.DeliveryStatus,
             CreatedAt = p.CreatedAt
         };
+
+        public async Task<IEnumerable<ProcurementPaymentHistoryDto>> GetPaymentHistoryAsync(int procurementId)
+        {
+            var list = await _uow.Repository<ProcurementPaymentHistory>().GetAsync(
+                h => h.ProcurementId == procurementId, false, "RecordedBy");
+            return list.OrderBy(h => h.CreatedAt).Select(h => new ProcurementPaymentHistoryDto
+            {
+                Id = h.Id,
+                ProcurementId = h.ProcurementId,
+                AmountPaid = h.AmountPaid,
+                TotalPaidAfter = h.TotalPaidAfter,
+                RemainingAfter = h.RemainingAfter,
+                PaymentStatus = h.PaymentStatus,
+                Notes = h.Notes,
+                RecordedByName = h.RecordedBy?.Username ?? string.Empty,
+                CreatedAt = h.CreatedAt
+            });
+        }
+
+        public async Task<AssetProcurementInvoiceDto?> GetInvoiceAsync(int id)
+        {
+            var items = await _uow.Repository<AssetProcurement>().GetAsync(
+                p => p.Id == id, false, "Vendor,AssetMaster,AssetMaster.Category");
+            var p = items.FirstOrDefault();
+            if (p == null) return null;
+            return new AssetProcurementInvoiceDto
+            {
+                Id = p.Id,
+                ProcurementNumber = p.ProcurementNumber,
+                InvoiceNumber = p.InvoiceNumber,
+                PurchaseDate = p.PurchaseDate,
+                VendorName = p.Vendor?.VendorName ?? string.Empty,
+                VendorEmail = p.Vendor?.Email,
+                VendorPhone = p.Vendor?.Phone,
+                VendorAddress = p.Vendor?.Address,
+                VendorGST = p.Vendor?.GSTNumber,
+                AssetName = p.AssetMaster?.AssetName ?? string.Empty,
+                AssetCategory = p.AssetMaster?.Category?.Name,
+                Quantity = p.Quantity,
+                UnitPrice = p.UnitPrice,
+                TotalAmount = p.TotalAmount,
+                PaidAmount = p.PaidAmount,
+                PaymentStatus = p.PaymentStatus,
+                Notes = p.Notes,
+            };
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────

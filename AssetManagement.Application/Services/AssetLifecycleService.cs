@@ -92,15 +92,15 @@ namespace AssetManagement.Application.Services
 
             // Get rental history
             var rentals = await _unitOfWork.Repository<RentalAgreement>()
-                .GetAsync(r => r.AssetUnitId == assetUnitId, false, "Branch");
+                .GetAsync(r => r.AssetUnitId == assetUnitId, false, "Vendor");
             var rentalDtos = rentals.OrderByDescending(r => r.CreatedAt).Select(r => new RentalAgreementDto
             {
                 Id = r.Id,
                 AssetUnitId = r.AssetUnitId,
                 SerialNumber = unit.SerialNumber,
                 AssetName = unit.AssetMaster?.AssetName ?? "",
-                BranchId = r.BranchId,
-                BranchName = r.Branch?.Name ?? "",
+                VendorId = r.VendorId,
+                VendorName = r.Vendor?.VendorName ?? "",
                 RentalStartDate = r.RentalStartDate,
                 RentalEndDate = r.RentalEndDate,
                 MonthlyAmount = r.MonthlyAmount,
@@ -114,7 +114,7 @@ namespace AssetManagement.Application.Services
 
             // Get EMI schedules
             var emiSchedules = await _unitOfWork.Repository<EmiSchedule>()
-                .GetAsync(e => e.AssetUnitId == assetUnitId, false, "Branch,Payments");
+                .GetAsync(e => e.AssetUnitId == assetUnitId, false, "Vendor,Payments");
             var emiDtos = new List<EmiScheduleDto>();
             foreach (var emi in emiSchedules.OrderByDescending(e => e.CreatedAt))
             {
@@ -312,8 +312,8 @@ namespace AssetManagement.Application.Services
                 AssetUnitId = emi.AssetUnitId,
                 SerialNumber = unit.SerialNumber,
                 AssetName = unit.AssetMaster?.AssetName ?? "",
-                BranchId = emi.BranchId,
-                BranchName = emi.Branch?.Name ?? "",
+                VendorId = emi.VendorId,
+                VendorName = emi.Vendor?.VendorName ?? "",
                 TotalInstallments = emi.TotalInstallments,
                 TotalAmount = emi.TotalAmount,
                 MonthlyAmount = emi.MonthlyAmount,

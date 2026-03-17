@@ -9,7 +9,7 @@ namespace AssetManagement.API.Controllers
 {
     [Authorize]
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("api/vendors")]
     public class VendorController : ControllerBase
     {
         private readonly IVendorService _vendorService;
@@ -53,6 +53,7 @@ namespace AssetManagement.API.Controllers
         }
 
         [HttpPatch("{id}/toggle-status")]
+        [HttpPut("{id}/status")]
         public async Task<IActionResult> ToggleStatus(int id)
         {
             var result = await _vendorService.ToggleVendorStatusAsync(id);
@@ -64,6 +65,37 @@ namespace AssetManagement.API.Controllers
         public async Task<IActionResult> Delete(int id)
         {
             var result = await _vendorService.DeleteVendorAsync(id);
+            if (!result) return NotFound();
+            return NoContent();
+        }
+
+        // ── Vendor Assets ──────────────────────────────────────────────────────
+
+        [HttpGet("{vendorId}/assets")]
+        public async Task<IActionResult> GetAssets(int vendorId)
+        {
+            var assets = await _vendorService.GetVendorAssetsAsync(vendorId);
+            return Ok(assets);
+        }
+
+        [HttpPost("{vendorId}/assets")]
+        public async Task<IActionResult> AddAsset(int vendorId, [FromBody] AddVendorAssetDto dto)
+        {
+            try
+            {
+                var asset = await _vendorService.AddVendorAssetAsync(vendorId, dto);
+                return Ok(asset);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpDelete("{vendorId}/assets/{assetMasterId}")]
+        public async Task<IActionResult> RemoveAsset(int vendorId, int assetMasterId)
+        {
+            var result = await _vendorService.RemoveVendorAssetAsync(vendorId, assetMasterId);
             if (!result) return NotFound();
             return NoContent();
         }

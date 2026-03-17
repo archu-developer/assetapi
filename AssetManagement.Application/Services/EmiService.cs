@@ -37,7 +37,7 @@ namespace AssetManagement.Application.Services
             {
                 CompanyId = companyId,
                 AssetUnitId = dto.AssetUnitId,
-                BranchId = dto.BranchId,
+                VendorId = dto.VendorId,
                 TotalInstallments = dto.TotalInstallments,
                 TotalAmount = dto.TotalAmount,
                 MonthlyAmount = monthlyAmount,
@@ -73,7 +73,7 @@ namespace AssetManagement.Application.Services
             // Log lifecycle event
             await _lifecycleService.LogEventAsync(dto.AssetUnitId, "EmiCreated",
                 $"EMI schedule created. {dto.TotalInstallments} installments of {monthlyAmount:C}. Total: {dto.TotalAmount:C}",
-                dto.BranchId, adminUserId);
+                null, adminUserId);
 
             return await GetScheduleByIdAsync(schedule.Id) ?? throw new InvalidOperationException("Failed to create EMI schedule");
         }
@@ -121,7 +121,7 @@ namespace AssetManagement.Application.Services
             {
                 await _lifecycleService.LogEventAsync(sch.AssetUnitId, "EmiPayment",
                     $"EMI installment #{payment.InstallmentNumber} paid. Amount: {payment.Amount:C}. Penalty: {payment.PenaltyAmount:C}",
-                    sch.BranchId, adminUserId);
+                    null, adminUserId);
             }
 
             return await GetScheduleByIdAsync(scheduleId);
@@ -151,10 +151,10 @@ namespace AssetManagement.Application.Services
             return result;
         }
 
-        public async Task<IEnumerable<EmiScheduleDto>> GetBranchSchedulesAsync(int branchId)
+        public async Task<IEnumerable<EmiScheduleDto>> GetBranchSchedulesAsync(int vendorId)
         {
             var schedules = await _unitOfWork.Repository<EmiSchedule>()
-                .GetAsync(s => s.BranchId == branchId);
+                .GetAsync(s => s.VendorId == vendorId);
             var result = new List<EmiScheduleDto>();
             foreach (var s in schedules.OrderByDescending(s => s.CreatedAt))
                 result.Add(await MapToDto(s));
@@ -190,7 +190,7 @@ namespace AssetManagement.Application.Services
             var units = await _unitOfWork.Repository<AssetUnit>().GetAsync(
                 u => u.Id == schedule.AssetUnitId, false, "AssetMaster");
             var unit = units.FirstOrDefault();
-            var branch = await _unitOfWork.Repository<Branch>().GetByIdAsync(schedule.BranchId);
+            var vendor = await _unitOfWork.Repository<Vendor>().GetByIdAsync(schedule.VendorId);
             var payments = await _unitOfWork.Repository<EmiPayment>()
                 .GetAsync(p => p.EmiScheduleId == schedule.Id);
 
@@ -201,8 +201,8 @@ namespace AssetManagement.Application.Services
                 AssetUnitId = schedule.AssetUnitId,
                 SerialNumber = unit?.SerialNumber ?? "",
                 AssetName = unit?.AssetMaster?.AssetName ?? "",
-                BranchId = schedule.BranchId,
-                BranchName = branch?.Name ?? "",
+                VendorId = schedule.VendorId,
+                VendorName = vendor?.VendorName ?? "",
                 TotalInstallments = schedule.TotalInstallments,
                 TotalAmount = schedule.TotalAmount,
                 MonthlyAmount = schedule.MonthlyAmount,

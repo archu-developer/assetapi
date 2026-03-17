@@ -87,8 +87,8 @@ namespace AssetManagement.Application.DTOs
         public int AssetUnitId { get; set; }
         public string SerialNumber { get; set; } = string.Empty;
         public string AssetName { get; set; } = string.Empty;
-        public int BranchId { get; set; }
-        public string BranchName { get; set; } = string.Empty;
+        public int VendorId { get; set; }
+        public string VendorName { get; set; } = string.Empty;
         public DateTime RentalStartDate { get; set; }
         public DateTime RentalEndDate { get; set; }
         public decimal MonthlyAmount { get; set; }
@@ -106,7 +106,7 @@ namespace AssetManagement.Application.DTOs
     public class CreateRentalAgreementDto
     {
         public int AssetUnitId { get; set; }
-        public int BranchId { get; set; }
+        public int VendorId { get; set; }
         public DateTime RentalStartDate { get; set; }
         public DateTime RentalEndDate { get; set; }
         public decimal MonthlyAmount { get; set; }
@@ -131,8 +131,8 @@ namespace AssetManagement.Application.DTOs
         public int AssetUnitId { get; set; }
         public string SerialNumber { get; set; } = string.Empty;
         public string AssetName { get; set; } = string.Empty;
-        public int BranchId { get; set; }
-        public string BranchName { get; set; } = string.Empty;
+        public int VendorId { get; set; }
+        public string VendorName { get; set; } = string.Empty;
         public int TotalInstallments { get; set; }
         public decimal TotalAmount { get; set; }
         public decimal MonthlyAmount { get; set; }
@@ -159,7 +159,7 @@ namespace AssetManagement.Application.DTOs
     public class CreateEmiScheduleDto
     {
         public int AssetUnitId { get; set; }
-        public int BranchId { get; set; }
+        public int VendorId { get; set; }
         public int TotalInstallments { get; set; }
         public decimal TotalAmount { get; set; }
     }
