@@ -42,6 +42,15 @@ namespace AssetManagement.API.Controllers
             return CreatedAtAction(nameof(GetById), new { id = contract.Id }, contract);
         }
 
+        [HttpPut("{id}")]
+        public async Task<IActionResult> Update(int id, [FromBody] CreateVendorContractDto dto)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+            var contract = await _contractService.UpdateContractAsync(id, dto);
+            if (contract == null) return NotFound();
+            return Ok(contract);
+        }
+
         [HttpPost("{id}/review")]
         public async Task<IActionResult> Review(int id, [FromBody] ReviewVendorContractDto dto)
         {

@@ -87,6 +87,7 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<AssetDepreciation> AssetDepreciations { get; set; }
         public DbSet<AssetAuditRecord> AssetAuditRecords { get; set; }
         public DbSet<ProcurementPaymentHistory> ProcurementPaymentHistories { get; set; }
+        public DbSet<ProcurementPaymentSchedule> ProcurementPaymentSchedules { get; set; }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {

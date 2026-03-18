@@ -424,6 +424,34 @@ namespace AssetManagement.Application.DTOs
         public string? Remarks { get; set; }
     }
 
+    // ─── ProcurementPaymentSchedule ───────────────────────────────────────────
+    public class ProcurementPaymentScheduleDto
+    {
+        public int Id { get; set; }
+        public int ProcurementId { get; set; }
+        public string ProcurementNumber { get; set; } = string.Empty;
+        public string AssetName { get; set; } = string.Empty;
+        public int InstallmentNumber { get; set; }
+        public DateTime DueDate { get; set; }
+        public decimal Amount { get; set; }
+        public string Status { get; set; } = "Pending";
+        public string? Notes { get; set; }
+        public DateTime? PaidDate { get; set; }
+        public int DaysUntilDue { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class GeneratePaymentScheduleDto
+    {
+        [Required]
+        public int NumberOfInstallments { get; set; }
+
+        [Required]
+        public DateTime FirstDueDate { get; set; }
+
+        public string? Notes { get; set; }
+    }
+
     // ─── Dashboard Alerts ─────────────────────────────────────────────────────
     public class MaintenanceDashboardAlertDto
     {

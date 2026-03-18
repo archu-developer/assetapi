@@ -6,5 +6,6 @@ namespace AssetManagement.Domain.Interfaces
         string? GetUserId();
         string GetUserScope();
         int? GetScopeTargetId();
+        int? GetBranchId();
     }
 }

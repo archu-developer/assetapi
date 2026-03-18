@@ -140,6 +140,30 @@ namespace AssetManagement.Domain.Entities
         public string DeliveryStatus { get; set; } = "Pending"; // Pending, Received
 
         public ICollection<ProcurementPaymentHistory> PaymentHistories { get; set; } = new List<ProcurementPaymentHistory>();
+        public ICollection<ProcurementPaymentSchedule> PaymentSchedules { get; set; } = new List<ProcurementPaymentSchedule>();
+    }
+
+    public class ProcurementPaymentSchedule : BaseEntity
+    {
+        public int CompanyId { get; set; }
+        public Company Company { get; set; } = null!;
+
+        public int ProcurementId { get; set; }
+        public AssetProcurement Procurement { get; set; } = null!;
+
+        public DateTime DueDate { get; set; }
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal Amount { get; set; }
+
+        [MaxLength(20)]
+        public string Status { get; set; } = "Pending"; // Pending, Paid, Overdue
+
+        public string? Notes { get; set; }
+
+        public int InstallmentNumber { get; set; }
+
+        public DateTime? PaidDate { get; set; }
     }
 
     public class ProcurementPaymentHistory : BaseEntity

@@ -38,8 +38,11 @@ namespace AssetManagement.Application.Services
                 PurchaseType = u.PurchaseType,
                 BranchId = u.BranchId,
                 BranchName = u.Branch?.Name ?? "",
+                InsuranceProvider = u.InsuranceProvider,
                 InsuranceEndDate = u.InsuranceEndDate,
+                WarrantyProvider = u.WarrantyProvider,
                 WarrantyEndDate = u.WarrantyEndDate,
+                UnitCost = u.AssetMaster?.WeightedAverageCost ?? 0,
                 CreatedAt = u.CreatedAt
             }).ToList();
         }
@@ -134,10 +137,12 @@ namespace AssetManagement.Application.Services
                 PurchaseType = unit.PurchaseType,
                 BranchId = unit.BranchId,
                 BranchName = unit.Branch?.Name ?? "",
+                InsuranceProvider = unit.InsuranceProvider,
                 InsurancePolicyNumber = unit.InsurancePolicyNumber,
                 InsuranceStartDate = unit.InsuranceStartDate,
                 InsuranceEndDate = unit.InsuranceEndDate,
                 InsuranceRemainingDays = unit.InsuranceEndDate.HasValue ? (unit.InsuranceEndDate.Value.Date - today).Days : null,
+                WarrantyProvider = unit.WarrantyProvider,
                 WarrantyStartDate = unit.WarrantyStartDate,
                 WarrantyEndDate = unit.WarrantyEndDate,
                 WarrantyRemainingDays = unit.WarrantyEndDate.HasValue ? (unit.WarrantyEndDate.Value.Date - today).Days : null,
@@ -207,6 +212,8 @@ namespace AssetManagement.Application.Services
             unit.InsuranceEndDate = dto.NewEndDate;
             if (!string.IsNullOrEmpty(dto.NewPolicyNumber))
                 unit.InsurancePolicyNumber = dto.NewPolicyNumber;
+            if (!string.IsNullOrEmpty(dto.InsuranceProvider))
+                unit.InsuranceProvider = dto.InsuranceProvider;
 
             await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
 

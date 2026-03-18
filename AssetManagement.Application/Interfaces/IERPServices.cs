@@ -22,6 +22,7 @@ namespace AssetManagement.Application.Interfaces
         Task<IEnumerable<VendorContractDto>> GetAllContractsAsync(int? vendorId = null, string? status = null);
         Task<VendorContractDto?> GetContractByIdAsync(int id);
         Task<VendorContractDto> CreateContractAsync(CreateVendorContractDto dto, int createdByUserId);
+        Task<VendorContractDto?> UpdateContractAsync(int id, CreateVendorContractDto dto);
         Task<VendorContractDto?> ReviewContractAsync(int id, ReviewVendorContractDto dto, int reviewedByUserId);
         Task<bool> DeleteContractAsync(int id);
     }
@@ -36,6 +37,10 @@ namespace AssetManagement.Application.Interfaces
         Task<bool> DeleteProcurementAsync(int id);
         Task<IEnumerable<ProcurementPaymentHistoryDto>> GetPaymentHistoryAsync(int procurementId);
         Task<AssetProcurementInvoiceDto?> GetInvoiceAsync(int id);
+        Task<IEnumerable<ProcurementPaymentScheduleDto>> GetPaymentSchedulesAsync(int procurementId);
+        Task<IEnumerable<ProcurementPaymentScheduleDto>> GeneratePaymentScheduleAsync(int procurementId, GeneratePaymentScheduleDto dto);
+        Task<ProcurementPaymentScheduleDto?> MarkSchedulePaidAsync(int scheduleId);
+        Task<IEnumerable<ProcurementPaymentScheduleDto>> GetUpcomingPaymentSchedulesAsync(int daysAhead = 30);
     }
 
     public interface IAMCService

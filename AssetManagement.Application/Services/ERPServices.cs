@@ -27,7 +27,7 @@ namespace AssetManagement.Application.Services
         {
             var vendors = await _uow.Repository<Vendor>().GetAsync(
                 v => status == null || v.Status == status);
-            return vendors.OrderBy(v => v.VendorName).Select(MapToDto);
+            return vendors.OrderByDescending(v => v.CreatedAt).Select(MapToDto);
         }
 
         public async Task<VendorDto?> GetVendorByIdAsync(int id)
@@ -247,6 +247,31 @@ namespace AssetManagement.Application.Services
             return MapToDto(contract);
         }
 
+        public async Task<VendorContractDto?> UpdateContractAsync(int id, CreateVendorContractDto dto)
+        {
+            var list = await _uow.Repository<VendorContract>().GetAsync(c => c.Id == id, false, "Vendor,ReviewedBy");
+            var contract = list.FirstOrDefault();
+            if (contract == null) return null;
+
+            contract.VendorId = dto.VendorId;
+            contract.ContractName = dto.ContractName;
+            contract.ContractNumber = dto.ContractNumber;
+            contract.ContractStartDate = dto.ContractStartDate;
+            contract.ContractEndDate = dto.ContractEndDate;
+            contract.ContractAmount = dto.ContractAmount;
+            contract.BillingCycle = dto.BillingCycle;
+            contract.CustomIntervalDays = dto.CustomIntervalDays;
+            contract.Notes = dto.Notes;
+            contract.LastModifiedAt = DateTime.UtcNow;
+
+            await _uow.Repository<VendorContract>().UpdateAsync(contract);
+            await _uow.CompleteAsync();
+
+            // Re-load with navigation properties
+            var updated = await _uow.Repository<VendorContract>().GetAsync(c => c.Id == id, false, "Vendor,ReviewedBy");
+            return updated.Select(MapToDto).FirstOrDefault();
+        }
+
         public async Task<bool> DeleteContractAsync(int id)
         {
             var list = await _uow.Repository<VendorContract>().GetAsync(c => c.Id == id);
@@ -301,7 +326,7 @@ namespace AssetManagement.Application.Services
                 p => (vendorId == null || p.VendorId == vendorId) &&
                      (paymentStatus == null || p.PaymentStatus == paymentStatus),
                 false, "Vendor,AssetMaster,ProcuredBy");
-            return list.OrderByDescending(p => p.PurchaseDate).Select(MapToDto);
+            return list.OrderByDescending(p => p.CreatedAt).Select(MapToDto);
         }
 
         public async Task<AssetProcurementDto?> GetProcurementByIdAsync(int id)
@@ -329,7 +354,7 @@ namespace AssetManagement.Application.Services
                 RemainingAmount = totalAmount,
                 PaidAmount = 0,
                 PaymentStatus = "PendingPayment",
-                PurchaseDate = dto.PurchaseDate,
+                PurchaseDate = DateTime.UtcNow,
                 InvoiceNumber = dto.InvoiceNumber,
                 Notes = dto.Notes,
                 ProcuredById = procuredByUserId,
@@ -546,6 +571,136 @@ namespace AssetManagement.Application.Services
                 Notes = p.Notes,
             };
         }
+
+        public async Task<IEnumerable<ProcurementPaymentScheduleDto>> GetPaymentSchedulesAsync(int procurementId)
+        {
+            var list = await _uow.Repository<ProcurementPaymentSchedule>().GetAsync(
+                s => s.ProcurementId == procurementId, false, "Procurement,Procurement.AssetMaster");
+
+            // Auto-update overdue status
+            var now = DateTime.UtcNow;
+            foreach (var s in list.Where(s => s.Status == "Pending" && s.DueDate < now))
+            {
+                s.Status = "Overdue";
+                await _uow.Repository<ProcurementPaymentSchedule>().UpdateAsync(s);
+            }
+            if (list.Any(s => s.Status == "Overdue"))
+                await _uow.CompleteAsync();
+
+            return list.OrderBy(s => s.InstallmentNumber).Select(MapScheduleToDto);
+        }
+
+        public async Task<IEnumerable<ProcurementPaymentScheduleDto>> GeneratePaymentScheduleAsync(int procurementId, GeneratePaymentScheduleDto dto)
+        {
+            var procList = await _uow.Repository<AssetProcurement>().GetAsync(p => p.Id == procurementId, false, "AssetMaster");
+            var proc = procList.FirstOrDefault() ?? throw new Exception("Procurement not found");
+
+            var companyId = _tenantService.GetCompanyId() ?? 1;
+            var remaining = proc.RemainingAmount;
+            var installmentAmount = Math.Round(remaining / dto.NumberOfInstallments, 2);
+
+            // Delete existing pending/overdue schedules
+            var existing = await _uow.Repository<ProcurementPaymentSchedule>().GetAsync(
+                s => s.ProcurementId == procurementId && s.Status != "Paid");
+            foreach (var e in existing)
+            {
+                e.IsDeleted = true;
+                await _uow.Repository<ProcurementPaymentSchedule>().UpdateAsync(e);
+            }
+            await _uow.CompleteAsync();
+
+            var schedules = new List<ProcurementPaymentSchedule>();
+            for (int i = 1; i <= dto.NumberOfInstallments; i++)
+            {
+                // Last installment gets any rounding remainder
+                var amount = (i == dto.NumberOfInstallments)
+                    ? remaining - (installmentAmount * (dto.NumberOfInstallments - 1))
+                    : installmentAmount;
+
+                var schedule = new ProcurementPaymentSchedule
+                {
+                    CompanyId = companyId,
+                    ProcurementId = procurementId,
+                    InstallmentNumber = i,
+                    DueDate = dto.FirstDueDate.AddMonths(i - 1),
+                    Amount = amount,
+                    Status = "Pending",
+                    Notes = dto.Notes,
+                    CreatedAt = DateTime.UtcNow
+                };
+                schedules.Add(schedule);
+                await _uow.Repository<ProcurementPaymentSchedule>().AddAsync(schedule);
+            }
+            await _uow.CompleteAsync();
+
+            return schedules.Select(s => new ProcurementPaymentScheduleDto
+            {
+                Id = s.Id,
+                ProcurementId = s.ProcurementId,
+                ProcurementNumber = proc.ProcurementNumber,
+                AssetName = proc.AssetMaster?.AssetName ?? string.Empty,
+                InstallmentNumber = s.InstallmentNumber,
+                DueDate = s.DueDate,
+                Amount = s.Amount,
+                Status = s.Status,
+                Notes = s.Notes,
+                DaysUntilDue = (int)(s.DueDate - DateTime.UtcNow).TotalDays,
+                CreatedAt = s.CreatedAt
+            });
+        }
+
+        public async Task<ProcurementPaymentScheduleDto?> MarkSchedulePaidAsync(int scheduleId)
+        {
+            var list = await _uow.Repository<ProcurementPaymentSchedule>().GetAsync(
+                s => s.Id == scheduleId, false, "Procurement,Procurement.AssetMaster");
+            var schedule = list.FirstOrDefault();
+            if (schedule == null) return null;
+
+            schedule.Status = "Paid";
+            schedule.PaidDate = DateTime.UtcNow;
+            schedule.LastModifiedAt = DateTime.UtcNow;
+            await _uow.Repository<ProcurementPaymentSchedule>().UpdateAsync(schedule);
+            await _uow.CompleteAsync();
+
+            return MapScheduleToDto(schedule);
+        }
+
+        public async Task<IEnumerable<ProcurementPaymentScheduleDto>> GetUpcomingPaymentSchedulesAsync(int daysAhead = 30)
+        {
+            var threshold = DateTime.UtcNow.AddDays(daysAhead);
+            var now = DateTime.UtcNow;
+            var list = await _uow.Repository<ProcurementPaymentSchedule>().GetAsync(
+                s => s.Status != "Paid" && s.DueDate <= threshold,
+                false, "Procurement,Procurement.AssetMaster");
+
+            // Mark overdue
+            foreach (var s in list.Where(s => s.DueDate < now && s.Status == "Pending"))
+            {
+                s.Status = "Overdue";
+                await _uow.Repository<ProcurementPaymentSchedule>().UpdateAsync(s);
+            }
+            if (list.Any())
+                await _uow.CompleteAsync();
+
+            return list.OrderBy(s => s.DueDate).Select(MapScheduleToDto);
+        }
+
+        private static ProcurementPaymentScheduleDto MapScheduleToDto(ProcurementPaymentSchedule s) =>
+            new ProcurementPaymentScheduleDto
+            {
+                Id = s.Id,
+                ProcurementId = s.ProcurementId,
+                ProcurementNumber = s.Procurement?.ProcurementNumber ?? string.Empty,
+                AssetName = s.Procurement?.AssetMaster?.AssetName ?? string.Empty,
+                InstallmentNumber = s.InstallmentNumber,
+                DueDate = s.DueDate,
+                Amount = s.Amount,
+                Status = s.Status,
+                Notes = s.Notes,
+                PaidDate = s.PaidDate,
+                DaysUntilDue = (int)(s.DueDate - DateTime.UtcNow).TotalDays,
+                CreatedAt = s.CreatedAt
+            };
     }
 
     // ─────────────────────────────────────────────────────────────────────────

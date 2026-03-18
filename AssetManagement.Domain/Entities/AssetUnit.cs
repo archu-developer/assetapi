@@ -28,10 +28,16 @@ namespace AssetManagement.Domain.Entities
         [MaxLength(50)]
         public string PurchaseType { get; set; } = "FullPurchase"; // FullPurchase, EMI, Rental
 
+        [MaxLength(200)]
+        public string? InsuranceProvider { get; set; }
+
         [MaxLength(100)]
         public string? InsurancePolicyNumber { get; set; }
         public DateTime? InsuranceStartDate { get; set; }
         public DateTime? InsuranceEndDate { get; set; }
+
+        [MaxLength(200)]
+        public string? WarrantyProvider { get; set; }
 
         public DateTime? WarrantyStartDate { get; set; }
         public DateTime? WarrantyEndDate { get; set; }

@@ -143,6 +143,11 @@ namespace AssetManagement.Infrastructure.Identity
                 claims.Add(new Claim("ScopeTargetId", user.ScopeTargetId.Value.ToString()));
             }
 
+            if (user.BranchId.HasValue)
+            {
+                claims.Add(new Claim("BranchId", user.BranchId.Value.ToString()));
+            }
+
             var token = new JwtSecurityToken(
                 _configuration["Jwt:Issuer"],
                 _configuration["Jwt:Audience"],

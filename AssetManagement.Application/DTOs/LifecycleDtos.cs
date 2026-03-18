@@ -20,12 +20,14 @@ namespace AssetManagement.Application.DTOs
         public string BranchName { get; set; } = string.Empty;
 
         // Insurance
+        public string? InsuranceProvider { get; set; }
         public string? InsurancePolicyNumber { get; set; }
         public DateTime? InsuranceStartDate { get; set; }
         public DateTime? InsuranceEndDate { get; set; }
         public int? InsuranceRemainingDays { get; set; }
 
         // Warranty
+        public string? WarrantyProvider { get; set; }
         public DateTime? WarrantyStartDate { get; set; }
         public DateTime? WarrantyEndDate { get; set; }
         public int? WarrantyRemainingDays { get; set; }
@@ -51,8 +53,11 @@ namespace AssetManagement.Application.DTOs
         public string PurchaseType { get; set; } = string.Empty;
         public int BranchId { get; set; }
         public string BranchName { get; set; } = string.Empty;
+        public string? InsuranceProvider { get; set; }
         public DateTime? InsuranceEndDate { get; set; }
+        public string? WarrantyProvider { get; set; }
         public DateTime? WarrantyEndDate { get; set; }
+        public decimal UnitCost { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 
@@ -216,6 +221,7 @@ namespace AssetManagement.Application.DTOs
     {
         public DateTime NewEndDate { get; set; }
         public string? NewPolicyNumber { get; set; }
+        public string? InsuranceProvider { get; set; }
         public decimal? ExtensionCost { get; set; }
     }
 

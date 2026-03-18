@@ -91,6 +91,43 @@ namespace AssetManagement.API.Controllers
             return NoContent();
         }
 
+        [HttpGet("{id}/payment-schedules")]
+        public async Task<IActionResult> GetPaymentSchedules(int id)
+        {
+            var schedules = await _procurementService.GetPaymentSchedulesAsync(id);
+            return Ok(schedules);
+        }
+
+        [HttpPost("{id}/payment-schedules/generate")]
+        public async Task<IActionResult> GeneratePaymentSchedule(int id, [FromBody] GeneratePaymentScheduleDto dto)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+            try
+            {
+                var schedules = await _procurementService.GeneratePaymentScheduleAsync(id, dto);
+                return Ok(schedules);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpPost("payment-schedules/{scheduleId}/mark-paid")]
+        public async Task<IActionResult> MarkSchedulePaid(int scheduleId)
+        {
+            var result = await _procurementService.MarkSchedulePaidAsync(scheduleId);
+            if (result == null) return NotFound();
+            return Ok(result);
+        }
+
+        [HttpGet("upcoming-payments")]
+        public async Task<IActionResult> GetUpcomingPayments([FromQuery] int daysAhead = 30)
+        {
+            var schedules = await _procurementService.GetUpcomingPaymentSchedulesAsync(daysAhead);
+            return Ok(schedules);
+        }
+
         private int GetUserId()
         {
             var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
