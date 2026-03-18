@@ -108,6 +108,12 @@ namespace AssetManagement.Application.DTOs
         public int? RegionId { get; set; }
     }
 
+    public class SetBranchCredentialsDto
+    {
+        public string LoginEmail { get; set; } = string.Empty;
+        public string LoginPassword { get; set; } = string.Empty;
+    }
+
     public class CreateBranchDto
     {
         public string Name { get; set; } = string.Empty;

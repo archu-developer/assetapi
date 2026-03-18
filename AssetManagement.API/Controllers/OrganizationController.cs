@@ -13,18 +13,20 @@ namespace AssetManagement.API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    // [Authorize]
+    [Authorize]
     public class OrganizationController : ControllerBase
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ITenantService _tenantService;
         private readonly IUserManagementService _userService;
+        private readonly IAuthService _authService;
 
-        public OrganizationController(IUnitOfWork unitOfWork, ITenantService tenantService, IUserManagementService userService)
+        public OrganizationController(IUnitOfWork unitOfWork, ITenantService tenantService, IUserManagementService userService, IAuthService authService)
         {
             _unitOfWork = unitOfWork;
             _tenantService = tenantService;
             _userService = userService;
+            _authService = authService;
         }
 
         [HttpPost("regions")]
@@ -129,14 +131,16 @@ namespace AssetManagement.API.Controllers
                 if (!string.IsNullOrWhiteSpace(dto.LoginEmail) && !string.IsNullOrWhiteSpace(dto.LoginPassword))
                 {
                     var roles = await _unitOfWork.Repository<Role>().GetAllAsync();
-                    var storeKeeperRole = roles.FirstOrDefault(r => r.Name == "StoreKeeper");
+                    var subBranchManagerRole = roles.FirstOrDefault(r => r.Name == "SubBranchManager");
+                    if (subBranchManagerRole == null)
+                        return StatusCode(500, new { message = "SubBranchManager role not found. Please ensure the database is seeded." });
 
                     var userDto = new CreateUserDto
                     {
                         Username = branch.Name,
                         Email = dto.LoginEmail,
                         Password = dto.LoginPassword,
-                        RoleId = storeKeeperRole?.Id ?? 4,
+                        RoleId = subBranchManagerRole.Id,
                         BranchId = branch.Id
                     };
 
@@ -292,6 +296,68 @@ namespace AssetManagement.API.Controllers
         {
             var employees = await _unitOfWork.Repository<Employee>().GetAllAsync();
             return Ok(employees);
+        }
+
+        /// <summary>
+        /// Set or reset login credentials for a branch. Creates the user if none exists, or updates the password if one does.
+        /// </summary>
+        [HttpPost("branches/{id}/set-credentials")]
+        public async Task<IActionResult> SetBranchCredentials(int id, [FromBody] SetBranchCredentialsDto dto)
+        {
+            try
+            {
+                var companyId = _tenantService.GetCompanyId();
+                if (companyId == null) return Unauthorized();
+
+                var branch = await _unitOfWork.Repository<Branch>().GetByIdAsync(id);
+                if (branch == null) return NotFound("Branch not found");
+
+                var roles = await _unitOfWork.Repository<Role>().GetAllAsync();
+                var subBranchManagerRole = roles.FirstOrDefault(r => r.Name == "SubBranchManager");
+                if (subBranchManagerRole == null)
+                    return StatusCode(500, new { message = "SubBranchManager role not found." });
+
+                // Find existing user for this branch (ignore filters to find across all states)
+                var existingUsers = await _unitOfWork.Repository<User>().GetAsync(u => u.BranchId == id, true);
+                var existingUser = existingUsers.FirstOrDefault();
+
+                if (existingUser != null)
+                {
+                    // Update existing user: reset email, password, role, and scope
+                    existingUser.Email = dto.LoginEmail;
+                    existingUser.PasswordHash = _authService.HashPassword(dto.LoginPassword);
+                    existingUser.RoleId = subBranchManagerRole.Id;
+                    existingUser.Scope = "BRANCH";
+                    existingUser.ScopeTargetId = id;
+                    existingUser.BranchId = id;
+                    existingUser.IsDeleted = false;
+                    await _unitOfWork.Repository<User>().UpdateAsync(existingUser);
+                }
+                else
+                {
+                    // Create new user for this branch
+                    var newUser = new User
+                    {
+                        Username = branch.Name,
+                        Email = dto.LoginEmail,
+                        PasswordHash = _authService.HashPassword(dto.LoginPassword),
+                        CompanyId = companyId.Value,
+                        RoleId = subBranchManagerRole.Id,
+                        BranchId = id,
+                        Scope = "BRANCH",
+                        ScopeTargetId = id,
+                        MustChangePassword = false
+                    };
+                    await _unitOfWork.Repository<User>().AddAsync(newUser);
+                }
+
+                await _unitOfWork.CompleteAsync();
+                return Ok(new { message = "Branch credentials updated successfully." });
+            }
+            catch (System.Exception ex)
+            {
+                return StatusCode(500, new { message = ex.Message });
+            }
         }
 
         [HttpGet("hierarchy")]

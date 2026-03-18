@@ -107,7 +107,7 @@ namespace AssetManagement.Infrastructure.Data
             modelBuilder.Entity<AssetMaster>().HasQueryFilter(a => (_tenantService.GetCompanyId() == null || (int?)a.CompanyId == _tenantService.GetCompanyId()) && !a.IsDeleted);
             modelBuilder.Entity<BranchStock>().HasQueryFilter(s => (_tenantService.GetCompanyId() == null || (int?)s.CompanyId == _tenantService.GetCompanyId()) && !s.IsDeleted);
             modelBuilder.Entity<Branch>().HasQueryFilter(b => (_tenantService.GetCompanyId() == null || (int?)b.CompanyId == _tenantService.GetCompanyId()) && !b.IsDeleted);
-            modelBuilder.Entity<User>().HasQueryFilter(u => (int?)u.CompanyId == _tenantService.GetCompanyId() && !u.IsDeleted);
+            modelBuilder.Entity<User>().HasQueryFilter(u => (_tenantService.GetCompanyId() == null || (int?)u.CompanyId == _tenantService.GetCompanyId()) && !u.IsDeleted);
             modelBuilder.Entity<Region>().HasQueryFilter(r => (int?)r.CompanyId == _tenantService.GetCompanyId() && !r.IsDeleted);
             modelBuilder.Entity<CostCenter>().HasQueryFilter(c => (int?)c.CompanyId == _tenantService.GetCompanyId() && !c.IsDeleted);
             // modelBuilder.Entity<AssetEvent>().HasQueryFilter(e => (int?)e.CompanyId == _tenantService.GetCompanyId() && !e.IsDeleted);

@@ -22,6 +22,7 @@ namespace AssetManagement.Infrastructure.Data
                 // Even if company exists, ensure new roles and main branch are seeded
                 EnsureRolesSeeded(context);
                 EnsureMainBranchSeeded(context);
+                FixBranchUserScopes(context);
                 return;
             }
 
@@ -191,6 +192,35 @@ namespace AssetManagement.Infrastructure.Data
                 adminUser.BranchId = mainBranch.Id;
                 context.SaveChanges();
             }
+        }
+
+        /// <summary>
+        /// Fixes branch users that were incorrectly created with GLOBAL scope due to the StoreKeeper/Finance role bug.
+        /// Any user with a BranchId set but Scope = "GLOBAL" is a branch user that needs to be corrected.
+        /// Sets their Scope = "BRANCH", ScopeTargetId = BranchId, and role to SubBranchManager.
+        /// </summary>
+        private static void FixBranchUserScopes(AssetsContext context)
+        {
+            var subBranchManagerRole = context.Roles.FirstOrDefault(r => r.Name == "SubBranchManager");
+            if (subBranchManagerRole == null) return;
+
+            // Find branch users that were incorrectly assigned GLOBAL scope
+            var brokenUsers = context.Users
+                .IgnoreQueryFilters()
+                .Where(u => u.BranchId != null && u.Scope == "GLOBAL" && u.Email != "admin@gmail.com")
+                .ToList();
+
+            if (!brokenUsers.Any()) return;
+
+            foreach (var user in brokenUsers)
+            {
+                user.Scope = "BRANCH";
+                user.ScopeTargetId = user.BranchId;
+                user.RoleId = subBranchManagerRole.Id;
+            }
+
+            context.SaveChanges();
+            Console.WriteLine($"[DbInitializer] Fixed {brokenUsers.Count} branch user(s) with incorrect GLOBAL scope.");
         }
 
         private static District CreateDefaultDistrict(AssetsContext context, Company company)
