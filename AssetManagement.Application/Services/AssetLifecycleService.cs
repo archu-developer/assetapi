@@ -233,6 +233,31 @@ namespace AssetManagement.Application.Services
             return await GetAssetUnitDetailAsync(assetUnitId);
         }
 
+        public async Task<bool> UpdateAssetUnitStatusAsync(int assetUnitId, string status, string reason, int adminUserId)
+        {
+            var unit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(assetUnitId);
+            if (unit == null) return false;
+
+            var oldStatus = unit.Status;
+            unit.Status = status;
+
+            await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
+
+            var companyId = _tenantService.GetCompanyId() ?? 1;
+            await _unitOfWork.Repository<AssetLifecycleEvent>().AddAsync(new AssetLifecycleEvent
+            {
+                CompanyId = companyId,
+                AssetUnitId = assetUnitId,
+                EventType = status == "Retired" ? "Retired" : "StatusChanged",
+                Description = $"Status changed from {oldStatus} to {status}. Reason: {reason}",
+                BranchId = unit.BranchId,
+                PerformedById = adminUserId
+            });
+
+            await _unitOfWork.CompleteAsync();
+            return true;
+        }
+
         public async Task<AdminDashboardDto> GetAdminDashboardAsync()
         {
             var today = DateTime.UtcNow.Date;

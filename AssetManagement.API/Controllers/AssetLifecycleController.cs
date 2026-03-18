@@ -138,6 +138,22 @@ namespace AssetManagement.API.Controllers
             }
         }
 
+        // ── Status Update (Retire / Mark Faulty) ──
+
+        [HttpPatch("units/{id}/status")]
+        public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateAssetUnitStatusDto dto)
+        {
+            EnsureGlobalScope();
+            var validStatuses = new[] { "Available", "Assigned", "InService", "Returned", "Retired" };
+            if (!Array.Exists(validStatuses, s => s == dto.Status))
+                return BadRequest(new { message = $"Invalid status '{dto.Status}'. Allowed: {string.Join(", ", validStatuses)}" });
+
+            var userId = GetCurrentUserId();
+            var success = await _lifecycleService.UpdateAssetUnitStatusAsync(id, dto.Status, dto.Reason, userId);
+            if (!success) return NotFound();
+            return Ok(new { message = $"Unit status updated to {dto.Status}" });
+        }
+
         // ── Dashboard ──
 
         [HttpGet("dashboard")]

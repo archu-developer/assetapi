@@ -25,6 +25,10 @@ namespace AssetManagement.Application.Interfaces
         Task<VendorContractDto?> UpdateContractAsync(int id, CreateVendorContractDto dto);
         Task<VendorContractDto?> ReviewContractAsync(int id, ReviewVendorContractDto dto, int reviewedByUserId);
         Task<bool> DeleteContractAsync(int id);
+        Task<IEnumerable<VendorContractPaymentScheduleDto>> GetContractPaymentSchedulesAsync(int contractId);
+        Task<IEnumerable<VendorContractPaymentScheduleDto>> GenerateContractPaymentScheduleAsync(int contractId, GenerateContractScheduleDto dto);
+        Task<VendorContractPaymentScheduleDto?> MarkContractPaymentPaidAsync(int scheduleId);
+        Task<IEnumerable<VendorContractPaymentScheduleDto>> GetUpcomingContractPaymentsAsync(int daysAhead = 30);
     }
 
     public interface IAssetProcurementService
@@ -65,6 +69,11 @@ namespace AssetManagement.Application.Interfaces
         Task<IEnumerable<PreventiveMaintenanceScheduleDto>> GetOverdueSchedulesAsync();
         Task<IEnumerable<PreventiveMaintenanceScheduleDto>> GetUpcomingSchedulesAsync(int daysAhead = 15);
         Task<IEnumerable<MaintenanceDashboardAlertDto>> GetDashboardAlertsAsync();
+        // Billing schedules
+        Task<IEnumerable<MaintenanceBillingScheduleDto>> GetBillingSchedulesAsync(int maintenanceScheduleId);
+        Task<IEnumerable<MaintenanceBillingScheduleDto>> GenerateBillingScheduleAsync(int maintenanceScheduleId, GenerateMaintenanceBillingDto dto);
+        Task<MaintenanceBillingScheduleDto?> MarkBillingPaidAsync(int billingId);
+        Task<IEnumerable<MaintenanceBillingScheduleDto>> GetUpcomingBillingsAsync(int daysAhead = 30);
     }
 
     public interface IDepreciationService

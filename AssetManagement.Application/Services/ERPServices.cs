@@ -285,6 +285,118 @@ namespace AssetManagement.Application.Services
             return true;
         }
 
+        public async Task<IEnumerable<VendorContractPaymentScheduleDto>> GetContractPaymentSchedulesAsync(int contractId)
+        {
+            var schedules = await _uow.Repository<VendorContractPaymentSchedule>()
+                .GetAsync(s => s.VendorContractId == contractId, false, "VendorContract,VendorContract.Vendor");
+            return schedules.OrderBy(s => s.InstallmentNumber).Select(MapScheduleToDto);
+        }
+
+        public async Task<IEnumerable<VendorContractPaymentScheduleDto>> GenerateContractPaymentScheduleAsync(int contractId, GenerateContractScheduleDto dto)
+        {
+            var contractList = await _uow.Repository<VendorContract>().GetAsync(c => c.Id == contractId, false, "Vendor");
+            var contract = contractList.FirstOrDefault() ?? throw new InvalidOperationException("Contract not found.");
+
+            // Delete existing schedules
+            var existing = await _uow.Repository<VendorContractPaymentSchedule>().GetAsync(s => s.VendorContractId == contractId);
+            foreach (var s in existing)
+            {
+                s.IsDeleted = true;
+                await _uow.Repository<VendorContractPaymentSchedule>().UpdateAsync(s);
+            }
+
+            var companyId = _tenantService.GetCompanyId() ?? 1;
+            var installmentAmount = Math.Round(contract.ContractAmount / dto.NumberOfInstallments, 2);
+            var intervalDays = contract.BillingCycle switch
+            {
+                "Monthly" => 30,
+                "Quarterly" => 90,
+                "HalfYearly" => 180,
+                "Yearly" => 365,
+                "Custom" => contract.CustomIntervalDays ?? 30,
+                _ => 30
+            };
+
+            var newSchedules = new List<VendorContractPaymentSchedule>();
+            for (int i = 1; i <= dto.NumberOfInstallments; i++)
+            {
+                newSchedules.Add(new VendorContractPaymentSchedule
+                {
+                    CompanyId = companyId,
+                    VendorContractId = contractId,
+                    InstallmentNumber = i,
+                    DueDate = contract.ContractStartDate.AddDays(intervalDays * (i - 1)),
+                    Amount = installmentAmount,
+                    Status = "Pending",
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+
+            foreach (var s in newSchedules)
+                await _uow.Repository<VendorContractPaymentSchedule>().AddAsync(s);
+            await _uow.CompleteAsync();
+
+            return newSchedules.Select(s => new VendorContractPaymentScheduleDto
+            {
+                Id = s.Id,
+                VendorContractId = s.VendorContractId,
+                ContractName = contract.ContractName,
+                VendorName = contract.Vendor?.VendorName ?? "",
+                InstallmentNumber = s.InstallmentNumber,
+                DueDate = s.DueDate,
+                Amount = s.Amount,
+                Status = s.Status,
+                PaidDate = s.PaidDate,
+                Notes = s.Notes,
+                CreatedAt = s.CreatedAt
+            });
+        }
+
+        public async Task<VendorContractPaymentScheduleDto?> MarkContractPaymentPaidAsync(int scheduleId)
+        {
+            var list = await _uow.Repository<VendorContractPaymentSchedule>()
+                .GetAsync(s => s.Id == scheduleId, false, "VendorContract,VendorContract.Vendor");
+            var schedule = list.FirstOrDefault();
+            if (schedule == null) return null;
+
+            schedule.Status = "Paid";
+            schedule.PaidDate = DateTime.UtcNow;
+            schedule.LastModifiedAt = DateTime.UtcNow;
+            await _uow.Repository<VendorContractPaymentSchedule>().UpdateAsync(schedule);
+            await _uow.CompleteAsync();
+            return MapScheduleToDto(schedule);
+        }
+
+        public async Task<IEnumerable<VendorContractPaymentScheduleDto>> GetUpcomingContractPaymentsAsync(int daysAhead = 30)
+        {
+            var today = DateTime.UtcNow.Date;
+            var cutoff = today.AddDays(daysAhead);
+            var schedules = await _uow.Repository<VendorContractPaymentSchedule>()
+                .GetAsync(s => s.Status == "Pending" && s.DueDate.Date <= cutoff, false, "VendorContract,VendorContract.Vendor");
+            return schedules.OrderBy(s => s.DueDate).Select(s =>
+            {
+                var dto = MapScheduleToDto(s);
+                if (s.DueDate.Date < today) dto.Status = "Overdue";
+                return dto;
+            });
+        }
+
+        private static VendorContractPaymentScheduleDto MapScheduleToDto(VendorContractPaymentSchedule s) =>
+            new VendorContractPaymentScheduleDto
+            {
+                Id = s.Id,
+                VendorContractId = s.VendorContractId,
+                ContractName = s.VendorContract?.ContractName ?? "",
+                VendorName = s.VendorContract?.Vendor?.VendorName ?? "",
+                InstallmentNumber = s.InstallmentNumber,
+                DueDate = s.DueDate,
+                Amount = s.Amount,
+                Status = s.Status,
+                PaidDate = s.PaidDate,
+                Notes = s.Notes,
+                CreatedAt = s.CreatedAt
+            };
+
         private static VendorContractDto MapToDto(VendorContract c) => new VendorContractDto
         {
             Id = c.Id,
@@ -865,6 +977,7 @@ namespace AssetManagement.Application.Services
                 NextServiceDate = dto.NextServiceDate,
                 VendorId = dto.VendorId,
                 AssignedTechnician = dto.AssignedTechnician,
+                ServiceCost = dto.ServiceCost,
                 Notes = dto.Notes,
                 Status = ComputeStatus(dto.NextServiceDate, DateTime.UtcNow.Date),
                 CreatedAt = DateTime.UtcNow,
@@ -888,6 +1001,7 @@ namespace AssetManagement.Application.Services
             schedule.NextServiceDate = dto.NextServiceDate;
             schedule.VendorId = dto.VendorId;
             schedule.AssignedTechnician = dto.AssignedTechnician;
+            schedule.ServiceCost = dto.ServiceCost;
             schedule.Notes = dto.Notes;
             schedule.Status = ComputeStatus(dto.NextServiceDate, DateTime.UtcNow.Date);
             schedule.LastModifiedAt = DateTime.UtcNow;
@@ -1069,6 +1183,125 @@ namespace AssetManagement.Application.Services
             return "Upcoming";
         }
 
+        public async Task<IEnumerable<MaintenanceBillingScheduleDto>> GetBillingSchedulesAsync(int maintenanceScheduleId)
+        {
+            var list = await _uow.Repository<MaintenanceBillingSchedule>()
+                .GetAsync(b => b.MaintenanceScheduleId == maintenanceScheduleId, false, "MaintenanceSchedule,MaintenanceSchedule.AssetUnit,MaintenanceSchedule.AssetUnit.AssetMaster");
+            return list.OrderBy(b => b.InstallmentNumber).Select(MapBillingToDto);
+        }
+
+        public async Task<IEnumerable<MaintenanceBillingScheduleDto>> GenerateBillingScheduleAsync(int maintenanceScheduleId, GenerateMaintenanceBillingDto dto)
+        {
+            var schedList = await _uow.Repository<PreventiveMaintenanceSchedule>()
+                .GetAsync(s => s.Id == maintenanceScheduleId, false, "AssetUnit,AssetUnit.AssetMaster");
+            var schedule = schedList.FirstOrDefault() ?? throw new InvalidOperationException("Maintenance schedule not found.");
+
+            // Delete existing billing schedules
+            var existing = await _uow.Repository<MaintenanceBillingSchedule>()
+                .GetAsync(b => b.MaintenanceScheduleId == maintenanceScheduleId);
+            foreach (var b in existing)
+            {
+                b.IsDeleted = true;
+                await _uow.Repository<MaintenanceBillingSchedule>().UpdateAsync(b);
+            }
+
+            var companyId = _tenantService.GetCompanyId() ?? 1;
+            var intervalDays = schedule.MaintenanceFrequency switch
+            {
+                "Monthly" => 30,
+                "Every2Months" => 60,
+                "Every3Months" => 90,
+                "Every6Months" => 180,
+                "Yearly" => 365,
+                "Custom" => schedule.CustomIntervalDays ?? 30,
+                _ => 30
+            };
+
+            var installmentAmount = dto.NumberOfInstallments > 0
+                ? Math.Round(schedule.ServiceCost / dto.NumberOfInstallments, 2)
+                : schedule.ServiceCost;
+
+            var billings = new List<MaintenanceBillingSchedule>();
+            for (int i = 1; i <= dto.NumberOfInstallments; i++)
+            {
+                billings.Add(new MaintenanceBillingSchedule
+                {
+                    CompanyId = companyId,
+                    MaintenanceScheduleId = maintenanceScheduleId,
+                    InstallmentNumber = i,
+                    DueDate = schedule.NextServiceDate.AddDays(intervalDays * (i - 1)),
+                    Amount = installmentAmount,
+                    Status = "Pending",
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+
+            foreach (var b in billings)
+                await _uow.Repository<MaintenanceBillingSchedule>().AddAsync(b);
+            await _uow.CompleteAsync();
+
+            return billings.Select(b => new MaintenanceBillingScheduleDto
+            {
+                Id = b.Id,
+                MaintenanceScheduleId = b.MaintenanceScheduleId,
+                AssetName = schedule.AssetUnit?.AssetMaster?.AssetName ?? "",
+                SerialNumber = schedule.AssetUnit?.SerialNumber ?? "",
+                InstallmentNumber = b.InstallmentNumber,
+                DueDate = b.DueDate,
+                Amount = b.Amount,
+                Status = b.Status,
+                PaidDate = b.PaidDate,
+                Notes = b.Notes,
+                CreatedAt = b.CreatedAt
+            });
+        }
+
+        public async Task<MaintenanceBillingScheduleDto?> MarkBillingPaidAsync(int billingId)
+        {
+            var list = await _uow.Repository<MaintenanceBillingSchedule>()
+                .GetAsync(b => b.Id == billingId, false, "MaintenanceSchedule,MaintenanceSchedule.AssetUnit,MaintenanceSchedule.AssetUnit.AssetMaster");
+            var billing = list.FirstOrDefault();
+            if (billing == null) return null;
+
+            billing.Status = "Paid";
+            billing.PaidDate = DateTime.UtcNow;
+            billing.LastModifiedAt = DateTime.UtcNow;
+            await _uow.Repository<MaintenanceBillingSchedule>().UpdateAsync(billing);
+            await _uow.CompleteAsync();
+            return MapBillingToDto(billing);
+        }
+
+        public async Task<IEnumerable<MaintenanceBillingScheduleDto>> GetUpcomingBillingsAsync(int daysAhead = 30)
+        {
+            var today = DateTime.UtcNow.Date;
+            var cutoff = today.AddDays(daysAhead);
+            var list = await _uow.Repository<MaintenanceBillingSchedule>()
+                .GetAsync(b => b.Status == "Pending" && b.DueDate.Date <= cutoff,
+                    false, "MaintenanceSchedule,MaintenanceSchedule.AssetUnit,MaintenanceSchedule.AssetUnit.AssetMaster");
+            return list.OrderBy(b => b.DueDate).Select(b =>
+            {
+                var dto = MapBillingToDto(b);
+                if (b.DueDate.Date < today) dto.Status = "Overdue";
+                return dto;
+            });
+        }
+
+        private static MaintenanceBillingScheduleDto MapBillingToDto(MaintenanceBillingSchedule b) =>
+            new MaintenanceBillingScheduleDto
+            {
+                Id = b.Id,
+                MaintenanceScheduleId = b.MaintenanceScheduleId,
+                AssetName = b.MaintenanceSchedule?.AssetUnit?.AssetMaster?.AssetName ?? "",
+                SerialNumber = b.MaintenanceSchedule?.AssetUnit?.SerialNumber ?? "",
+                InstallmentNumber = b.InstallmentNumber,
+                DueDate = b.DueDate,
+                Amount = b.Amount,
+                Status = b.Status,
+                PaidDate = b.PaidDate,
+                Notes = b.Notes,
+                CreatedAt = b.CreatedAt
+            };
+
         private static PreventiveMaintenanceScheduleDto MapScheduleToDto(PreventiveMaintenanceSchedule s, DateTime today) =>
             new PreventiveMaintenanceScheduleDto
             {
@@ -1084,6 +1317,7 @@ namespace AssetManagement.Application.Services
                 VendorName = s.Vendor?.VendorName,
                 AssignedTechnician = s.AssignedTechnician,
                 Status = s.Status,
+                ServiceCost = s.ServiceCost,
                 Notes = s.Notes,
                 DaysUntilDue = (int)(s.NextServiceDate.Date - today).TotalDays,
                 CreatedAt = s.CreatedAt

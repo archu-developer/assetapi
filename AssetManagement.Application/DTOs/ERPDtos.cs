@@ -124,6 +124,27 @@ namespace AssetManagement.Application.DTOs
         public string? Reason { get; set; }
     }
 
+    public class VendorContractPaymentScheduleDto
+    {
+        public int Id { get; set; }
+        public int VendorContractId { get; set; }
+        public string ContractName { get; set; } = string.Empty;
+        public string VendorName { get; set; } = string.Empty;
+        public int InstallmentNumber { get; set; }
+        public DateTime DueDate { get; set; }
+        public decimal Amount { get; set; }
+        public string Status { get; set; } = "Pending";
+        public DateTime? PaidDate { get; set; }
+        public string? Notes { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class GenerateContractScheduleDto
+    {
+        [Required]
+        public int NumberOfInstallments { get; set; }
+    }
+
     // ─── VendorAsset ──────────────────────────────────────────────────────────
     public class VendorAssetDto
     {
@@ -291,6 +312,7 @@ namespace AssetManagement.Application.DTOs
         public string? VendorName { get; set; }
         public string? AssignedTechnician { get; set; }
         public string Status { get; set; } = string.Empty;
+        public decimal ServiceCost { get; set; }
         public string? Notes { get; set; }
         public int DaysUntilDue { get; set; }
         public DateTime CreatedAt { get; set; }
@@ -314,6 +336,8 @@ namespace AssetManagement.Application.DTOs
 
         [MaxLength(200)]
         public string? AssignedTechnician { get; set; }
+
+        public decimal ServiceCost { get; set; }
 
         public string? Notes { get; set; }
     }
@@ -450,6 +474,28 @@ namespace AssetManagement.Application.DTOs
         public DateTime FirstDueDate { get; set; }
 
         public string? Notes { get; set; }
+    }
+
+    // ─── MaintenanceBillingSchedule ───────────────────────────────────────────
+    public class MaintenanceBillingScheduleDto
+    {
+        public int Id { get; set; }
+        public int MaintenanceScheduleId { get; set; }
+        public string AssetName { get; set; } = string.Empty;
+        public string SerialNumber { get; set; } = string.Empty;
+        public int InstallmentNumber { get; set; }
+        public DateTime DueDate { get; set; }
+        public decimal Amount { get; set; }
+        public string Status { get; set; } = "Pending";
+        public DateTime? PaidDate { get; set; }
+        public string? Notes { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class GenerateMaintenanceBillingDto
+    {
+        [Required]
+        public int NumberOfInstallments { get; set; }
     }
 
     // ─── Dashboard Alerts ─────────────────────────────────────────────────────

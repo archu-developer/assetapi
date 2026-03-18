@@ -18,6 +18,9 @@ namespace AssetManagement.Application.Interfaces
         // Insurance management
         Task<AssetUnitDetailDto?> ExtendInsuranceAsync(int assetUnitId, ExtendInsuranceDto dto, int adminUserId);
 
+        // Status management
+        Task<bool> UpdateAssetUnitStatusAsync(int assetUnitId, string status, string reason, int adminUserId);
+
         // Dashboard
         Task<AdminDashboardDto> GetAdminDashboardAsync();
     }

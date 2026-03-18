@@ -89,6 +89,45 @@ namespace AssetManagement.API.Controllers
             return NoContent();
         }
 
+        // ── Payment Schedules ──
+
+        [HttpGet("{id}/payment-schedules")]
+        public async Task<IActionResult> GetPaymentSchedules(int id)
+        {
+            var schedules = await _contractService.GetContractPaymentSchedulesAsync(id);
+            return Ok(schedules);
+        }
+
+        [HttpPost("{id}/generate-schedule")]
+        public async Task<IActionResult> GenerateSchedule(int id, [FromBody] GenerateContractScheduleDto dto)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+            try
+            {
+                var schedules = await _contractService.GenerateContractPaymentScheduleAsync(id, dto);
+                return Ok(schedules);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpPost("payment-schedules/{scheduleId}/mark-paid")]
+        public async Task<IActionResult> MarkPaid(int scheduleId)
+        {
+            var result = await _contractService.MarkContractPaymentPaidAsync(scheduleId);
+            if (result == null) return NotFound();
+            return Ok(result);
+        }
+
+        [HttpGet("upcoming-payments")]
+        public async Task<IActionResult> GetUpcomingPayments([FromQuery] int daysAhead = 30)
+        {
+            var payments = await _contractService.GetUpcomingContractPaymentsAsync(daysAhead);
+            return Ok(payments);
+        }
+
         private int GetUserId()
         {
             var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)

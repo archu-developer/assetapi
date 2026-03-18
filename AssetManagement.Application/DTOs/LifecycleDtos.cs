@@ -225,6 +225,12 @@ namespace AssetManagement.Application.DTOs
         public decimal? ExtensionCost { get; set; }
     }
 
+    public class UpdateAssetUnitStatusDto
+    {
+        public string Status { get; set; } = string.Empty; // Retired, Available, InService, etc.
+        public string Reason { get; set; } = string.Empty;
+    }
+
     // ── Insurance Extension Request DTOs ──
 
     public class CreateInsuranceExtensionRequestDto

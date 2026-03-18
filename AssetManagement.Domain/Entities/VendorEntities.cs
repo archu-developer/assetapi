@@ -93,6 +93,31 @@ namespace AssetManagement.Domain.Entities
         public User? ReviewedBy { get; set; }
         public DateTime? ReviewedAt { get; set; }
         public string? ReviewRemarks { get; set; }
+
+        public ICollection<VendorContractPaymentSchedule> PaymentSchedules { get; set; } = new List<VendorContractPaymentSchedule>();
+    }
+
+    public class VendorContractPaymentSchedule : BaseEntity
+    {
+        public int CompanyId { get; set; }
+        public Company Company { get; set; } = null!;
+
+        public int VendorContractId { get; set; }
+        public VendorContract VendorContract { get; set; } = null!;
+
+        public DateTime DueDate { get; set; }
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal Amount { get; set; }
+
+        [MaxLength(20)]
+        public string Status { get; set; } = "Pending"; // Pending, Paid, Overdue
+
+        public int InstallmentNumber { get; set; }
+
+        public DateTime? PaidDate { get; set; }
+
+        public string? Notes { get; set; }
     }
 
     public class AssetProcurement : BaseEntity
@@ -245,6 +270,34 @@ namespace AssetManagement.Domain.Entities
 
         [MaxLength(30)]
         public string Status { get; set; } = "Upcoming"; // Upcoming, Due, Completed, Overdue
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal ServiceCost { get; set; } = 0;
+
+        public string? Notes { get; set; }
+
+        public ICollection<MaintenanceBillingSchedule> BillingSchedules { get; set; } = new List<MaintenanceBillingSchedule>();
+    }
+
+    public class MaintenanceBillingSchedule : BaseEntity
+    {
+        public int CompanyId { get; set; }
+        public Company Company { get; set; } = null!;
+
+        public int MaintenanceScheduleId { get; set; }
+        public PreventiveMaintenanceSchedule MaintenanceSchedule { get; set; } = null!;
+
+        public int InstallmentNumber { get; set; }
+
+        public DateTime DueDate { get; set; }
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal Amount { get; set; }
+
+        [MaxLength(20)]
+        public string Status { get; set; } = "Pending"; // Pending, Paid, Overdue
+
+        public DateTime? PaidDate { get; set; }
 
         public string? Notes { get; set; }
     }

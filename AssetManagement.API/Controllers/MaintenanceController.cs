@@ -99,6 +99,44 @@ namespace AssetManagement.API.Controllers
             return Ok(alerts);
         }
 
+        // ── Billing Schedules ──────────────────────────────────────────────────
+        [HttpGet("schedules/{id}/billing")]
+        public async Task<IActionResult> GetBillingSchedules(int id)
+        {
+            var list = await _maintenanceService.GetBillingSchedulesAsync(id);
+            return Ok(list);
+        }
+
+        [HttpPost("schedules/{id}/generate-billing")]
+        public async Task<IActionResult> GenerateBilling(int id, [FromBody] GenerateMaintenanceBillingDto dto)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+            try
+            {
+                var list = await _maintenanceService.GenerateBillingScheduleAsync(id, dto);
+                return Ok(list);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpPost("billing/{billingId}/mark-paid")]
+        public async Task<IActionResult> MarkBillingPaid(int billingId)
+        {
+            var result = await _maintenanceService.MarkBillingPaidAsync(billingId);
+            if (result == null) return NotFound();
+            return Ok(result);
+        }
+
+        [HttpGet("upcoming-billings")]
+        public async Task<IActionResult> GetUpcomingBillings([FromQuery] int daysAhead = 30)
+        {
+            var list = await _maintenanceService.GetUpcomingBillingsAsync(daysAhead);
+            return Ok(list);
+        }
+
         private int GetUserId()
         {
             var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)

@@ -88,6 +88,8 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<AssetAuditRecord> AssetAuditRecords { get; set; }
         public DbSet<ProcurementPaymentHistory> ProcurementPaymentHistories { get; set; }
         public DbSet<ProcurementPaymentSchedule> ProcurementPaymentSchedules { get; set; }
+        public DbSet<VendorContractPaymentSchedule> VendorContractPaymentSchedules { get; set; }
+        public DbSet<MaintenanceBillingSchedule> MaintenanceBillingSchedules { get; set; }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
@@ -514,6 +516,22 @@ namespace AssetManagement.Infrastructure.Data
                 .WithMany()
                 .HasForeignKey(h => h.RecordedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // ── VendorContractPaymentSchedule ──
+            modelBuilder.Entity<VendorContractPaymentSchedule>().HasQueryFilter(s => (int?)s.CompanyId == _tenantService.GetCompanyId() && !s.IsDeleted);
+            modelBuilder.Entity<VendorContractPaymentSchedule>()
+                .HasOne(s => s.VendorContract)
+                .WithMany(c => c.PaymentSchedules)
+                .HasForeignKey(s => s.VendorContractId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // ── MaintenanceBillingSchedule ──
+            modelBuilder.Entity<MaintenanceBillingSchedule>().HasQueryFilter(b => (int?)b.CompanyId == _tenantService.GetCompanyId() && !b.IsDeleted);
+            modelBuilder.Entity<MaintenanceBillingSchedule>()
+                .HasOne(b => b.MaintenanceSchedule)
+                .WithMany(s => s.BillingSchedules)
+                .HasForeignKey(b => b.MaintenanceScheduleId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }
