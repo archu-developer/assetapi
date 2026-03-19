@@ -1414,7 +1414,7 @@ namespace AssetManagement.Application.Services
             var today = DateTime.UtcNow.Date;
             var cutoff = today.AddDays(daysAhead);
             var list = await _uow.Repository<MaintenanceBillingSchedule>()
-                .GetAsync(b => b.Status == "Pending" && b.DueDate.Date <= cutoff,
+                .GetAsync(b => b.Status == "Pending" && b.DueDate.Date >= today && b.DueDate.Date <= cutoff,
                     false, "MaintenanceSchedule,MaintenanceSchedule.AssetUnit,MaintenanceSchedule.AssetUnit.AssetMaster");
             return list.OrderBy(b => b.DueDate).Select(b =>
             {
