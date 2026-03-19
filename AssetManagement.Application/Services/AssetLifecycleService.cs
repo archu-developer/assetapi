@@ -130,6 +130,36 @@ namespace AssetManagement.Application.Services
                 emiDtos.Add(MapEmiScheduleToDto(emi, payments.ToList(), unit));
             }
 
+            // Get insurance and warranty history
+            var insuranceHistories = await _unitOfWork.Repository<AssetUnitInsuranceHistory>()
+                .GetAsync(h => h.AssetUnitId == assetUnitId);
+            var insuranceHistoryDtos = insuranceHistories
+                .OrderByDescending(h => h.ArchivedAt)
+                .Select(h => new AssetUnitInsuranceHistoryDto
+                {
+                    Id = h.Id,
+                    InsuranceProvider = h.InsuranceProvider,
+                    InsurancePolicyNumber = h.InsurancePolicyNumber,
+                    InsuranceStartDate = h.InsuranceStartDate,
+                    InsuranceEndDate = h.InsuranceEndDate,
+                    ArchivedAt = h.ArchivedAt,
+                    Remarks = h.Remarks
+                }).ToList();
+
+            var warrantyHistories = await _unitOfWork.Repository<AssetUnitWarrantyHistory>()
+                .GetAsync(h => h.AssetUnitId == assetUnitId);
+            var warrantyHistoryDtos = warrantyHistories
+                .OrderByDescending(h => h.ArchivedAt)
+                .Select(h => new AssetUnitWarrantyHistoryDto
+                {
+                    Id = h.Id,
+                    WarrantyProvider = h.WarrantyProvider,
+                    WarrantyStartDate = h.WarrantyStartDate,
+                    WarrantyEndDate = h.WarrantyEndDate,
+                    ArchivedAt = h.ArchivedAt,
+                    Remarks = h.Remarks
+                }).ToList();
+
             return new AssetUnitDetailDto
             {
                 Id = unit.Id,
@@ -155,7 +185,9 @@ namespace AssetManagement.Application.Services
                 LifecycleEvents = eventDtos,
                 RentalHistory = rentalDtos,
                 EmiSchedules = emiDtos,
-                ServiceHistory = new List<ServiceHistoryDto>() // populated below
+                ServiceHistory = new List<ServiceHistoryDto>(),
+                InsuranceHistories = insuranceHistoryDtos,
+                WarrantyHistories = warrantyHistoryDtos
             };
         }
 
@@ -213,6 +245,24 @@ namespace AssetManagement.Application.Services
             var unit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(assetUnitId);
             if (unit == null) return null;
 
+            var companyId = _tenantService.GetCompanyId() ?? 1;
+
+            // Archive current insurance before extending
+            if (unit.InsurancePolicyNumber != null || unit.InsuranceProvider != null)
+            {
+                await _unitOfWork.Repository<AssetUnitInsuranceHistory>().AddAsync(new AssetUnitInsuranceHistory
+                {
+                    CompanyId = companyId,
+                    AssetUnitId = assetUnitId,
+                    InsuranceProvider = unit.InsuranceProvider,
+                    InsurancePolicyNumber = unit.InsurancePolicyNumber,
+                    InsuranceStartDate = unit.InsuranceStartDate,
+                    InsuranceEndDate = unit.InsuranceEndDate,
+                    ArchivedAt = DateTime.UtcNow,
+                    Remarks = "Extended via insurance extension"
+                });
+            }
+
             unit.InsuranceEndDate = dto.NewEndDate;
             if (!string.IsNullOrEmpty(dto.NewPolicyNumber))
                 unit.InsurancePolicyNumber = dto.NewPolicyNumber;
@@ -222,7 +272,6 @@ namespace AssetManagement.Application.Services
             await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
 
             // Log lifecycle event
-            var companyId = _tenantService.GetCompanyId() ?? 1;
             await _unitOfWork.Repository<AssetLifecycleEvent>().AddAsync(new AssetLifecycleEvent
             {
                 CompanyId = companyId,
@@ -242,6 +291,47 @@ namespace AssetManagement.Application.Services
             var unit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(assetUnitId);
             if (unit == null) return null;
 
+            var companyId = _tenantService.GetCompanyId() ?? 1;
+
+            // Archive old insurance if it had a policy number or provider
+            bool insuranceChanged = unit.InsurancePolicyNumber != dto.InsurancePolicyNumber ||
+                                    unit.InsuranceProvider != dto.InsuranceProvider ||
+                                    unit.InsuranceStartDate != dto.InsuranceStartDate ||
+                                    unit.InsuranceEndDate != dto.InsuranceEndDate;
+            if (insuranceChanged && (unit.InsurancePolicyNumber != null || unit.InsuranceProvider != null))
+            {
+                await _unitOfWork.Repository<AssetUnitInsuranceHistory>().AddAsync(new AssetUnitInsuranceHistory
+                {
+                    CompanyId = companyId,
+                    AssetUnitId = assetUnitId,
+                    InsuranceProvider = unit.InsuranceProvider,
+                    InsurancePolicyNumber = unit.InsurancePolicyNumber,
+                    InsuranceStartDate = unit.InsuranceStartDate,
+                    InsuranceEndDate = unit.InsuranceEndDate,
+                    ArchivedAt = DateTime.UtcNow,
+                    Remarks = "Replaced by direct edit"
+                });
+            }
+
+            // Archive old warranty if changed
+            bool warrantyChanged = unit.WarrantyProvider != dto.WarrantyProvider ||
+                                   unit.WarrantyStartDate != dto.WarrantyStartDate ||
+                                   unit.WarrantyEndDate != dto.WarrantyEndDate;
+            if (warrantyChanged && (unit.WarrantyProvider != null || unit.WarrantyEndDate != null))
+            {
+                await _unitOfWork.Repository<AssetUnitWarrantyHistory>().AddAsync(new AssetUnitWarrantyHistory
+                {
+                    CompanyId = companyId,
+                    AssetUnitId = assetUnitId,
+                    WarrantyProvider = unit.WarrantyProvider,
+                    WarrantyStartDate = unit.WarrantyStartDate,
+                    WarrantyEndDate = unit.WarrantyEndDate,
+                    ArchivedAt = DateTime.UtcNow,
+                    Remarks = "Replaced by direct edit"
+                });
+            }
+
+            // Apply new values
             unit.InsuranceProvider = dto.InsuranceProvider;
             unit.InsurancePolicyNumber = dto.InsurancePolicyNumber;
             unit.InsuranceStartDate = dto.InsuranceStartDate;

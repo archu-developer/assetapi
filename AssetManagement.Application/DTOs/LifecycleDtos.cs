@@ -40,6 +40,29 @@ namespace AssetManagement.Application.DTOs
         public List<RentalAgreementDto> RentalHistory { get; set; } = new();
         public List<EmiScheduleDto> EmiSchedules { get; set; } = new();
         public List<ServiceHistoryDto> ServiceHistory { get; set; } = new();
+        public List<AssetUnitInsuranceHistoryDto> InsuranceHistories { get; set; } = new();
+        public List<AssetUnitWarrantyHistoryDto> WarrantyHistories { get; set; } = new();
+    }
+
+    public class AssetUnitInsuranceHistoryDto
+    {
+        public int Id { get; set; }
+        public string? InsuranceProvider { get; set; }
+        public string? InsurancePolicyNumber { get; set; }
+        public DateTime? InsuranceStartDate { get; set; }
+        public DateTime? InsuranceEndDate { get; set; }
+        public DateTime ArchivedAt { get; set; }
+        public string? Remarks { get; set; }
+    }
+
+    public class AssetUnitWarrantyHistoryDto
+    {
+        public int Id { get; set; }
+        public string? WarrantyProvider { get; set; }
+        public DateTime? WarrantyStartDate { get; set; }
+        public DateTime? WarrantyEndDate { get; set; }
+        public DateTime ArchivedAt { get; set; }
+        public string? Remarks { get; set; }
     }
 
     public class AssetUnitListDto

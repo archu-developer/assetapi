@@ -47,5 +47,48 @@ namespace AssetManagement.Domain.Entities
         public ICollection<AssetLifecycleEvent> LifecycleEvents { get; set; } = new List<AssetLifecycleEvent>();
         public ICollection<RentalAgreement> RentalAgreements { get; set; } = new List<RentalAgreement>();
         public ICollection<EmiSchedule> EmiSchedules { get; set; } = new List<EmiSchedule>();
+        public ICollection<AssetUnitInsuranceHistory> InsuranceHistories { get; set; } = new List<AssetUnitInsuranceHistory>();
+        public ICollection<AssetUnitWarrantyHistory> WarrantyHistories { get; set; } = new List<AssetUnitWarrantyHistory>();
+    }
+
+    public class AssetUnitInsuranceHistory : BaseEntity
+    {
+        public int AssetUnitId { get; set; }
+        public AssetUnit AssetUnit { get; set; } = null!;
+
+        public int CompanyId { get; set; }
+
+        [MaxLength(200)]
+        public string? InsuranceProvider { get; set; }
+
+        [MaxLength(100)]
+        public string? InsurancePolicyNumber { get; set; }
+
+        public DateTime? InsuranceStartDate { get; set; }
+        public DateTime? InsuranceEndDate { get; set; }
+
+        public DateTime ArchivedAt { get; set; } = DateTime.UtcNow;
+
+        [MaxLength(500)]
+        public string? Remarks { get; set; }
+    }
+
+    public class AssetUnitWarrantyHistory : BaseEntity
+    {
+        public int AssetUnitId { get; set; }
+        public AssetUnit AssetUnit { get; set; } = null!;
+
+        public int CompanyId { get; set; }
+
+        [MaxLength(200)]
+        public string? WarrantyProvider { get; set; }
+
+        public DateTime? WarrantyStartDate { get; set; }
+        public DateTime? WarrantyEndDate { get; set; }
+
+        public DateTime ArchivedAt { get; set; } = DateTime.UtcNow;
+
+        [MaxLength(500)]
+        public string? Remarks { get; set; }
     }
 }

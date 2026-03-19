@@ -72,6 +72,8 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<RentalAgreement> RentalAgreements { get; set; }
         public DbSet<EmiSchedule> EmiSchedules { get; set; }
         public DbSet<EmiPayment> EmiPayments { get; set; }
+        public DbSet<AssetUnitInsuranceHistory> AssetUnitInsuranceHistories { get; set; }
+        public DbSet<AssetUnitWarrantyHistory> AssetUnitWarrantyHistories { get; set; }
         public DbSet<Notification> Notifications { get; set; }
         public DbSet<InsuranceExtensionRequest> InsuranceExtensionRequests { get; set; }
         public DbSet<RentalExtensionRequest> RentalExtensionRequests { get; set; }
@@ -403,6 +405,21 @@ namespace AssetManagement.Infrastructure.Data
                 .HasOne(p => p.EmiSchedule)
                 .WithMany(s => s.Payments)
                 .HasForeignKey(p => p.EmiScheduleId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // ── AssetUnit Insurance/Warranty History ──
+            modelBuilder.Entity<AssetUnitInsuranceHistory>().HasQueryFilter(h => (_tenantService.GetCompanyId() == null || h.CompanyId == _tenantService.GetCompanyId()) && !h.IsDeleted);
+            modelBuilder.Entity<AssetUnitInsuranceHistory>()
+                .HasOne(h => h.AssetUnit)
+                .WithMany(u => u.InsuranceHistories)
+                .HasForeignKey(h => h.AssetUnitId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<AssetUnitWarrantyHistory>().HasQueryFilter(h => (_tenantService.GetCompanyId() == null || h.CompanyId == _tenantService.GetCompanyId()) && !h.IsDeleted);
+            modelBuilder.Entity<AssetUnitWarrantyHistory>()
+                .HasOne(h => h.AssetUnit)
+                .WithMany(u => u.WarrantyHistories)
+                .HasForeignKey(h => h.AssetUnitId)
                 .OnDelete(DeleteBehavior.Cascade);
 
             // ── Notification ──

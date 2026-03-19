@@ -1238,6 +1238,112 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.ToTable("AssetUnits");
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetUnitInsuranceHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ArchivedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AssetUnitId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("InsuranceEndDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InsurancePolicyNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InsuranceProvider")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("InsuranceStartDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetUnitId");
+
+                    b.ToTable("AssetUnitInsuranceHistories");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetUnitWarrantyHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ArchivedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AssetUnitId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("WarrantyEndDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WarrantyProvider")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("WarrantyStartDate")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetUnitId");
+
+                    b.ToTable("AssetUnitWarrantyHistories");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetWarrantyPolicy", b =>
                 {
                     b.Property<int>("Id")
@@ -4269,6 +4375,28 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("Company");
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetUnitInsuranceHistory", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.AssetUnit", "AssetUnit")
+                        .WithMany("InsuranceHistories")
+                        .HasForeignKey("AssetUnitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AssetUnit");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetUnitWarrantyHistory", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.AssetUnit", "AssetUnit")
+                        .WithMany("WarrantyHistories")
+                        .HasForeignKey("AssetUnitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AssetUnit");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetWarrantyPolicy", b =>
                 {
                     b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
@@ -5254,11 +5382,15 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     b.Navigation("EmiSchedules");
 
+                    b.Navigation("InsuranceHistories");
+
                     b.Navigation("LifecycleEvents");
 
                     b.Navigation("RentalAgreements");
 
                     b.Navigation("TransferImages");
+
+                    b.Navigation("WarrantyHistories");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Branch", b =>
