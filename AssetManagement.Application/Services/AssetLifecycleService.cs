@@ -293,12 +293,8 @@ namespace AssetManagement.Application.Services
 
             var companyId = _tenantService.GetCompanyId() ?? 1;
 
-            // Archive old insurance if it had a policy number or provider
-            bool insuranceChanged = unit.InsurancePolicyNumber != dto.InsurancePolicyNumber ||
-                                    unit.InsuranceProvider != dto.InsuranceProvider ||
-                                    unit.InsuranceStartDate != dto.InsuranceStartDate ||
-                                    unit.InsuranceEndDate != dto.InsuranceEndDate;
-            if (insuranceChanged && (unit.InsurancePolicyNumber != null || unit.InsuranceProvider != null))
+            // Always archive existing insurance data before overwriting
+            if (unit.InsurancePolicyNumber != null || unit.InsuranceProvider != null || unit.InsuranceEndDate != null)
             {
                 await _unitOfWork.Repository<AssetUnitInsuranceHistory>().AddAsync(new AssetUnitInsuranceHistory
                 {
@@ -309,15 +305,12 @@ namespace AssetManagement.Application.Services
                     InsuranceStartDate = unit.InsuranceStartDate,
                     InsuranceEndDate = unit.InsuranceEndDate,
                     ArchivedAt = DateTime.UtcNow,
-                    Remarks = "Replaced by direct edit"
+                    Remarks = "Replaced by edit"
                 });
             }
 
-            // Archive old warranty if changed
-            bool warrantyChanged = unit.WarrantyProvider != dto.WarrantyProvider ||
-                                   unit.WarrantyStartDate != dto.WarrantyStartDate ||
-                                   unit.WarrantyEndDate != dto.WarrantyEndDate;
-            if (warrantyChanged && (unit.WarrantyProvider != null || unit.WarrantyEndDate != null))
+            // Always archive existing warranty data before overwriting
+            if (unit.WarrantyProvider != null || unit.WarrantyEndDate != null)
             {
                 await _unitOfWork.Repository<AssetUnitWarrantyHistory>().AddAsync(new AssetUnitWarrantyHistory
                 {
@@ -327,7 +320,7 @@ namespace AssetManagement.Application.Services
                     WarrantyStartDate = unit.WarrantyStartDate,
                     WarrantyEndDate = unit.WarrantyEndDate,
                     ArchivedAt = DateTime.UtcNow,
-                    Remarks = "Replaced by direct edit"
+                    Remarks = "Replaced by edit"
                 });
             }
 
