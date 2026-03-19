@@ -381,6 +381,18 @@ namespace AssetManagement.Application.Services
             });
         }
 
+        public async Task<IEnumerable<VendorContractPaymentScheduleDto>> GetContractPaymentHistoryAsync(int? vendorId = null, string? status = null, DateTime? fromDate = null, DateTime? toDate = null)
+        {
+            var schedules = await _uow.Repository<VendorContractPaymentSchedule>()
+                .GetAsync(s =>
+                    (vendorId == null || s.VendorContract.VendorId == vendorId) &&
+                    (status == null || s.Status == status) &&
+                    (fromDate == null || s.DueDate.Date >= fromDate.Value.Date) &&
+                    (toDate == null || s.DueDate.Date <= toDate.Value.Date),
+                    false, "VendorContract,VendorContract.Vendor");
+            return schedules.OrderByDescending(s => s.DueDate).Select(MapScheduleToDto);
+        }
+
         private static VendorContractPaymentScheduleDto MapScheduleToDto(VendorContractPaymentSchedule s) =>
             new VendorContractPaymentScheduleDto
             {
@@ -859,6 +871,7 @@ namespace AssetManagement.Application.Services
                 AMCStartDate = dto.AMCStartDate,
                 AMCEndDate = dto.AMCEndDate,
                 AMCAmount = dto.AMCAmount,
+                BillingCycle = string.IsNullOrWhiteSpace(dto.BillingCycle) ? "Yearly" : dto.BillingCycle,
                 ContractDocument = dto.ContractDocument,
                 Status = "Active",
                 Notes = dto.Notes,
@@ -867,6 +880,10 @@ namespace AssetManagement.Application.Services
             };
             await _uow.Repository<AMCContract>().AddAsync(amc);
             await _uow.CompleteAsync();
+
+            // Auto-generate payment schedule
+            await GenerateAmcScheduleInternal(amc, companyId);
+
             return MapToDto(amc);
         }
 
@@ -881,6 +898,7 @@ namespace AssetManagement.Application.Services
             amc.AMCStartDate = dto.AMCStartDate;
             amc.AMCEndDate = dto.AMCEndDate;
             amc.AMCAmount = dto.AMCAmount;
+            amc.BillingCycle = string.IsNullOrWhiteSpace(dto.BillingCycle) ? amc.BillingCycle : dto.BillingCycle;
             amc.ContractDocument = dto.ContractDocument;
             amc.Notes = dto.Notes;
             amc.LastModifiedAt = DateTime.UtcNow;
@@ -912,6 +930,125 @@ namespace AssetManagement.Application.Services
             return list.OrderBy(a => a.AMCEndDate).Select(MapToDto);
         }
 
+        public async Task<IEnumerable<AmcPaymentScheduleDto>> GetAmcPaymentSchedulesAsync(int amcContractId)
+        {
+            var schedules = await _uow.Repository<AmcPaymentSchedule>()
+                .GetAsync(s => s.AMCContractId == amcContractId, false, "AMCContract,AMCContract.AssetUnit,AMCContract.AssetUnit.AssetMaster,AMCContract.Vendor");
+            return schedules.OrderBy(s => s.InstallmentNumber).Select(MapScheduleToDto);
+        }
+
+        public async Task<IEnumerable<AmcPaymentScheduleDto>> GenerateAmcPaymentScheduleAsync(int amcContractId)
+        {
+            var contractList = await _uow.Repository<AMCContract>().GetAsync(
+                a => a.Id == amcContractId, false, "AssetUnit,AssetUnit.AssetMaster,Vendor");
+            var amc = contractList.FirstOrDefault() ?? throw new InvalidOperationException("AMC contract not found.");
+
+            var companyId = _tenantService.GetCompanyId() ?? 1;
+
+            // Delete existing pending schedules
+            var existing = await _uow.Repository<AmcPaymentSchedule>().GetAsync(s => s.AMCContractId == amcContractId && s.Status == "Pending");
+            foreach (var s in existing)
+            {
+                s.IsDeleted = true;
+                await _uow.Repository<AmcPaymentSchedule>().UpdateAsync(s);
+            }
+
+            await GenerateAmcScheduleInternal(amc, companyId);
+            return await GetAmcPaymentSchedulesAsync(amcContractId);
+        }
+
+        private async Task GenerateAmcScheduleInternal(AMCContract amc, int companyId)
+        {
+            var intervalDays = amc.BillingCycle switch
+            {
+                "Monthly"    => 30,
+                "Quarterly"  => 90,
+                "HalfYearly" => 180,
+                "Yearly"     => 365,
+                _            => 365
+            };
+
+            var totalDays = (amc.AMCEndDate.Date - amc.AMCStartDate.Date).TotalDays;
+            var count = Math.Max(1, (int)Math.Round(totalDays / intervalDays));
+            var installmentAmount = Math.Round(amc.AMCAmount / count, 2);
+
+            for (int i = 1; i <= count; i++)
+            {
+                var dueDate = amc.AMCStartDate.AddDays(intervalDays * (i - 1));
+                if (dueDate > amc.AMCEndDate) break;
+                await _uow.Repository<AmcPaymentSchedule>().AddAsync(new AmcPaymentSchedule
+                {
+                    CompanyId = companyId,
+                    AMCContractId = amc.Id,
+                    InstallmentNumber = i,
+                    DueDate = dueDate,
+                    Amount = installmentAmount,
+                    Status = "Pending",
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+            await _uow.CompleteAsync();
+        }
+
+        public async Task<AmcPaymentScheduleDto?> MarkAmcPaymentPaidAsync(int scheduleId)
+        {
+            var list = await _uow.Repository<AmcPaymentSchedule>()
+                .GetAsync(s => s.Id == scheduleId, false, "AMCContract,AMCContract.AssetUnit,AMCContract.AssetUnit.AssetMaster,AMCContract.Vendor");
+            var schedule = list.FirstOrDefault();
+            if (schedule == null) return null;
+
+            schedule.Status = "Paid";
+            schedule.PaidDate = DateTime.UtcNow;
+            schedule.LastModifiedAt = DateTime.UtcNow;
+            await _uow.Repository<AmcPaymentSchedule>().UpdateAsync(schedule);
+            await _uow.CompleteAsync();
+            return MapScheduleToDto(schedule);
+        }
+
+        public async Task<IEnumerable<AmcPaymentScheduleDto>> GetUpcomingAmcPaymentsAsync(int daysAhead = 30)
+        {
+            var today = DateTime.UtcNow.Date;
+            var cutoff = today.AddDays(daysAhead);
+            var schedules = await _uow.Repository<AmcPaymentSchedule>()
+                .GetAsync(s => s.Status == "Pending" && s.DueDate.Date <= cutoff,
+                    false, "AMCContract,AMCContract.AssetUnit,AMCContract.AssetUnit.AssetMaster,AMCContract.Vendor");
+            return schedules.OrderBy(s => s.DueDate).Select(s =>
+            {
+                var dto = MapScheduleToDto(s);
+                if (s.DueDate.Date < today) dto.Status = "Overdue";
+                return dto;
+            });
+        }
+
+        public async Task<IEnumerable<AmcPaymentScheduleDto>> GetAmcPaymentHistoryAsync(int? vendorId = null, int? assetUnitId = null, DateTime? fromDate = null, DateTime? toDate = null)
+        {
+            var schedules = await _uow.Repository<AmcPaymentSchedule>()
+                .GetAsync(s =>
+                    (vendorId == null || s.AMCContract.VendorId == vendorId) &&
+                    (assetUnitId == null || s.AMCContract.AssetUnitId == assetUnitId) &&
+                    (fromDate == null || s.DueDate.Date >= fromDate.Value.Date) &&
+                    (toDate == null || s.DueDate.Date <= toDate.Value.Date),
+                    false, "AMCContract,AMCContract.AssetUnit,AMCContract.AssetUnit.AssetMaster,AMCContract.Vendor");
+            return schedules.OrderByDescending(s => s.DueDate).Select(MapScheduleToDto);
+        }
+
+        private static AmcPaymentScheduleDto MapScheduleToDto(AmcPaymentSchedule s) => new AmcPaymentScheduleDto
+        {
+            Id = s.Id,
+            AMCContractId = s.AMCContractId,
+            AMCNumber = s.AMCContract?.AMCNumber ?? "",
+            AssetName = s.AMCContract?.AssetUnit?.AssetMaster?.AssetName ?? "",
+            SerialNumber = s.AMCContract?.AssetUnit?.SerialNumber ?? "",
+            VendorName = s.AMCContract?.Vendor?.VendorName ?? "",
+            InstallmentNumber = s.InstallmentNumber,
+            DueDate = s.DueDate,
+            Amount = s.Amount,
+            Status = s.Status,
+            PaidDate = s.PaidDate,
+            Notes = s.Notes,
+            CreatedAt = s.CreatedAt
+        };
+
         private static AMCContractDto MapToDto(AMCContract a) => new AMCContractDto
         {
             Id = a.Id,
@@ -924,6 +1061,7 @@ namespace AssetManagement.Application.Services
             AMCStartDate = a.AMCStartDate,
             AMCEndDate = a.AMCEndDate,
             AMCAmount = a.AMCAmount,
+            BillingCycle = a.BillingCycle,
             ContractDocument = a.ContractDocument,
             Status = a.Status,
             Notes = a.Notes,

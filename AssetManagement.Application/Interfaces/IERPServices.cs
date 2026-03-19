@@ -29,6 +29,7 @@ namespace AssetManagement.Application.Interfaces
         Task<IEnumerable<VendorContractPaymentScheduleDto>> GenerateContractPaymentScheduleAsync(int contractId, GenerateContractScheduleDto dto);
         Task<VendorContractPaymentScheduleDto?> MarkContractPaymentPaidAsync(int scheduleId);
         Task<IEnumerable<VendorContractPaymentScheduleDto>> GetUpcomingContractPaymentsAsync(int daysAhead = 30);
+        Task<IEnumerable<VendorContractPaymentScheduleDto>> GetContractPaymentHistoryAsync(int? vendorId = null, string? status = null, DateTime? fromDate = null, DateTime? toDate = null);
     }
 
     public interface IAssetProcurementService
@@ -55,6 +56,12 @@ namespace AssetManagement.Application.Interfaces
         Task<AMCContractDto?> UpdateAMCContractAsync(int id, CreateAMCContractDto dto);
         Task<bool> DeleteAMCContractAsync(int id);
         Task<IEnumerable<AMCContractDto>> GetExpiringAMCContractsAsync(int daysAhead = 30);
+        // Payment schedule
+        Task<IEnumerable<AmcPaymentScheduleDto>> GetAmcPaymentSchedulesAsync(int amcContractId);
+        Task<IEnumerable<AmcPaymentScheduleDto>> GenerateAmcPaymentScheduleAsync(int amcContractId);
+        Task<AmcPaymentScheduleDto?> MarkAmcPaymentPaidAsync(int scheduleId);
+        Task<IEnumerable<AmcPaymentScheduleDto>> GetUpcomingAmcPaymentsAsync(int daysAhead = 30);
+        Task<IEnumerable<AmcPaymentScheduleDto>> GetAmcPaymentHistoryAsync(int? vendorId = null, int? assetUnitId = null, DateTime? fromDate = null, DateTime? toDate = null);
     }
 
     public interface IMaintenanceService

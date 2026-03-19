@@ -66,6 +66,55 @@ namespace AssetManagement.API.Controllers
             return NoContent();
         }
 
+        // ── AMC Payment Schedules ──
+
+        [HttpGet("{id}/payment-schedules")]
+        public async Task<IActionResult> GetPaymentSchedules(int id)
+        {
+            var schedules = await _amcService.GetAmcPaymentSchedulesAsync(id);
+            return Ok(schedules);
+        }
+
+        [HttpPost("{id}/generate-schedule")]
+        public async Task<IActionResult> GenerateSchedule(int id)
+        {
+            try
+            {
+                var schedules = await _amcService.GenerateAmcPaymentScheduleAsync(id);
+                return Ok(schedules);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpPost("payment-schedules/{scheduleId}/mark-paid")]
+        public async Task<IActionResult> MarkPaid(int scheduleId)
+        {
+            var result = await _amcService.MarkAmcPaymentPaidAsync(scheduleId);
+            if (result == null) return NotFound();
+            return Ok(result);
+        }
+
+        [HttpGet("upcoming-payments")]
+        public async Task<IActionResult> GetUpcomingPayments([FromQuery] int daysAhead = 30)
+        {
+            var payments = await _amcService.GetUpcomingAmcPaymentsAsync(daysAhead);
+            return Ok(payments);
+        }
+
+        [HttpGet("payment-history")]
+        public async Task<IActionResult> GetPaymentHistory(
+            [FromQuery] int? vendorId,
+            [FromQuery] int? assetUnitId,
+            [FromQuery] DateTime? fromDate,
+            [FromQuery] DateTime? toDate)
+        {
+            var history = await _amcService.GetAmcPaymentHistoryAsync(vendorId, assetUnitId, fromDate, toDate);
+            return Ok(history);
+        }
+
         private int GetUserId()
         {
             var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)

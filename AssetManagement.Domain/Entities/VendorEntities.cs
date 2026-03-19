@@ -237,11 +237,39 @@ namespace AssetManagement.Domain.Entities
         [Column(TypeName = "decimal(18,2)")]
         public decimal AMCAmount { get; set; }
 
+        [MaxLength(30)]
+        public string BillingCycle { get; set; } = "Yearly"; // Monthly, Quarterly, HalfYearly, Yearly
+
         [MaxLength(500)]
         public string? ContractDocument { get; set; } // File URL
 
         [MaxLength(30)]
         public string Status { get; set; } = "Active"; // Active, Expired, Cancelled
+
+        public string? Notes { get; set; }
+
+        public ICollection<AmcPaymentSchedule> PaymentSchedules { get; set; } = new List<AmcPaymentSchedule>();
+    }
+
+    public class AmcPaymentSchedule : BaseEntity
+    {
+        public int CompanyId { get; set; }
+        public Company Company { get; set; } = null!;
+
+        public int AMCContractId { get; set; }
+        public AMCContract AMCContract { get; set; } = null!;
+
+        public int InstallmentNumber { get; set; }
+
+        public DateTime DueDate { get; set; }
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal Amount { get; set; }
+
+        [MaxLength(20)]
+        public string Status { get; set; } = "Pending"; // Pending, Paid, Overdue
+
+        public DateTime? PaidDate { get; set; }
 
         public string? Notes { get; set; }
     }

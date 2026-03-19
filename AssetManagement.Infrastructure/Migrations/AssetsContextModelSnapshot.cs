@@ -40,6 +40,11 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<int>("AssetUnitId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("BillingCycle")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("CompanyId")
                         .HasColumnType("INTEGER");
 
@@ -82,6 +87,62 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("VendorId");
 
                     b.ToTable("AMCContracts");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AmcPaymentSchedule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AMCContractId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DueDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("InstallmentNumber")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("PaidDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AMCContractId");
+
+                    b.HasIndex("CompanyId");
+
+                    b.ToTable("AmcPaymentSchedules");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.ApprovalRule", b =>
@@ -3926,6 +3987,25 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("Vendor");
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AmcPaymentSchedule", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.AMCContract", "AMCContract")
+                        .WithMany("PaymentSchedules")
+                        .HasForeignKey("AMCContractId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AMCContract");
+
+                    b.Navigation("Company");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.ApprovalRule", b =>
                 {
                     b.HasOne("AssetManagement.Domain.Entities.AssetCategory", "Category")
@@ -5340,6 +5420,11 @@ namespace AssetManagement.Infrastructure.Migrations
                         .HasForeignKey("AssetUnitsId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AMCContract", b =>
+                {
+                    b.Navigation("PaymentSchedules");
                 });
 
             modelBuilder.Entity("AssetManagement.Domain.Entities.Asset", b =>

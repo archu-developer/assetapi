@@ -268,6 +268,7 @@ namespace AssetManagement.Application.DTOs
         public DateTime AMCStartDate { get; set; }
         public DateTime AMCEndDate { get; set; }
         public decimal AMCAmount { get; set; }
+        public string BillingCycle { get; set; } = "Yearly";
         public string? ContractDocument { get; set; }
         public string Status { get; set; } = string.Empty;
         public string? Notes { get; set; }
@@ -293,8 +294,29 @@ namespace AssetManagement.Application.DTOs
         public DateTime AMCEndDate { get; set; }
 
         public decimal AMCAmount { get; set; }
+
+        [MaxLength(30)]
+        public string BillingCycle { get; set; } = "Yearly";
+
         public string? ContractDocument { get; set; }
         public string? Notes { get; set; }
+    }
+
+    public class AmcPaymentScheduleDto
+    {
+        public int Id { get; set; }
+        public int AMCContractId { get; set; }
+        public string AMCNumber { get; set; } = string.Empty;
+        public string AssetName { get; set; } = string.Empty;
+        public string SerialNumber { get; set; } = string.Empty;
+        public string VendorName { get; set; } = string.Empty;
+        public int InstallmentNumber { get; set; }
+        public DateTime DueDate { get; set; }
+        public decimal Amount { get; set; }
+        public string Status { get; set; } = "Pending";
+        public DateTime? PaidDate { get; set; }
+        public string? Notes { get; set; }
+        public DateTime CreatedAt { get; set; }
     }
 
     // ─── PreventiveMaintenanceSchedule ────────────────────────────────────────

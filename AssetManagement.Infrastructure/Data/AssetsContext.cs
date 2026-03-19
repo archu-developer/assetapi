@@ -92,6 +92,7 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<ProcurementPaymentSchedule> ProcurementPaymentSchedules { get; set; }
         public DbSet<VendorContractPaymentSchedule> VendorContractPaymentSchedules { get; set; }
         public DbSet<MaintenanceBillingSchedule> MaintenanceBillingSchedules { get; set; }
+        public DbSet<AmcPaymentSchedule> AmcPaymentSchedules { get; set; }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
@@ -548,6 +549,14 @@ namespace AssetManagement.Infrastructure.Data
                 .HasOne(b => b.MaintenanceSchedule)
                 .WithMany(s => s.BillingSchedules)
                 .HasForeignKey(b => b.MaintenanceScheduleId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // ── AmcPaymentSchedule ──
+            modelBuilder.Entity<AmcPaymentSchedule>().HasQueryFilter(s => (int?)s.CompanyId == _tenantService.GetCompanyId() && !s.IsDeleted);
+            modelBuilder.Entity<AmcPaymentSchedule>()
+                .HasOne(s => s.AMCContract)
+                .WithMany(a => a.PaymentSchedules)
+                .HasForeignKey(s => s.AMCContractId)
                 .OnDelete(DeleteBehavior.Cascade);
         }
     }

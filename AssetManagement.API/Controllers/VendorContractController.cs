@@ -128,6 +128,17 @@ namespace AssetManagement.API.Controllers
             return Ok(payments);
         }
 
+        [HttpGet("payment-history")]
+        public async Task<IActionResult> GetPaymentHistory(
+            [FromQuery] int? vendorId,
+            [FromQuery] string? status,
+            [FromQuery] DateTime? fromDate,
+            [FromQuery] DateTime? toDate)
+        {
+            var history = await _contractService.GetContractPaymentHistoryAsync(vendorId, status, fromDate, toDate);
+            return Ok(history);
+        }
+
         private int GetUserId()
         {
             var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
