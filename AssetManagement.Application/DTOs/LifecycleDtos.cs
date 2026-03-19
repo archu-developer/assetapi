@@ -54,8 +54,11 @@ namespace AssetManagement.Application.DTOs
         public int BranchId { get; set; }
         public string BranchName { get; set; } = string.Empty;
         public string? InsuranceProvider { get; set; }
+        public string? InsurancePolicyNumber { get; set; }
+        public DateTime? InsuranceStartDate { get; set; }
         public DateTime? InsuranceEndDate { get; set; }
         public string? WarrantyProvider { get; set; }
+        public DateTime? WarrantyStartDate { get; set; }
         public DateTime? WarrantyEndDate { get; set; }
         public decimal UnitCost { get; set; }
         public DateTime CreatedAt { get; set; }
@@ -229,6 +232,17 @@ namespace AssetManagement.Application.DTOs
     {
         public string Status { get; set; } = string.Empty; // Retired, Available, InService, etc.
         public string Reason { get; set; } = string.Empty;
+    }
+
+    public class UpdateAssetUnitInsuranceDto
+    {
+        public string? InsuranceProvider { get; set; }
+        public string? InsurancePolicyNumber { get; set; }
+        public DateTime? InsuranceStartDate { get; set; }
+        public DateTime? InsuranceEndDate { get; set; }
+        public string? WarrantyProvider { get; set; }
+        public DateTime? WarrantyStartDate { get; set; }
+        public DateTime? WarrantyEndDate { get; set; }
     }
 
     // ── Insurance Extension Request DTOs ──

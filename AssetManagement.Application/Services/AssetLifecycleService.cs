@@ -20,11 +20,12 @@ namespace AssetManagement.Application.Services
             _tenantService = tenantService;
         }
 
-        public async Task<IEnumerable<AssetUnitListDto>> GetAllAssetUnitsAsync(int? branchId = null, string? status = null)
+        public async Task<IEnumerable<AssetUnitListDto>> GetAllAssetUnitsAsync(int? branchId = null, string? status = null, int? assetMasterId = null)
         {
             var units = await _unitOfWork.Repository<AssetUnit>().GetAsync(
                 u => (branchId == null || u.BranchId == branchId) &&
-                     (status == null || u.Status == status),
+                     (status == null || u.Status == status) &&
+                     (assetMasterId == null || u.AssetMasterId == assetMasterId),
                 false, "AssetMaster,Branch");
 
             return units.OrderByDescending(u => u.CreatedAt).Select(u => new AssetUnitListDto
@@ -39,8 +40,11 @@ namespace AssetManagement.Application.Services
                 BranchId = u.BranchId,
                 BranchName = u.Branch?.Name ?? "",
                 InsuranceProvider = u.InsuranceProvider,
+                InsurancePolicyNumber = u.InsurancePolicyNumber,
+                InsuranceStartDate = u.InsuranceStartDate,
                 InsuranceEndDate = u.InsuranceEndDate,
                 WarrantyProvider = u.WarrantyProvider,
+                WarrantyStartDate = u.WarrantyStartDate,
                 WarrantyEndDate = u.WarrantyEndDate,
                 UnitCost = u.AssetMaster?.WeightedAverageCost ?? 0,
                 CreatedAt = u.CreatedAt
@@ -229,6 +233,24 @@ namespace AssetManagement.Application.Services
                 PerformedById = adminUserId
             });
 
+            await _unitOfWork.CompleteAsync();
+            return await GetAssetUnitDetailAsync(assetUnitId);
+        }
+
+        public async Task<AssetUnitDetailDto?> UpdateAssetUnitInsuranceAsync(int assetUnitId, UpdateAssetUnitInsuranceDto dto)
+        {
+            var unit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(assetUnitId);
+            if (unit == null) return null;
+
+            unit.InsuranceProvider = dto.InsuranceProvider;
+            unit.InsurancePolicyNumber = dto.InsurancePolicyNumber;
+            unit.InsuranceStartDate = dto.InsuranceStartDate;
+            unit.InsuranceEndDate = dto.InsuranceEndDate;
+            unit.WarrantyProvider = dto.WarrantyProvider;
+            unit.WarrantyStartDate = dto.WarrantyStartDate;
+            unit.WarrantyEndDate = dto.WarrantyEndDate;
+
+            await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
             await _unitOfWork.CompleteAsync();
             return await GetAssetUnitDetailAsync(assetUnitId);
         }

@@ -7,7 +7,7 @@ namespace AssetManagement.Application.Interfaces
     public interface IAssetLifecycleService
     {
         // Asset Unit queries
-        Task<IEnumerable<AssetUnitListDto>> GetAllAssetUnitsAsync(int? branchId = null, string? status = null);
+        Task<IEnumerable<AssetUnitListDto>> GetAllAssetUnitsAsync(int? branchId = null, string? status = null, int? assetMasterId = null);
         Task<AssetUnitDetailDto?> GetAssetUnitDetailAsync(int assetUnitId);
         Task<IEnumerable<AssetUnitListDto>> GetBranchAssetUnitsAsync(int branchId);
 
@@ -17,6 +17,7 @@ namespace AssetManagement.Application.Interfaces
 
         // Insurance management
         Task<AssetUnitDetailDto?> ExtendInsuranceAsync(int assetUnitId, ExtendInsuranceDto dto, int adminUserId);
+        Task<AssetUnitDetailDto?> UpdateAssetUnitInsuranceAsync(int assetUnitId, UpdateAssetUnitInsuranceDto dto);
 
         // Status management
         Task<bool> UpdateAssetUnitStatusAsync(int assetUnitId, string status, string reason, int adminUserId);
