@@ -104,6 +104,7 @@ namespace AssetManagement.Application.Services
                         unit.InsurancePolicyNumber = request.NewPolicyNumber;
                     if (!string.IsNullOrEmpty(request.InsuranceProvider))
                     {
+                        unit.InsuranceProvider = request.InsuranceProvider;
                         // Also update Asset insurance fields to keep them in sync
                         var matchingAssets = await _unitOfWork.Repository<Asset>()
                             .GetAsync(a => a.SerialNumber == unit.SerialNumber && a.AssetMasterId == unit.AssetMasterId);

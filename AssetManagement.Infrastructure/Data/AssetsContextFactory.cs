@@ -23,9 +23,10 @@ namespace AssetManagement.Infrastructure
 
     public class DesignTimeTenantService : ITenantService
     {
-        public int? GetCompanyId() => 1; 
+        public int? GetCompanyId() => 1;
         public string? GetUserId() => null;
         public string GetUserScope() => "Design";
         public int? GetScopeTargetId() => null;
+        public int? GetBranchId() => null;
     }
 }

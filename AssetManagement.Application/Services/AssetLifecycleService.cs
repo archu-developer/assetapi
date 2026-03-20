@@ -20,11 +20,12 @@ namespace AssetManagement.Application.Services
             _tenantService = tenantService;
         }
 
-        public async Task<IEnumerable<AssetUnitListDto>> GetAllAssetUnitsAsync(int? branchId = null, string? status = null)
+        public async Task<IEnumerable<AssetUnitListDto>> GetAllAssetUnitsAsync(int? branchId = null, string? status = null, int? assetMasterId = null)
         {
             var units = await _unitOfWork.Repository<AssetUnit>().GetAsync(
                 u => (branchId == null || u.BranchId == branchId) &&
-                     (status == null || u.Status == status),
+                     (status == null || u.Status == status) &&
+                     (assetMasterId == null || u.AssetMasterId == assetMasterId),
                 false, "AssetMaster,Branch");
 
             return units.OrderByDescending(u => u.CreatedAt).Select(u => new AssetUnitListDto
@@ -38,8 +39,14 @@ namespace AssetManagement.Application.Services
                 PurchaseType = u.PurchaseType,
                 BranchId = u.BranchId,
                 BranchName = u.Branch?.Name ?? "",
+                InsuranceProvider = u.InsuranceProvider,
+                InsurancePolicyNumber = u.InsurancePolicyNumber,
+                InsuranceStartDate = u.InsuranceStartDate,
                 InsuranceEndDate = u.InsuranceEndDate,
+                WarrantyProvider = u.WarrantyProvider,
+                WarrantyStartDate = u.WarrantyStartDate,
                 WarrantyEndDate = u.WarrantyEndDate,
+                UnitCost = u.AssetMaster?.WeightedAverageCost ?? 0,
                 CreatedAt = u.CreatedAt
             }).ToList();
         }
@@ -92,15 +99,15 @@ namespace AssetManagement.Application.Services
 
             // Get rental history
             var rentals = await _unitOfWork.Repository<RentalAgreement>()
-                .GetAsync(r => r.AssetUnitId == assetUnitId, false, "Branch");
+                .GetAsync(r => r.AssetUnitId == assetUnitId, false, "Vendor");
             var rentalDtos = rentals.OrderByDescending(r => r.CreatedAt).Select(r => new RentalAgreementDto
             {
                 Id = r.Id,
                 AssetUnitId = r.AssetUnitId,
                 SerialNumber = unit.SerialNumber,
                 AssetName = unit.AssetMaster?.AssetName ?? "",
-                BranchId = r.BranchId,
-                BranchName = r.Branch?.Name ?? "",
+                VendorId = r.VendorId,
+                VendorName = r.Vendor?.VendorName ?? "",
                 RentalStartDate = r.RentalStartDate,
                 RentalEndDate = r.RentalEndDate,
                 MonthlyAmount = r.MonthlyAmount,
@@ -114,7 +121,7 @@ namespace AssetManagement.Application.Services
 
             // Get EMI schedules
             var emiSchedules = await _unitOfWork.Repository<EmiSchedule>()
-                .GetAsync(e => e.AssetUnitId == assetUnitId, false, "Branch,Payments");
+                .GetAsync(e => e.AssetUnitId == assetUnitId, false, "Vendor,Payments");
             var emiDtos = new List<EmiScheduleDto>();
             foreach (var emi in emiSchedules.OrderByDescending(e => e.CreatedAt))
             {
@@ -122,6 +129,36 @@ namespace AssetManagement.Application.Services
                     .GetAsync(p => p.EmiScheduleId == emi.Id);
                 emiDtos.Add(MapEmiScheduleToDto(emi, payments.ToList(), unit));
             }
+
+            // Get insurance and warranty history
+            var insuranceHistories = await _unitOfWork.Repository<AssetUnitInsuranceHistory>()
+                .GetAsync(h => h.AssetUnitId == assetUnitId);
+            var insuranceHistoryDtos = insuranceHistories
+                .OrderByDescending(h => h.ArchivedAt)
+                .Select(h => new AssetUnitInsuranceHistoryDto
+                {
+                    Id = h.Id,
+                    InsuranceProvider = h.InsuranceProvider,
+                    InsurancePolicyNumber = h.InsurancePolicyNumber,
+                    InsuranceStartDate = h.InsuranceStartDate,
+                    InsuranceEndDate = h.InsuranceEndDate,
+                    ArchivedAt = h.ArchivedAt,
+                    Remarks = h.Remarks
+                }).ToList();
+
+            var warrantyHistories = await _unitOfWork.Repository<AssetUnitWarrantyHistory>()
+                .GetAsync(h => h.AssetUnitId == assetUnitId);
+            var warrantyHistoryDtos = warrantyHistories
+                .OrderByDescending(h => h.ArchivedAt)
+                .Select(h => new AssetUnitWarrantyHistoryDto
+                {
+                    Id = h.Id,
+                    WarrantyProvider = h.WarrantyProvider,
+                    WarrantyStartDate = h.WarrantyStartDate,
+                    WarrantyEndDate = h.WarrantyEndDate,
+                    ArchivedAt = h.ArchivedAt,
+                    Remarks = h.Remarks
+                }).ToList();
 
             return new AssetUnitDetailDto
             {
@@ -134,10 +171,12 @@ namespace AssetManagement.Application.Services
                 PurchaseType = unit.PurchaseType,
                 BranchId = unit.BranchId,
                 BranchName = unit.Branch?.Name ?? "",
+                InsuranceProvider = unit.InsuranceProvider,
                 InsurancePolicyNumber = unit.InsurancePolicyNumber,
                 InsuranceStartDate = unit.InsuranceStartDate,
                 InsuranceEndDate = unit.InsuranceEndDate,
                 InsuranceRemainingDays = unit.InsuranceEndDate.HasValue ? (unit.InsuranceEndDate.Value.Date - today).Days : null,
+                WarrantyProvider = unit.WarrantyProvider,
                 WarrantyStartDate = unit.WarrantyStartDate,
                 WarrantyEndDate = unit.WarrantyEndDate,
                 WarrantyRemainingDays = unit.WarrantyEndDate.HasValue ? (unit.WarrantyEndDate.Value.Date - today).Days : null,
@@ -146,7 +185,9 @@ namespace AssetManagement.Application.Services
                 LifecycleEvents = eventDtos,
                 RentalHistory = rentalDtos,
                 EmiSchedules = emiDtos,
-                ServiceHistory = new List<ServiceHistoryDto>() // populated below
+                ServiceHistory = new List<ServiceHistoryDto>(),
+                InsuranceHistories = insuranceHistoryDtos,
+                WarrantyHistories = warrantyHistoryDtos
             };
         }
 
@@ -204,14 +245,33 @@ namespace AssetManagement.Application.Services
             var unit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(assetUnitId);
             if (unit == null) return null;
 
+            var companyId = _tenantService.GetCompanyId() ?? 1;
+
+            // Archive current insurance before extending
+            if (unit.InsurancePolicyNumber != null || unit.InsuranceProvider != null)
+            {
+                await _unitOfWork.Repository<AssetUnitInsuranceHistory>().AddAsync(new AssetUnitInsuranceHistory
+                {
+                    CompanyId = companyId,
+                    AssetUnitId = assetUnitId,
+                    InsuranceProvider = unit.InsuranceProvider,
+                    InsurancePolicyNumber = unit.InsurancePolicyNumber,
+                    InsuranceStartDate = unit.InsuranceStartDate,
+                    InsuranceEndDate = unit.InsuranceEndDate,
+                    ArchivedAt = DateTime.UtcNow,
+                    Remarks = "Extended via insurance extension"
+                });
+            }
+
             unit.InsuranceEndDate = dto.NewEndDate;
             if (!string.IsNullOrEmpty(dto.NewPolicyNumber))
                 unit.InsurancePolicyNumber = dto.NewPolicyNumber;
+            if (!string.IsNullOrEmpty(dto.InsuranceProvider))
+                unit.InsuranceProvider = dto.InsuranceProvider;
 
             await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
 
             // Log lifecycle event
-            var companyId = _tenantService.GetCompanyId() ?? 1;
             await _unitOfWork.Repository<AssetLifecycleEvent>().AddAsync(new AssetLifecycleEvent
             {
                 CompanyId = companyId,
@@ -224,6 +284,83 @@ namespace AssetManagement.Application.Services
 
             await _unitOfWork.CompleteAsync();
             return await GetAssetUnitDetailAsync(assetUnitId);
+        }
+
+        public async Task<AssetUnitDetailDto?> UpdateAssetUnitInsuranceAsync(int assetUnitId, UpdateAssetUnitInsuranceDto dto)
+        {
+            var unit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(assetUnitId);
+            if (unit == null) return null;
+
+            var companyId = _tenantService.GetCompanyId() ?? 1;
+
+            // Always archive existing insurance data before overwriting
+            if (unit.InsurancePolicyNumber != null || unit.InsuranceProvider != null || unit.InsuranceEndDate != null)
+            {
+                await _unitOfWork.Repository<AssetUnitInsuranceHistory>().AddAsync(new AssetUnitInsuranceHistory
+                {
+                    CompanyId = companyId,
+                    AssetUnitId = assetUnitId,
+                    InsuranceProvider = unit.InsuranceProvider,
+                    InsurancePolicyNumber = unit.InsurancePolicyNumber,
+                    InsuranceStartDate = unit.InsuranceStartDate,
+                    InsuranceEndDate = unit.InsuranceEndDate,
+                    ArchivedAt = DateTime.UtcNow,
+                    Remarks = "Replaced by edit"
+                });
+            }
+
+            // Always archive existing warranty data before overwriting
+            if (unit.WarrantyProvider != null || unit.WarrantyEndDate != null)
+            {
+                await _unitOfWork.Repository<AssetUnitWarrantyHistory>().AddAsync(new AssetUnitWarrantyHistory
+                {
+                    CompanyId = companyId,
+                    AssetUnitId = assetUnitId,
+                    WarrantyProvider = unit.WarrantyProvider,
+                    WarrantyStartDate = unit.WarrantyStartDate,
+                    WarrantyEndDate = unit.WarrantyEndDate,
+                    ArchivedAt = DateTime.UtcNow,
+                    Remarks = "Replaced by edit"
+                });
+            }
+
+            // Apply new values
+            unit.InsuranceProvider = dto.InsuranceProvider;
+            unit.InsurancePolicyNumber = dto.InsurancePolicyNumber;
+            unit.InsuranceStartDate = dto.InsuranceStartDate;
+            unit.InsuranceEndDate = dto.InsuranceEndDate;
+            unit.WarrantyProvider = dto.WarrantyProvider;
+            unit.WarrantyStartDate = dto.WarrantyStartDate;
+            unit.WarrantyEndDate = dto.WarrantyEndDate;
+
+            await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
+            await _unitOfWork.CompleteAsync();
+            return await GetAssetUnitDetailAsync(assetUnitId);
+        }
+
+        public async Task<bool> UpdateAssetUnitStatusAsync(int assetUnitId, string status, string reason, int adminUserId)
+        {
+            var unit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(assetUnitId);
+            if (unit == null) return false;
+
+            var oldStatus = unit.Status;
+            unit.Status = status;
+
+            await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
+
+            var companyId = _tenantService.GetCompanyId() ?? 1;
+            await _unitOfWork.Repository<AssetLifecycleEvent>().AddAsync(new AssetLifecycleEvent
+            {
+                CompanyId = companyId,
+                AssetUnitId = assetUnitId,
+                EventType = status == "Retired" ? "Retired" : "StatusChanged",
+                Description = $"Status changed from {oldStatus} to {status}. Reason: {reason}",
+                BranchId = unit.BranchId,
+                PerformedById = adminUserId
+            });
+
+            await _unitOfWork.CompleteAsync();
+            return true;
         }
 
         public async Task<AdminDashboardDto> GetAdminDashboardAsync()
@@ -312,8 +449,8 @@ namespace AssetManagement.Application.Services
                 AssetUnitId = emi.AssetUnitId,
                 SerialNumber = unit.SerialNumber,
                 AssetName = unit.AssetMaster?.AssetName ?? "",
-                BranchId = emi.BranchId,
-                BranchName = emi.Branch?.Name ?? "",
+                VendorId = emi.VendorId,
+                VendorName = emi.Vendor?.VendorName ?? "",
                 TotalInstallments = emi.TotalInstallments,
                 TotalAmount = emi.TotalAmount,
                 MonthlyAmount = emi.MonthlyAmount,

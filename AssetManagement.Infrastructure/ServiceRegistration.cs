@@ -33,6 +33,16 @@ namespace AssetManagement.Infrastructure
             services.AddScoped<IEmiService, Application.Services.EmiService>();
             services.AddScoped<INotificationService, Application.Services.NotificationService>();
             services.AddScoped<IInsuranceExtensionService, Application.Services.InsuranceExtensionService>();
+
+            // ERP Module Services
+            services.AddScoped<IVendorService, Application.Services.VendorService>();
+            services.AddScoped<IVendorContractService, Application.Services.VendorContractService>();
+            services.AddScoped<IAssetProcurementService, Application.Services.AssetProcurementService>();
+            services.AddScoped<IAMCService, Application.Services.AMCService>();
+            services.AddScoped<IMaintenanceService, Application.Services.MaintenanceService>();
+            services.AddScoped<IDepreciationService, Application.Services.DepreciationService>();
+            services.AddScoped<IAuditService, Application.Services.AuditRecordService>();
+
             services.AddHttpContextAccessor();
         }
     }

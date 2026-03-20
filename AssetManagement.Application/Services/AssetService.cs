@@ -500,9 +500,11 @@ namespace AssetManagement.Application.Services
             var unit = units.FirstOrDefault();
             if (unit != null)
             {
+                unit.InsuranceProvider = dto.InsuranceProvider;
                 unit.InsurancePolicyNumber = dto.InsurancePolicyNumber;
                 unit.InsuranceStartDate = dto.InsuranceStartDate;
                 unit.InsuranceEndDate = dto.InsuranceEndDate;
+                unit.WarrantyProvider = dto.WarrantyProvider;
                 unit.WarrantyStartDate = dto.WarrantyStartDate;
                 unit.WarrantyEndDate = dto.WarrantyEndDate;
                 await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);

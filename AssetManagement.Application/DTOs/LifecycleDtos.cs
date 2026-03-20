@@ -20,12 +20,14 @@ namespace AssetManagement.Application.DTOs
         public string BranchName { get; set; } = string.Empty;
 
         // Insurance
+        public string? InsuranceProvider { get; set; }
         public string? InsurancePolicyNumber { get; set; }
         public DateTime? InsuranceStartDate { get; set; }
         public DateTime? InsuranceEndDate { get; set; }
         public int? InsuranceRemainingDays { get; set; }
 
         // Warranty
+        public string? WarrantyProvider { get; set; }
         public DateTime? WarrantyStartDate { get; set; }
         public DateTime? WarrantyEndDate { get; set; }
         public int? WarrantyRemainingDays { get; set; }
@@ -38,6 +40,29 @@ namespace AssetManagement.Application.DTOs
         public List<RentalAgreementDto> RentalHistory { get; set; } = new();
         public List<EmiScheduleDto> EmiSchedules { get; set; } = new();
         public List<ServiceHistoryDto> ServiceHistory { get; set; } = new();
+        public List<AssetUnitInsuranceHistoryDto> InsuranceHistories { get; set; } = new();
+        public List<AssetUnitWarrantyHistoryDto> WarrantyHistories { get; set; } = new();
+    }
+
+    public class AssetUnitInsuranceHistoryDto
+    {
+        public int Id { get; set; }
+        public string? InsuranceProvider { get; set; }
+        public string? InsurancePolicyNumber { get; set; }
+        public DateTime? InsuranceStartDate { get; set; }
+        public DateTime? InsuranceEndDate { get; set; }
+        public DateTime ArchivedAt { get; set; }
+        public string? Remarks { get; set; }
+    }
+
+    public class AssetUnitWarrantyHistoryDto
+    {
+        public int Id { get; set; }
+        public string? WarrantyProvider { get; set; }
+        public DateTime? WarrantyStartDate { get; set; }
+        public DateTime? WarrantyEndDate { get; set; }
+        public DateTime ArchivedAt { get; set; }
+        public string? Remarks { get; set; }
     }
 
     public class AssetUnitListDto
@@ -51,8 +76,14 @@ namespace AssetManagement.Application.DTOs
         public string PurchaseType { get; set; } = string.Empty;
         public int BranchId { get; set; }
         public string BranchName { get; set; } = string.Empty;
+        public string? InsuranceProvider { get; set; }
+        public string? InsurancePolicyNumber { get; set; }
+        public DateTime? InsuranceStartDate { get; set; }
         public DateTime? InsuranceEndDate { get; set; }
+        public string? WarrantyProvider { get; set; }
+        public DateTime? WarrantyStartDate { get; set; }
         public DateTime? WarrantyEndDate { get; set; }
+        public decimal UnitCost { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 
@@ -87,8 +118,8 @@ namespace AssetManagement.Application.DTOs
         public int AssetUnitId { get; set; }
         public string SerialNumber { get; set; } = string.Empty;
         public string AssetName { get; set; } = string.Empty;
-        public int BranchId { get; set; }
-        public string BranchName { get; set; } = string.Empty;
+        public int VendorId { get; set; }
+        public string VendorName { get; set; } = string.Empty;
         public DateTime RentalStartDate { get; set; }
         public DateTime RentalEndDate { get; set; }
         public decimal MonthlyAmount { get; set; }
@@ -106,7 +137,7 @@ namespace AssetManagement.Application.DTOs
     public class CreateRentalAgreementDto
     {
         public int AssetUnitId { get; set; }
-        public int BranchId { get; set; }
+        public int VendorId { get; set; }
         public DateTime RentalStartDate { get; set; }
         public DateTime RentalEndDate { get; set; }
         public decimal MonthlyAmount { get; set; }
@@ -131,8 +162,8 @@ namespace AssetManagement.Application.DTOs
         public int AssetUnitId { get; set; }
         public string SerialNumber { get; set; } = string.Empty;
         public string AssetName { get; set; } = string.Empty;
-        public int BranchId { get; set; }
-        public string BranchName { get; set; } = string.Empty;
+        public int VendorId { get; set; }
+        public string VendorName { get; set; } = string.Empty;
         public int TotalInstallments { get; set; }
         public decimal TotalAmount { get; set; }
         public decimal MonthlyAmount { get; set; }
@@ -159,7 +190,7 @@ namespace AssetManagement.Application.DTOs
     public class CreateEmiScheduleDto
     {
         public int AssetUnitId { get; set; }
-        public int BranchId { get; set; }
+        public int VendorId { get; set; }
         public int TotalInstallments { get; set; }
         public decimal TotalAmount { get; set; }
     }
@@ -216,7 +247,25 @@ namespace AssetManagement.Application.DTOs
     {
         public DateTime NewEndDate { get; set; }
         public string? NewPolicyNumber { get; set; }
+        public string? InsuranceProvider { get; set; }
         public decimal? ExtensionCost { get; set; }
+    }
+
+    public class UpdateAssetUnitStatusDto
+    {
+        public string Status { get; set; } = string.Empty; // Retired, Available, InService, etc.
+        public string Reason { get; set; } = string.Empty;
+    }
+
+    public class UpdateAssetUnitInsuranceDto
+    {
+        public string? InsuranceProvider { get; set; }
+        public string? InsurancePolicyNumber { get; set; }
+        public DateTime? InsuranceStartDate { get; set; }
+        public DateTime? InsuranceEndDate { get; set; }
+        public string? WarrantyProvider { get; set; }
+        public DateTime? WarrantyStartDate { get; set; }
+        public DateTime? WarrantyEndDate { get; set; }
     }
 
     // ── Insurance Extension Request DTOs ──

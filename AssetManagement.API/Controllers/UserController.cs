@@ -1,7 +1,9 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Interfaces;
+using AssetManagement.Domain.Entities;
 using AssetManagement.Domain.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,11 +17,13 @@ namespace AssetManagement.API.Controllers
     {
         private readonly IUserManagementService _userService;
         private readonly ITenantService _tenantService;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public UserController(IUserManagementService userService, ITenantService tenantService)
+        public UserController(IUserManagementService userService, ITenantService tenantService, IUnitOfWork unitOfWork)
         {
             _userService = userService;
             _tenantService = tenantService;
+            _unitOfWork = unitOfWork;
         }
 
         [HttpGet]
@@ -28,6 +32,19 @@ namespace AssetManagement.API.Controllers
             EnsureGlobalScope();
             var users = await _userService.GetAllUsersAsync();
             return Ok(users);
+        }
+
+        [HttpGet("roles")]
+        public async Task<IActionResult> GetRoles()
+        {
+            var roles = await _unitOfWork.Repository<Role>().GetAllAsync();
+            return Ok(roles.OrderByDescending(r => r.AccessLevel).Select(r => new
+            {
+                r.Id,
+                r.Name,
+                r.Description,
+                r.AccessLevel
+            }));
         }
 
         [HttpGet("{id}")]

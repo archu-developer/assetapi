@@ -33,13 +33,13 @@ namespace AssetManagement.API.Controllers
         // ── Asset Units ──
 
         [HttpGet("units")]
-        public async Task<IActionResult> GetAllUnits([FromQuery] int? branchId, [FromQuery] string? status)
+        public async Task<IActionResult> GetAllUnits([FromQuery] int? branchId, [FromQuery] string? status, [FromQuery] int? assetMasterId)
         {
             var scope = _tenantService.GetUserScope();
             if (scope == "BRANCH")
                 branchId = _tenantService.GetScopeTargetId();
 
-            var units = await _lifecycleService.GetAllAssetUnitsAsync(branchId, status);
+            var units = await _lifecycleService.GetAllAssetUnitsAsync(branchId, status, assetMasterId);
             return Ok(units);
         }
 
@@ -136,6 +136,33 @@ namespace AssetManagement.API.Controllers
             {
                 return BadRequest(new { message = ex.Message });
             }
+        }
+
+        // ── Direct Insurance / Warranty Edit ──
+
+        [HttpPatch("units/{id}/insurance")]
+        public async Task<IActionResult> UpdateInsurance(int id, [FromBody] UpdateAssetUnitInsuranceDto dto)
+        {
+            EnsureGlobalScope();
+            var result = await _lifecycleService.UpdateAssetUnitInsuranceAsync(id, dto);
+            if (result == null) return NotFound();
+            return Ok(result);
+        }
+
+        // ── Status Update (Retire / Mark Faulty) ──
+
+        [HttpPatch("units/{id}/status")]
+        public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateAssetUnitStatusDto dto)
+        {
+            EnsureGlobalScope();
+            var validStatuses = new[] { "Available", "Assigned", "InService", "Returned", "Retired" };
+            if (!Array.Exists(validStatuses, s => s == dto.Status))
+                return BadRequest(new { message = $"Invalid status '{dto.Status}'. Allowed: {string.Join(", ", validStatuses)}" });
+
+            var userId = GetCurrentUserId();
+            var success = await _lifecycleService.UpdateAssetUnitStatusAsync(id, dto.Status, dto.Reason, userId);
+            if (!success) return NotFound();
+            return Ok(new { message = $"Unit status updated to {dto.Status}" });
         }
 
         // ── Dashboard ──

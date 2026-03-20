@@ -33,7 +33,7 @@ namespace AssetManagement.Application.Services
             {
                 CompanyId = companyId,
                 AssetUnitId = dto.AssetUnitId,
-                BranchId = dto.BranchId,
+                VendorId = dto.VendorId,
                 RentalStartDate = dto.RentalStartDate,
                 RentalEndDate = dto.RentalEndDate,
                 MonthlyAmount = dto.MonthlyAmount,
@@ -45,7 +45,6 @@ namespace AssetManagement.Application.Services
             // Update asset unit
             unit.PurchaseType = "Rental";
             unit.Status = "Assigned";
-            unit.BranchId = dto.BranchId;
             await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
 
             await _unitOfWork.CompleteAsync();
@@ -53,7 +52,7 @@ namespace AssetManagement.Application.Services
             // Log lifecycle event
             await _lifecycleService.LogEventAsync(dto.AssetUnitId, "Rented",
                 $"Rental agreement created. Monthly: {dto.MonthlyAmount:C}. Period: {dto.RentalStartDate:yyyy-MM-dd} to {dto.RentalEndDate:yyyy-MM-dd}",
-                dto.BranchId, adminUserId);
+                null, adminUserId);
 
             return await MapToDto(rental);
         }
@@ -156,8 +155,8 @@ namespace AssetManagement.Application.Services
             await _unitOfWork.CompleteAsync();
 
             await _lifecycleService.LogEventAsync(rental.AssetUnitId, "ReturnRequested",
-                $"Branch requested return. Notes: {dto.ReturnRequestNotes}",
-                rental.BranchId, branchUserId);
+                $"Return requested. Notes: {dto.ReturnRequestNotes}",
+                null, branchUserId);
 
             return await MapToDto(rental);
         }
@@ -205,9 +204,9 @@ namespace AssetManagement.Application.Services
             return result;
         }
 
-        public async Task<IEnumerable<RentalAgreementDto>> GetBranchRentalsAsync(int branchId)
+        public async Task<IEnumerable<RentalAgreementDto>> GetBranchRentalsAsync(int vendorId)
         {
-            var rentals = await _unitOfWork.Repository<RentalAgreement>().GetAsync(r => r.BranchId == branchId);
+            var rentals = await _unitOfWork.Repository<RentalAgreement>().GetAsync(r => r.VendorId == vendorId);
             var result = new List<RentalAgreementDto>();
             foreach (var r in rentals.OrderByDescending(r => r.CreatedAt))
                 result.Add(await MapToDto(r));
@@ -244,12 +243,15 @@ namespace AssetManagement.Application.Services
             var companyId = _tenantService.GetCompanyId() ?? 1;
             var requestNumber = $"RER-{Guid.NewGuid().ToString().Substring(0, 6).ToUpper()}";
 
+            var requestingUser = await _unitOfWork.Repository<User>().GetByIdAsync(branchUserId);
+            int requestingBranchId = requestingUser?.BranchId ?? 1;
+
             var extensionRequest = new RentalExtensionRequest
             {
                 CompanyId = companyId,
                 RequestNumber = requestNumber,
                 RentalAgreementId = rentalId,
-                BranchId = rental.BranchId,
+                BranchId = requestingBranchId,
                 RequestedById = branchUserId,
                 CurrentRentalEndDate = rental.RentalEndDate,
                 RequestedNewEndDate = dto.RequestedNewEndDate,
@@ -288,7 +290,7 @@ namespace AssetManagement.Application.Services
 
                     await _lifecycleService.LogEventAsync(rental.AssetUnitId, "RentalExtended",
                         $"Rental agreement extended to {extensionRequest.RequestedNewEndDate:yyyy-MM-dd}. Extension amount: {extensionRequest.ExtensionAmount:C}",
-                        rental.BranchId, adminUserId);
+                        null, adminUserId);
                 }
             }
 
@@ -365,7 +367,7 @@ namespace AssetManagement.Application.Services
             var unit = await _unitOfWork.Repository<AssetUnit>().GetAsync(
                 u => u.Id == rental.AssetUnitId, false, "AssetMaster");
             var assetUnit = unit.FirstOrDefault();
-            var branch = await _unitOfWork.Repository<Branch>().GetByIdAsync(rental.BranchId);
+            var vendor = await _unitOfWork.Repository<Vendor>().GetByIdAsync(rental.VendorId);
             var today = DateTime.UtcNow.Date;
 
             var returnImages = await _unitOfWork.Repository<AssetTransferImage>()
@@ -377,8 +379,8 @@ namespace AssetManagement.Application.Services
                 AssetUnitId = rental.AssetUnitId,
                 SerialNumber = assetUnit?.SerialNumber ?? "",
                 AssetName = assetUnit?.AssetMaster?.AssetName ?? "",
-                BranchId = rental.BranchId,
-                BranchName = branch?.Name ?? "",
+                VendorId = rental.VendorId,
+                VendorName = vendor?.VendorName ?? "",
                 RentalStartDate = rental.RentalStartDate,
                 RentalEndDate = rental.RentalEndDate,
                 MonthlyAmount = rental.MonthlyAmount,

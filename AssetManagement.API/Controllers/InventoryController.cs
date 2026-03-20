@@ -29,31 +29,50 @@ namespace AssetManagement.API.Controllers
         {
             var assets = await _unitOfWork.Repository<AssetMaster>()
                 .GetAsync(p => true, includeProperties: "Category,BranchStocks.Branch");
-            return Ok(assets);
+            return Ok(assets.OrderByDescending(a => a.CreatedAt));
         }
 
         [HttpGet("stock/{branchId}")]
         public async Task<IActionResult> GetBranchStock(int branchId)
         {
-            // Derive stock from AssetUnit records so ALL statuses (Available, Assigned, Transferred) are included
+            // Derive stock from AssetUnit records
             var units = await _unitOfWork.Repository<AssetUnit>()
                 .GetAsync(u => u.BranchId == branchId, false, "AssetMaster");
 
             var grouped = units
                 .GroupBy(u => u.AssetMasterId)
-                .Select(g => new
+                .Select(g =>
                 {
-                    assetMasterId = g.Key,
-                    assetName = g.First().AssetMaster?.AssetName ?? "",
-                    assetNumber = g.First().AssetMaster?.AssetNumber ?? "",
-                    totalQuantity = g.Count(),
-                    availableQuantity = g.Count(u => u.Status == "Available"),
-                    reservedQuantity = g.Count(u => u.Status == "Assigned"),
-                    transferredQuantity = g.Count(u => u.Status == "Transferred"),
+                    var available = g.Count(u => u.Status == "Available");
+                    var unitCost = g.First().AssetMaster?.WeightedAverageCost ?? 0;
+                    return new
+                    {
+                        assetMasterId = g.Key,
+                        assetName = g.First().AssetMaster?.AssetName ?? "",
+                        assetNumber = g.First().AssetMaster?.AssetNumber ?? "",
+                        totalQuantity = g.Count(),
+                        availableQuantity = available,
+                        reservedQuantity = g.Count(u => u.Status == "Assigned"),
+                        transferredQuantity = g.Count(u => u.Status == "Transferred"),
+                        unitCost,
+                        totalValue = available * unitCost,
+                    };
                 })
                 .ToList();
 
             return Ok(grouped);
+        }
+
+        [HttpGet("stock/{branchId}/total-value")]
+        public async Task<IActionResult> GetBranchTotalValue(int branchId)
+        {
+            var units = await _unitOfWork.Repository<AssetUnit>()
+                .GetAsync(u => u.BranchId == branchId && u.Status == "Available", false, "AssetMaster");
+
+            var totalValue = units.Sum(u => u.AssetMaster?.WeightedAverageCost ?? 0);
+            var totalQuantity = units.Count();
+
+            return Ok(new { branchId, totalQuantity, totalValue });
         }
 
         [HttpGet("stock/all")]

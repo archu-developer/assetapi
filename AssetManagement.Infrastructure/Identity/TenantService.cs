@@ -45,5 +45,11 @@ namespace AssetManagement.Infrastructure.Identity
             var claim = _httpContextAccessor.HttpContext?.User?.FindFirst("ScopeTargetId")?.Value;
             return int.TryParse(claim, out var id) ? id : null;
         }
+
+        public int? GetBranchId()
+        {
+            var claim = _httpContextAccessor.HttpContext?.User?.FindFirst("BranchId")?.Value;
+            return int.TryParse(claim, out var id) ? id : null;
+        }
     }
 }
