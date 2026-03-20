@@ -99,15 +99,14 @@ namespace AssetManagement.API.Controllers
         }
 
         [HttpPost("{id}/generate-schedule")]
-        public async Task<IActionResult> GenerateSchedule(int id, [FromBody] GenerateContractScheduleDto dto)
+        public async Task<IActionResult> GenerateSchedule(int id)
         {
-            if (!ModelState.IsValid) return BadRequest(ModelState);
             try
             {
-                var schedules = await _contractService.GenerateContractPaymentScheduleAsync(id, dto);
+                var schedules = await _contractService.GenerateContractPaymentScheduleAsync(id);
                 return Ok(schedules);
             }
-            catch (InvalidOperationException ex)
+            catch (Exception ex)
             {
                 return BadRequest(new { message = ex.Message });
             }

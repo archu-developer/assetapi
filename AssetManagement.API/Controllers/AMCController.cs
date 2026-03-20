@@ -108,10 +108,11 @@ namespace AssetManagement.API.Controllers
         public async Task<IActionResult> GetPaymentHistory(
             [FromQuery] int? vendorId,
             [FromQuery] int? assetUnitId,
+            [FromQuery] string? status,
             [FromQuery] DateTime? fromDate,
             [FromQuery] DateTime? toDate)
         {
-            var history = await _amcService.GetAmcPaymentHistoryAsync(vendorId, assetUnitId, fromDate, toDate);
+            var history = await _amcService.GetAmcPaymentHistoryAsync(vendorId, assetUnitId, status, fromDate, toDate);
             return Ok(history);
         }
 
