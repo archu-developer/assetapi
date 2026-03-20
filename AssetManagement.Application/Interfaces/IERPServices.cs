@@ -81,6 +81,7 @@ namespace AssetManagement.Application.Interfaces
         Task<IEnumerable<MaintenanceBillingScheduleDto>> GenerateBillingScheduleAsync(int maintenanceScheduleId, GenerateMaintenanceBillingDto dto);
         Task<MaintenanceBillingScheduleDto?> MarkBillingPaidAsync(int billingId);
         Task<IEnumerable<MaintenanceBillingScheduleDto>> GetUpcomingBillingsAsync(int daysAhead = 30);
+        Task<MaintenanceReportDto> GetMaintenanceReportAsync(int month, int year);
     }
 
     public interface IDepreciationService

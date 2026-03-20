@@ -99,6 +99,18 @@ namespace AssetManagement.API.Controllers
             return Ok(alerts);
         }
 
+        [HttpGet("alerts")]
+        public async Task<IActionResult> GetAlerts()
+        {
+            var alerts = (await _maintenanceService.GetDashboardAlertsAsync()).ToList();
+            return Ok(new
+            {
+                overdueCount = alerts.Count(a => a.AlertType == "Overdue"),
+                dueTodayCount = alerts.Count(a => a.AlertType == "DueToday"),
+                upcoming15DaysCount = alerts.Count(a => a.AlertType == "DueSoon"),
+            });
+        }
+
         // ── Billing Schedules ──────────────────────────────────────────────────
         [HttpGet("schedules/{id}/billing")]
         public async Task<IActionResult> GetBillingSchedules(int id)
@@ -135,6 +147,16 @@ namespace AssetManagement.API.Controllers
         {
             var list = await _maintenanceService.GetUpcomingBillingsAsync(daysAhead);
             return Ok(list);
+        }
+
+        [HttpGet("report")]
+        public async Task<IActionResult> GetReport([FromQuery] int? month, [FromQuery] int? year)
+        {
+            var today = DateTime.UtcNow;
+            var report = await _maintenanceService.GetMaintenanceReportAsync(
+                month ?? today.Month,
+                year ?? today.Year);
+            return Ok(report);
         }
 
         private int GetUserId()

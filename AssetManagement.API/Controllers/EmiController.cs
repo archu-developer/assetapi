@@ -96,6 +96,13 @@ namespace AssetManagement.API.Controllers
             return Ok(payments);
         }
 
+        [HttpGet("upcoming")]
+        public async Task<IActionResult> GetUpcoming([FromQuery] int daysAhead = 60)
+        {
+            var payments = await _emiService.GetUpcomingEmiPaymentsAsync(daysAhead);
+            return Ok(payments);
+        }
+
         [HttpGet("branch/{branchId}")]
         public async Task<IActionResult> GetBranchSchedules(int branchId)
         {

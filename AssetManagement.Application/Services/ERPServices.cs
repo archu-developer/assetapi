@@ -389,8 +389,8 @@ namespace AssetManagement.Application.Services
                 .GetAsync(s =>
                     (vendorId == null || s.VendorContract.VendorId == vendorId) &&
                     (status == null || s.Status == status) &&
-                    (fromDate == null || s.DueDate.Date >= fromDate.Value.Date) &&
-                    (toDate == null || s.DueDate.Date <= toDate.Value.Date),
+                    (fromDate == null || s.DueDate >= fromDate.Value.Date) &&
+                    (toDate == null || s.DueDate < toDate.Value.Date.AddDays(1)),
                     false, "VendorContract,VendorContract.Vendor");
             return schedules.OrderByDescending(s => s.DueDate).Select(MapScheduleToDto);
         }
@@ -925,9 +925,9 @@ namespace AssetManagement.Application.Services
 
         public async Task<IEnumerable<AMCContractDto>> GetExpiringAMCContractsAsync(int daysAhead = 30)
         {
-            var threshold = DateTime.UtcNow.AddDays(daysAhead).Date;
+            var threshold = DateTime.UtcNow.AddDays(daysAhead + 1); // +1 to include end-of-day on cutoff date
             var list = await _uow.Repository<AMCContract>().GetAsync(
-                a => a.Status == "Active" && a.AMCEndDate.Date <= threshold,
+                a => a.Status == "Active" && a.AMCEndDate < threshold,
                 false, "AssetUnit,AssetUnit.AssetMaster,Vendor");
             return list.OrderBy(a => a.AMCEndDate).Select(MapToDto);
         }
@@ -1010,14 +1010,14 @@ namespace AssetManagement.Application.Services
         public async Task<IEnumerable<AmcPaymentScheduleDto>> GetUpcomingAmcPaymentsAsync(int daysAhead = 30)
         {
             var today = DateTime.UtcNow.Date;
-            var cutoff = today.AddDays(daysAhead);
+            var cutoff = today.AddDays(daysAhead + 1); // +1 to include end-of-day on cutoff date
             var schedules = await _uow.Repository<AmcPaymentSchedule>()
-                .GetAsync(s => s.Status == "Pending" && s.DueDate.Date <= cutoff,
+                .GetAsync(s => s.Status == "Pending" && s.DueDate < cutoff,
                     false, "AMCContract,AMCContract.AssetUnit,AMCContract.AssetUnit.AssetMaster,AMCContract.Vendor");
             return schedules.OrderBy(s => s.DueDate).Select(s =>
             {
                 var dto = MapScheduleToDto(s);
-                if (s.DueDate.Date < today) dto.Status = "Overdue";
+                if (s.DueDate < today) dto.Status = "Overdue";
                 return dto;
             });
         }
@@ -1029,8 +1029,8 @@ namespace AssetManagement.Application.Services
                     (vendorId == null || s.AMCContract.VendorId == vendorId) &&
                     (assetUnitId == null || s.AMCContract.AssetUnitId == assetUnitId) &&
                     (status == null || s.Status == status) &&
-                    (fromDate == null || s.DueDate.Date >= fromDate.Value.Date) &&
-                    (toDate == null || s.DueDate.Date <= toDate.Value.Date),
+                    (fromDate == null || s.DueDate >= fromDate.Value.Date) &&
+                    (toDate == null || s.DueDate < toDate.Value.Date.AddDays(1)),
                     false, "AMCContract,AMCContract.AssetUnit,AMCContract.AssetUnit.AssetMaster,AMCContract.Vendor");
             return schedules.OrderByDescending(s => s.DueDate).Select(MapScheduleToDto);
         }
@@ -1108,6 +1108,14 @@ namespace AssetManagement.Application.Services
         public async Task<PreventiveMaintenanceScheduleDto> CreateScheduleAsync(CreatePMScheduleDto dto, int createdByUserId)
         {
             var companyId = _tenantService.GetCompanyId() ?? throw new InvalidOperationException("Company context required");
+
+            // Auto-compute NextServiceDate from LastServiceDate + frequency if not provided
+            var nextServiceDate = dto.NextServiceDate.HasValue && dto.NextServiceDate.Value != default
+                ? dto.NextServiceDate.Value
+                : dto.LastServiceDate.HasValue
+                    ? CalculateNextDate(dto.LastServiceDate.Value, dto.MaintenanceFrequency, dto.CustomIntervalDays)
+                    : DateTime.UtcNow.Date;
+
             var schedule = new PreventiveMaintenanceSchedule
             {
                 CompanyId = companyId,
@@ -1115,12 +1123,12 @@ namespace AssetManagement.Application.Services
                 MaintenanceFrequency = dto.MaintenanceFrequency,
                 CustomIntervalDays = dto.CustomIntervalDays,
                 LastServiceDate = dto.LastServiceDate,
-                NextServiceDate = dto.NextServiceDate,
+                NextServiceDate = nextServiceDate,
                 VendorId = dto.VendorId,
                 AssignedTechnician = dto.AssignedTechnician,
                 ServiceCost = dto.ServiceCost,
                 Notes = dto.Notes,
-                Status = ComputeStatus(dto.NextServiceDate, DateTime.UtcNow.Date),
+                Status = ComputeStatus(nextServiceDate, DateTime.UtcNow.Date),
                 CreatedAt = DateTime.UtcNow,
                 CreatedBy = createdByUserId.ToString()
             };
@@ -1135,16 +1143,22 @@ namespace AssetManagement.Application.Services
             var schedule = list.FirstOrDefault();
             if (schedule == null) return null;
 
+            var updatedNextServiceDate = dto.NextServiceDate.HasValue && dto.NextServiceDate.Value != default
+                ? dto.NextServiceDate.Value
+                : dto.LastServiceDate.HasValue
+                    ? CalculateNextDate(dto.LastServiceDate.Value, dto.MaintenanceFrequency, dto.CustomIntervalDays)
+                    : schedule.NextServiceDate;
+
             schedule.AssetUnitId = dto.AssetUnitId;
             schedule.MaintenanceFrequency = dto.MaintenanceFrequency;
             schedule.CustomIntervalDays = dto.CustomIntervalDays;
             schedule.LastServiceDate = dto.LastServiceDate;
-            schedule.NextServiceDate = dto.NextServiceDate;
+            schedule.NextServiceDate = updatedNextServiceDate;
             schedule.VendorId = dto.VendorId;
             schedule.AssignedTechnician = dto.AssignedTechnician;
             schedule.ServiceCost = dto.ServiceCost;
             schedule.Notes = dto.Notes;
-            schedule.Status = ComputeStatus(dto.NextServiceDate, DateTime.UtcNow.Date);
+            schedule.Status = ComputeStatus(updatedNextServiceDate, DateTime.UtcNow.Date);
             schedule.LastModifiedAt = DateTime.UtcNow;
 
             await _uow.Repository<PreventiveMaintenanceSchedule>().UpdateAsync(schedule);
@@ -1231,7 +1245,7 @@ namespace AssetManagement.Application.Services
         {
             var today = DateTime.UtcNow.Date;
             var list = await _uow.Repository<PreventiveMaintenanceSchedule>().GetAsync(
-                s => s.NextServiceDate.Date < today && s.Status != "Completed",
+                s => s.NextServiceDate < today && s.Status != "Completed",
                 false, "AssetUnit,AssetUnit.AssetMaster,Vendor");
             return list.OrderBy(s => s.NextServiceDate).Select(s => MapScheduleToDto(s, today));
         }
@@ -1239,9 +1253,9 @@ namespace AssetManagement.Application.Services
         public async Task<IEnumerable<PreventiveMaintenanceScheduleDto>> GetUpcomingSchedulesAsync(int daysAhead = 15)
         {
             var today = DateTime.UtcNow.Date;
-            var threshold = today.AddDays(daysAhead);
+            var threshold = today.AddDays(daysAhead + 1);
             var list = await _uow.Repository<PreventiveMaintenanceSchedule>().GetAsync(
-                s => s.NextServiceDate.Date >= today && s.NextServiceDate.Date <= threshold,
+                s => s.NextServiceDate >= today && s.NextServiceDate < threshold,
                 false, "AssetUnit,AssetUnit.AssetMaster,Vendor");
             return list.OrderBy(s => s.NextServiceDate).Select(s => MapScheduleToDto(s, today));
         }
@@ -1249,12 +1263,12 @@ namespace AssetManagement.Application.Services
         public async Task<IEnumerable<MaintenanceDashboardAlertDto>> GetDashboardAlertsAsync()
         {
             var today = DateTime.UtcNow.Date;
-            var threshold = today.AddDays(15);
+            var threshold = today.AddDays(16); // +1 to include day 15
             var alerts = new List<MaintenanceDashboardAlertDto>();
 
             // Maintenance schedule alerts
             var schedules = await _uow.Repository<PreventiveMaintenanceSchedule>().GetAsync(
-                s => s.NextServiceDate.Date <= threshold,
+                s => s.NextServiceDate < threshold,
                 false, "AssetUnit,AssetUnit.AssetMaster,Vendor");
 
             foreach (var s in schedules)
@@ -1278,9 +1292,9 @@ namespace AssetManagement.Application.Services
             }
 
             // AMC expiry alerts (within 30 days)
-            var amcThreshold = today.AddDays(30);
+            var amcThreshold = today.AddDays(31); // +1 to include day 30
             var amcs = await _uow.Repository<AMCContract>().GetAsync(
-                a => a.Status == "Active" && a.AMCEndDate.Date <= amcThreshold,
+                a => a.Status == "Active" && a.AMCEndDate < amcThreshold,
                 false, "AssetUnit,AssetUnit.AssetMaster,Vendor");
 
             foreach (var a in amcs)
@@ -1362,6 +1376,11 @@ namespace AssetManagement.Application.Services
                 ? Math.Round(schedule.ServiceCost / dto.NumberOfInstallments, 2)
                 : schedule.ServiceCost;
 
+            // Use NextServiceDate if valid; otherwise fall back to today
+            var startDate = schedule.NextServiceDate > new DateTime(2000, 1, 1)
+                ? schedule.NextServiceDate.Date
+                : DateTime.UtcNow.Date;
+
             var billings = new List<MaintenanceBillingSchedule>();
             for (int i = 1; i <= dto.NumberOfInstallments; i++)
             {
@@ -1370,7 +1389,7 @@ namespace AssetManagement.Application.Services
                     CompanyId = companyId,
                     MaintenanceScheduleId = maintenanceScheduleId,
                     InstallmentNumber = i,
-                    DueDate = schedule.NextServiceDate.AddDays(intervalDays * (i - 1)),
+                    DueDate = startDate.AddDays(intervalDays * (i - 1)),
                     Amount = installmentAmount,
                     Status = "Pending",
                     CreatedAt = DateTime.UtcNow
@@ -1415,16 +1434,88 @@ namespace AssetManagement.Application.Services
         public async Task<IEnumerable<MaintenanceBillingScheduleDto>> GetUpcomingBillingsAsync(int daysAhead = 30)
         {
             var today = DateTime.UtcNow.Date;
-            var cutoff = today.AddDays(daysAhead);
+            var cutoff = today.AddDays(daysAhead + 1); // +1 to include end-of-day on cutoff date
             var list = await _uow.Repository<MaintenanceBillingSchedule>()
-                .GetAsync(b => b.Status == "Pending" && b.DueDate.Date >= today && b.DueDate.Date <= cutoff,
+                .GetAsync(b => b.Status == "Pending" && b.DueDate < cutoff,
                     false, "MaintenanceSchedule,MaintenanceSchedule.AssetUnit,MaintenanceSchedule.AssetUnit.AssetMaster");
             return list.OrderBy(b => b.DueDate).Select(b =>
             {
                 var dto = MapBillingToDto(b);
-                if (b.DueDate.Date < today) dto.Status = "Overdue";
+                if (b.DueDate < today) dto.Status = "Overdue";
                 return dto;
             });
+        }
+
+        public async Task<MaintenanceReportDto> GetMaintenanceReportAsync(int month, int year)
+        {
+            var today = DateTime.UtcNow.Date;
+
+            // Serviced this month: history records in the given month/year
+            var fromDate = new DateTime(year, month, 1);
+            var toDate = fromDate.AddMonths(1);
+            var history = await _uow.Repository<MaintenanceHistory>()
+                .GetAsync(h => h.ServiceDate >= fromDate && h.ServiceDate < toDate,
+                    false, "AssetUnit,AssetUnit.AssetMaster");
+
+            // Upcoming schedules: NextServiceDate >= today, not completed
+            var upcoming = await _uow.Repository<PreventiveMaintenanceSchedule>()
+                .GetAsync(s => s.NextServiceDate >= today && s.Status != "Completed",
+                    false, "AssetUnit,AssetUnit.AssetMaster");
+
+            // Overdue tasks: NextServiceDate < today, not completed
+            var overdue = await _uow.Repository<PreventiveMaintenanceSchedule>()
+                .GetAsync(s => s.NextServiceDate < today && s.Status != "Completed",
+                    false, "AssetUnit,AssetUnit.AssetMaster");
+
+            var servicedItems = history.Select(h => new MaintenanceReportServicedItem
+            {
+                AssetName = h.AssetUnit?.AssetMaster?.AssetName ?? "",
+                AssetCode = h.AssetUnit?.SerialNumber ?? "",
+                ServiceDate = h.ServiceDate,
+                ServiceType = h.ServiceType ?? "Preventive",
+                TechnicianName = h.TechnicianName,
+                Cost = h.Cost
+            }).ToList();
+
+            var upcomingItems = upcoming.OrderBy(s => s.NextServiceDate).Select(s => new MaintenanceReportScheduleItem
+            {
+                AssetName = s.AssetUnit?.AssetMaster?.AssetName ?? "",
+                AssetCode = s.AssetUnit?.SerialNumber ?? "",
+                MaintenanceFrequency = s.MaintenanceFrequency,
+                NextServiceDate = s.NextServiceDate,
+                AssignedTechnician = s.AssignedTechnician,
+                DaysOverdue = 0
+            }).ToList();
+
+            var overdueItems = overdue.OrderBy(s => s.NextServiceDate).Select(s => new MaintenanceReportScheduleItem
+            {
+                AssetName = s.AssetUnit?.AssetMaster?.AssetName ?? "",
+                AssetCode = s.AssetUnit?.SerialNumber ?? "",
+                MaintenanceFrequency = s.MaintenanceFrequency,
+                NextServiceDate = s.NextServiceDate,
+                AssignedTechnician = s.AssignedTechnician,
+                DaysOverdue = (int)(today - s.NextServiceDate.Date).TotalDays
+            }).ToList();
+
+            var costPerAsset = history
+                .GroupBy(h => new { h.AssetUnitId, AssetName = h.AssetUnit?.AssetMaster?.AssetName ?? "", AssetCode = h.AssetUnit?.SerialNumber ?? "" })
+                .Select(g => new MaintenanceReportCostItem
+                {
+                    AssetName = g.Key.AssetName,
+                    AssetCode = g.Key.AssetCode,
+                    TotalCost = g.Sum(h => h.Cost),
+                    ServicesCount = g.Count(),
+                    AvgCost = g.Count() > 0 ? Math.Round(g.Sum(h => h.Cost) / g.Count(), 2) : 0
+                }).ToList();
+
+            return new MaintenanceReportDto
+            {
+                ServicedThisMonth = servicedItems,
+                UpcomingSchedule = upcomingItems,
+                OverdueTasks = overdueItems,
+                CostPerAsset = costPerAsset,
+                TotalCost = servicedItems.Sum(s => s.Cost)
+            };
         }
 
         private static MaintenanceBillingScheduleDto MapBillingToDto(MaintenanceBillingSchedule b) =>
@@ -1670,6 +1761,7 @@ namespace AssetManagement.Application.Services
         {
             Id = r.Id,
             AssetUnitId = r.AssetUnitId,
+            AssetCode = r.AssetUnit?.SerialNumber ?? string.Empty,
             SerialNumber = r.AssetUnit?.SerialNumber ?? string.Empty,
             AssetName = r.AssetUnit?.AssetMaster?.AssetName ?? string.Empty,
             AuditDate = r.AuditDate,

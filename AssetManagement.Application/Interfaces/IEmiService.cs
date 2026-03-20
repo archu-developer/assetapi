@@ -13,5 +13,6 @@ namespace AssetManagement.Application.Interfaces
         Task<IEnumerable<EmiScheduleDto>> GetBranchSchedulesAsync(int branchId);
         Task<EmiScheduleDto?> GetScheduleByIdAsync(int scheduleId);
         Task<IEnumerable<EmiPaymentDto>> GetOverduePaymentsAsync();
+        Task<IEnumerable<UpcomingEmiPaymentDto>> GetUpcomingEmiPaymentsAsync(int daysAhead = 60);
     }
 }

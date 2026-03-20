@@ -187,6 +187,20 @@ namespace AssetManagement.Application.DTOs
         public DateTime? PaidAt { get; set; }
     }
 
+    public class UpcomingEmiPaymentDto
+    {
+        public int Id { get; set; }
+        public int EmiScheduleId { get; set; }
+        public int InstallmentNumber { get; set; }
+        public DateTime DueDate { get; set; }
+        public decimal Amount { get; set; }
+        public decimal PenaltyAmount { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public string AssetName { get; set; } = string.Empty;
+        public string SerialNumber { get; set; } = string.Empty;
+        public string VendorName { get; set; } = string.Empty;
+    }
+
     public class CreateEmiScheduleDto
     {
         public int AssetUnitId { get; set; }

@@ -350,9 +350,7 @@ namespace AssetManagement.Application.DTOs
 
         public int? CustomIntervalDays { get; set; }
         public DateTime? LastServiceDate { get; set; }
-
-        [Required]
-        public DateTime NextServiceDate { get; set; }
+        public DateTime? NextServiceDate { get; set; }
 
         public int? VendorId { get; set; }
 
@@ -443,6 +441,7 @@ namespace AssetManagement.Application.DTOs
     {
         public int Id { get; set; }
         public int AssetUnitId { get; set; }
+        public string AssetCode { get; set; } = string.Empty;
         public string SerialNumber { get; set; } = string.Empty;
         public string AssetName { get; set; } = string.Empty;
         public DateTime AuditDate { get; set; }
@@ -518,6 +517,45 @@ namespace AssetManagement.Application.DTOs
     {
         [Required]
         public int NumberOfInstallments { get; set; }
+    }
+
+    // ─── Maintenance Report ───────────────────────────────────────────────────
+    public class MaintenanceReportDto
+    {
+        public List<MaintenanceReportServicedItem> ServicedThisMonth { get; set; } = new();
+        public List<MaintenanceReportScheduleItem> UpcomingSchedule { get; set; } = new();
+        public List<MaintenanceReportScheduleItem> OverdueTasks { get; set; } = new();
+        public List<MaintenanceReportCostItem> CostPerAsset { get; set; } = new();
+        public decimal TotalCost { get; set; }
+    }
+
+    public class MaintenanceReportServicedItem
+    {
+        public string AssetName { get; set; } = string.Empty;
+        public string AssetCode { get; set; } = string.Empty;
+        public DateTime ServiceDate { get; set; }
+        public string ServiceType { get; set; } = string.Empty;
+        public string? TechnicianName { get; set; }
+        public decimal Cost { get; set; }
+    }
+
+    public class MaintenanceReportScheduleItem
+    {
+        public string AssetName { get; set; } = string.Empty;
+        public string AssetCode { get; set; } = string.Empty;
+        public string MaintenanceFrequency { get; set; } = string.Empty;
+        public DateTime NextServiceDate { get; set; }
+        public string? AssignedTechnician { get; set; }
+        public int DaysOverdue { get; set; }
+    }
+
+    public class MaintenanceReportCostItem
+    {
+        public string AssetName { get; set; } = string.Empty;
+        public string AssetCode { get; set; } = string.Empty;
+        public decimal TotalCost { get; set; }
+        public int ServicesCount { get; set; }
+        public decimal AvgCost { get; set; }
     }
 
     // ─── Dashboard Alerts ─────────────────────────────────────────────────────
