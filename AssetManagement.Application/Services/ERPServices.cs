@@ -468,6 +468,13 @@ namespace AssetManagement.Application.Services
             var totalAmount = dto.Quantity * dto.UnitPrice;
             var procNumber = $"PROC-{DateTime.UtcNow:yyyyMMddHHmmss}";
 
+            // Auto-generate invoice number: INV{yyyy}{MM}{NNNN}
+            var now = DateTime.UtcNow;
+            var prefix = $"INV{now:yyyyMM}";
+            var existingThisMonth = await _uow.Repository<AssetProcurement>()
+                .GetAsync(p => p.InvoiceNumber != null && p.InvoiceNumber.StartsWith(prefix));
+            var invoiceNumber = $"{prefix}{(existingThisMonth.Count + 1):D4}";
+
             var proc = new AssetProcurement
             {
                 CompanyId = companyId,
@@ -481,7 +488,7 @@ namespace AssetManagement.Application.Services
                 PaidAmount = 0,
                 PaymentStatus = "PendingPayment",
                 PurchaseDate = DateTime.UtcNow,
-                InvoiceNumber = dto.InvoiceNumber,
+                InvoiceNumber = invoiceNumber,
                 Notes = dto.Notes,
                 ProcuredById = procuredByUserId,
                 CreatedAt = DateTime.UtcNow,
