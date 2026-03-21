@@ -65,6 +65,9 @@ namespace AssetManagement.Domain.Entities
         public int AssetMasterId { get; set; }
         public AssetMaster AssetMaster { get; set; } = null!;
 
+        public int? DamagedAssetUnitId { get; set; }
+        public AssetUnit? DamagedAssetUnit { get; set; }
+
         public int DamagedQuantity { get; set; }
         public int ApprovedQuantity { get; set; }
         public int ReplacedQuantity { get; set; }

@@ -48,6 +48,7 @@ namespace AssetManagement.Application.Services
                     CompanyId = companyId,
                     ServiceIntakeId = intake.Id,
                     AssetMasterId = itemDto.AssetMasterId,
+                    DamagedAssetUnitId = itemDto.DamagedAssetUnitId,
                     DamagedQuantity = itemDto.DamagedQuantity,
                     ApprovedQuantity = 0,
                     ReplacedQuantity = 0,
@@ -270,7 +271,7 @@ namespace AssetManagement.Application.Services
                     CreatedById = adminUserId
                 });
 
-                // Handle Serialized AssetUnits for Replacement
+                // Handle Serialized AssetUnits for Replacement (new units from admin inventory)
                 if (replaceItem.AssetUnitIds != null && replaceItem.AssetUnitIds.Any())
                 {
                     var units = await _unitOfWork.Repository<AssetUnit>()
@@ -279,8 +280,18 @@ namespace AssetManagement.Application.Services
                     foreach (var unit in units)
                     {
                         unit.BranchId = intake.BranchId;
-                        unit.Status = "Transferred"; // Mark as transferred during replacement dispatch
+                        unit.Status = "Available"; // New replacement unit is available at the sub-branch
                         await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
+
+                        await _unitOfWork.Repository<AssetLifecycleEvent>().AddAsync(new AssetLifecycleEvent
+                        {
+                            CompanyId = companyId,
+                            AssetUnitId = unit.Id,
+                            EventType = "Replaced",
+                            Description = $"Sent as replacement to Branch {intake.BranchId} (SI: {intake.IntakeNumber})",
+                            BranchId = intake.BranchId,
+                            PerformedById = adminUserId
+                        });
 
                         // Sync legacy Asset record
                         var legacyAssets = await _unitOfWork.Repository<Asset>()
@@ -293,6 +304,64 @@ namespace AssetManagement.Application.Services
                             legacyAsset.Status = AssetStatus.Transferred;
                             await _unitOfWork.Repository<Asset>().UpdateAsync(legacyAsset);
                         }
+                    }
+                }
+
+                // Retire the damaged/old asset unit — clear insurance & warranty, mark as Replaced
+                if (item.DamagedAssetUnitId.HasValue)
+                {
+                    var damagedUnit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(item.DamagedAssetUnitId.Value);
+                    if (damagedUnit != null)
+                    {
+                        // Archive current insurance before clearing
+                        if (damagedUnit.InsurancePolicyNumber != null || damagedUnit.InsuranceEndDate != null)
+                        {
+                            await _unitOfWork.Repository<AssetUnitInsuranceHistory>().AddAsync(new AssetUnitInsuranceHistory
+                            {
+                                CompanyId = companyId,
+                                AssetUnitId = damagedUnit.Id,
+                                InsuranceProvider = damagedUnit.InsuranceProvider,
+                                InsurancePolicyNumber = damagedUnit.InsurancePolicyNumber,
+                                InsuranceStartDate = damagedUnit.InsuranceStartDate,
+                                InsuranceEndDate = damagedUnit.InsuranceEndDate,
+                                Remarks = $"Archived on asset replacement (SI: {intake.IntakeNumber})"
+                            });
+                        }
+
+                        // Archive current warranty before clearing
+                        if (damagedUnit.WarrantyEndDate != null)
+                        {
+                            await _unitOfWork.Repository<AssetUnitWarrantyHistory>().AddAsync(new AssetUnitWarrantyHistory
+                            {
+                                CompanyId = companyId,
+                                AssetUnitId = damagedUnit.Id,
+                                WarrantyProvider = damagedUnit.WarrantyProvider,
+                                WarrantyStartDate = damagedUnit.WarrantyStartDate,
+                                WarrantyEndDate = damagedUnit.WarrantyEndDate,
+                                Remarks = $"Archived on asset replacement (SI: {intake.IntakeNumber})"
+                            });
+                        }
+
+                        // Mark old unit as Replaced, clear insurance/warranty
+                        damagedUnit.Status = "Replaced";
+                        damagedUnit.InsuranceProvider = null;
+                        damagedUnit.InsurancePolicyNumber = null;
+                        damagedUnit.InsuranceStartDate = null;
+                        damagedUnit.InsuranceEndDate = null;
+                        damagedUnit.WarrantyProvider = null;
+                        damagedUnit.WarrantyStartDate = null;
+                        damagedUnit.WarrantyEndDate = null;
+                        await _unitOfWork.Repository<AssetUnit>().UpdateAsync(damagedUnit);
+
+                        await _unitOfWork.Repository<AssetLifecycleEvent>().AddAsync(new AssetLifecycleEvent
+                        {
+                            CompanyId = companyId,
+                            AssetUnitId = damagedUnit.Id,
+                            EventType = "Retired",
+                            Description = $"Asset retired due to damage replacement (SI: {intake.IntakeNumber}). Insurance & warranty cleared.",
+                            BranchId = intake.BranchId,
+                            PerformedById = adminUserId
+                        });
                     }
                 }
 
@@ -391,6 +460,49 @@ namespace AssetManagement.Application.Services
             return await GetIntakeByIdAsync(intakeId);
         }
 
+        public async Task<IEnumerable<ReplacedAssetDto>> GetReplacedAssetsAsync()
+        {
+            var items = await _unitOfWork.Repository<ServiceIntakeItem>()
+                .GetAsync(i => i.ItemStatus == ServiceIntakeItemStatuses.Replaced);
+
+            var result = new List<ReplacedAssetDto>();
+            foreach (var item in items.OrderByDescending(i => i.CreatedAt))
+            {
+                var intake = await _unitOfWork.Repository<ServiceIntake>().GetByIdAsync(item.ServiceIntakeId);
+                if (intake == null) continue;
+                var branch = await _unitOfWork.Repository<Branch>().GetByIdAsync(intake.BranchId);
+                var asset = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(item.AssetMasterId);
+
+                string? damagedSerial = null;
+                if (item.DamagedAssetUnitId.HasValue)
+                {
+                    var damagedUnit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(item.DamagedAssetUnitId.Value);
+                    damagedSerial = damagedUnit?.SerialNumber;
+                }
+
+                result.Add(new ReplacedAssetDto
+                {
+                    ServiceIntakeItemId = item.Id,
+                    ServiceIntakeId = intake.Id,
+                    IntakeNumber = intake.IntakeNumber,
+                    BranchName = branch?.Name ?? "",
+                    AssetMasterId = item.AssetMasterId,
+                    AssetName = asset?.AssetName ?? "",
+                    AssetNumber = asset?.AssetNumber ?? "",
+                    DamagedAssetUnitId = item.DamagedAssetUnitId,
+                    DamagedSerialNumber = damagedSerial,
+                    FailureCategory = item.FailureCategory,
+                    DamageDescription = item.DamageDescription,
+                    InspectionNotes = item.InspectionNotes,
+                    WarrantyCovered = item.WarrantyCovered,
+                    InsuranceCovered = item.InsuranceCovered,
+                    AdminRemarks = item.AdminRemarks,
+                    ReplacedAt = intake.ReviewedAt ?? intake.CreatedAt
+                });
+            }
+            return result;
+        }
+
         // ── Mapping ──
 
         private async Task<ServiceIntakeDto> MapToDto(ServiceIntake intake)
@@ -412,12 +524,20 @@ namespace AssetManagement.Application.Services
             foreach (var item in items)
             {
                 var asset = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(item.AssetMasterId);
+                string? damagedSerial = null;
+                if (item.DamagedAssetUnitId.HasValue)
+                {
+                    var damagedUnit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(item.DamagedAssetUnitId.Value);
+                    damagedSerial = damagedUnit?.SerialNumber;
+                }
                 itemDtos.Add(new ServiceIntakeItemDto
                 {
                     Id = item.Id,
                     AssetMasterId = item.AssetMasterId,
                     AssetNumber = asset?.AssetNumber ?? "",
                     AssetName = asset?.AssetName ?? "",
+                    DamagedAssetUnitId = item.DamagedAssetUnitId,
+                    DamagedSerialNumber = damagedSerial,
                     DamagedQuantity = item.DamagedQuantity,
                     ApprovedQuantity = item.ApprovedQuantity,
                     ReplacedQuantity = item.ReplacedQuantity,

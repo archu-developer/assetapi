@@ -196,6 +196,12 @@ namespace AssetManagement.Infrastructure.Data
                 .HasForeignKey(i => i.AssetMasterId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            modelBuilder.Entity<ServiceIntakeItem>()
+                .HasOne(i => i.DamagedAssetUnit)
+                .WithMany()
+                .HasForeignKey(i => i.DamagedAssetUnitId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             modelBuilder.Entity<ServiceIntake>()
                 .Property(r => r.RowVersion)
                 .ValueGeneratedNever();

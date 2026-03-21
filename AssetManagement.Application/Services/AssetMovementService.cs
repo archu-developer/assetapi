@@ -343,10 +343,11 @@ namespace AssetManagement.Application.Services
             return await MapTransfersAsync(movements);
         }
 
-        public async Task<IEnumerable<StockTransaction>> GetBranchTransferHistoryAsync(int branchId)
+        public async Task<IEnumerable<TransferDto>> GetBranchTransferHistoryAsync(int branchId)
         {
-            return await _unitOfWork.Repository<StockTransaction>()
-                .GetAsync(t => t.BranchId == branchId && t.Type == TransactionType.TransferIn);
+            var movements = await _unitOfWork.Repository<AssetMovementRequest>()
+                .GetAsync(m => m.TargetBranchId == branchId && (m.Status == "RECEIVED" || m.Status == "DELIVERED"));
+            return await MapTransfersAsync(movements);
         }
 
         private async Task<List<TransferDto>> MapTransfersAsync(IReadOnlyList<AssetMovementRequest> movements)

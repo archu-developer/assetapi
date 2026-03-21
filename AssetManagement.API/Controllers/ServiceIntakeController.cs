@@ -139,6 +139,14 @@ namespace AssetManagement.API.Controllers
             }
         }
 
+        [HttpGet("replaced-assets")]
+        public async Task<IActionResult> GetReplacedAssets()
+        {
+            EnsureGlobalScope();
+            var result = await _intakeService.GetReplacedAssetsAsync();
+            return Ok(result);
+        }
+
         [HttpPost("{id}/replace")]
         public async Task<IActionResult> Replace(int id, [FromBody] ReplaceServiceIntakeDto dto)
         {
