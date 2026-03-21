@@ -91,6 +91,14 @@ namespace AssetManagement.API.Controllers
             return Ok(list);
         }
 
+        [HttpGet("history/{id}")]
+        public async Task<IActionResult> GetHistoryById(int id)
+        {
+            var item = await _maintenanceService.GetMaintenanceHistoryByIdAsync(id);
+            if (item == null) return NotFound();
+            return Ok(item);
+        }
+
         // ── Dashboard Alerts ───────────────────────────────────────────────────
         [HttpGet("dashboard-alerts")]
         public async Task<IActionResult> GetDashboardAlerts()

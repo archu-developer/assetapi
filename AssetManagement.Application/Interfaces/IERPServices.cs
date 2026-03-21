@@ -73,6 +73,7 @@ namespace AssetManagement.Application.Interfaces
         Task<bool> DeleteScheduleAsync(int id);
         Task<MaintenanceHistoryDto> CompleteMaintenanceAsync(int scheduleId, CompleteMaintenanceDto dto, int recordedByUserId);
         Task<IEnumerable<MaintenanceHistoryDto>> GetMaintenanceHistoryAsync(int? assetUnitId = null);
+        Task<MaintenanceHistoryDto?> GetMaintenanceHistoryByIdAsync(int id);
         Task<IEnumerable<PreventiveMaintenanceScheduleDto>> GetOverdueSchedulesAsync();
         Task<IEnumerable<PreventiveMaintenanceScheduleDto>> GetUpcomingSchedulesAsync(int daysAhead = 15);
         Task<IEnumerable<MaintenanceDashboardAlertDto>> GetDashboardAlertsAsync();

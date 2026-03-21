@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using AssetManagement.Application.DTOs;
 using AssetManagement.Application.Interfaces;
@@ -45,9 +46,16 @@ namespace AssetManagement.API.Controllers
         [HttpPost("{id}/recalculate")]
         public async Task<IActionResult> Recalculate(int id)
         {
-            var item = await _depreciationService.RecalculateDepreciationAsync(id);
-            if (item == null) return NotFound();
-            return Ok(item);
+            try
+            {
+                var item = await _depreciationService.RecalculateDepreciationAsync(id);
+                if (item == null) return NotFound(new { message = "Depreciation record not found." });
+                return Ok(item);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = ex.Message });
+            }
         }
 
         [HttpDelete("{id}")]

@@ -1241,6 +1241,14 @@ namespace AssetManagement.Application.Services
             return list.OrderByDescending(h => h.ServiceDate).Select(MapHistoryToDto);
         }
 
+        public async Task<MaintenanceHistoryDto?> GetMaintenanceHistoryByIdAsync(int id)
+        {
+            var list = await _uow.Repository<MaintenanceHistory>().GetAsync(
+                h => h.Id == id, false, "AssetUnit,AssetUnit.AssetMaster,Vendor,RecordedBy");
+            var h = list.FirstOrDefault();
+            return h == null ? null : MapHistoryToDto(h);
+        }
+
         public async Task<IEnumerable<PreventiveMaintenanceScheduleDto>> GetOverdueSchedulesAsync()
         {
             var today = DateTime.UtcNow.Date;
@@ -1629,8 +1637,9 @@ namespace AssetManagement.Application.Services
 
         public async Task<AssetDepreciationDto?> RecalculateDepreciationAsync(int id)
         {
-            var list = await _uow.Repository<AssetDepreciation>().GetAsync(d => d.Id == id, false, "AssetUnit,AssetUnit.AssetMaster");
-            var dep = list.FirstOrDefault();
+            // Load without navigation properties to avoid tracking conflicts on save
+            var depList = await _uow.Repository<AssetDepreciation>().GetAsync(d => d.Id == id);
+            var dep = depList.FirstOrDefault();
             if (dep == null) return null;
 
             decimal annualDepreciation;
@@ -1649,9 +1658,11 @@ namespace AssetManagement.Application.Services
             dep.LastCalculatedDate = DateTime.UtcNow;
             dep.LastModifiedAt = DateTime.UtcNow;
 
-            await _uow.Repository<AssetDepreciation>().UpdateAsync(dep);
+            // Entity is already tracked; save directly without re-setting state
             await _uow.CompleteAsync();
-            return MapToDto(dep);
+
+            // Reload with navigation properties for the response DTO
+            return await GetDepreciationByIdAsync(id);
         }
 
         public async Task<bool> DeleteDepreciationAsync(int id)
