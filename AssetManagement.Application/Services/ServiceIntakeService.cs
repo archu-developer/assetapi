@@ -307,7 +307,7 @@ namespace AssetManagement.Application.Services
                     }
                 }
 
-                // Retire the damaged/old asset unit — clear insurance & warranty, mark as Replaced
+                // Retire the damaged/old asset unit — clear insurance & warranty, move back to admin
                 if (item.DamagedAssetUnitId.HasValue)
                 {
                     var damagedUnit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(item.DamagedAssetUnitId.Value);
@@ -342,8 +342,9 @@ namespace AssetManagement.Application.Services
                             });
                         }
 
-                        // Mark old unit as Replaced, clear insurance/warranty
+                        // Move damaged unit back to admin (source branch) and mark as Replaced
                         damagedUnit.Status = "Replaced";
+                        damagedUnit.BranchId = dto.SourceBranchId;
                         damagedUnit.InsuranceProvider = null;
                         damagedUnit.InsurancePolicyNumber = null;
                         damagedUnit.InsuranceStartDate = null;
@@ -358,63 +359,16 @@ namespace AssetManagement.Application.Services
                             CompanyId = companyId,
                             AssetUnitId = damagedUnit.Id,
                             EventType = "Retired",
-                            Description = $"Asset retired due to damage replacement (SI: {intake.IntakeNumber}). Insurance & warranty cleared.",
-                            BranchId = intake.BranchId,
+                            Description = $"Damaged asset returned to admin inventory (SI: {intake.IntakeNumber}). Insurance & warranty cleared.",
+                            BranchId = dto.SourceBranchId,
                             PerformedById = adminUserId
                         });
                     }
                 }
 
-                // 2. Add replacement stock to target (reporting) branch
-                var targetStocks = await _unitOfWork.Repository<BranchStock>()
-                    .GetAsync(s => s.AssetMasterId == item.AssetMasterId && s.BranchId == intake.BranchId);
-                var targetStock = targetStocks.FirstOrDefault();
-
-                if (targetStock != null)
-                {
-                    targetStock.AvailableQuantity += replaceItem.Quantity;
-                    await _unitOfWork.Repository<BranchStock>().UpdateAsync(targetStock);
-                }
-                else
-                {
-                    targetStock = new BranchStock
-                    {
-                        CompanyId = companyId,
-                        AssetMasterId = item.AssetMasterId,
-                        BranchId = intake.BranchId,
-                        AvailableQuantity = replaceItem.Quantity,
-                        MinimumStockLevel = asset?.MinimumStockLevel ?? 0,
-                        CreatedAt = DateTime.UtcNow,
-                        RowVersion = new byte[8]
-                    };
-                    await _unitOfWork.Repository<BranchStock>().AddAsync(targetStock);
-                }
-
-                // TransferIn to target
-                await _unitOfWork.Repository<StockTransaction>().AddAsync(new StockTransaction
-                {
-                    CompanyId = companyId,
-                    BranchId = intake.BranchId,
-                    AssetMasterId = item.AssetMasterId,
-                    Quantity = replaceItem.Quantity,
-                    DeltaQuantity = replaceItem.Quantity,
-                    Type = TransactionType.TransferIn,
-                    TransactionDate = DateTime.UtcNow,
-                    Remarks = $"Replacement from Branch {dto.SourceBranchId} (SI: {intake.IntakeNumber}, Item: {item.Id})",
-                    UnitCost = asset?.WeightedAverageCost ?? 0,
-                    UnitPrice = 0,
-                    CreatedById = adminUserId
-                });
-
-                // 3. Move damaged items to DefectiveQuantity on the reporting branch
-                var updatedTargetStocks = await _unitOfWork.Repository<BranchStock>()
-                    .GetAsync(s => s.AssetMasterId == item.AssetMasterId && s.BranchId == intake.BranchId);
-                var updatedTargetStock = updatedTargetStocks.First();
-
-                updatedTargetStock.AvailableQuantity -= replaceItem.Quantity;
-                updatedTargetStock.DefectiveQuantity += replaceItem.Quantity;
-                await _unitOfWork.Repository<BranchStock>().UpdateAsync(updatedTargetStock);
-
+                // 2. Sub-branch stock: net change = 0 (old damaged unit removed, new replacement added)
+                // No need to change target branch available qty — it's a swap
+                // Just record the transfer-in transaction for audit trail
                 await _unitOfWork.Repository<StockTransaction>().AddAsync(new StockTransaction
                 {
                     CompanyId = companyId,
@@ -424,7 +378,26 @@ namespace AssetManagement.Application.Services
                     DeltaQuantity = 0,
                     Type = TransactionType.Adjustment,
                     TransactionDate = DateTime.UtcNow,
-                    Remarks = $"Moved to defective bucket (SI: {intake.IntakeNumber}, Item: {item.Id})",
+                    Remarks = $"Replacement from Branch {dto.SourceBranchId} (SI: {intake.IntakeNumber}, Item: {item.Id})",
+                    UnitCost = asset?.WeightedAverageCost ?? 0,
+                    UnitPrice = 0,
+                    CreatedById = adminUserId
+                });
+
+                // 3. Move damaged items to DefectiveQuantity on the SOURCE (admin) branch
+                sourceStock.DefectiveQuantity += replaceItem.Quantity;
+                await _unitOfWork.Repository<BranchStock>().UpdateAsync(sourceStock);
+
+                await _unitOfWork.Repository<StockTransaction>().AddAsync(new StockTransaction
+                {
+                    CompanyId = companyId,
+                    BranchId = dto.SourceBranchId,
+                    AssetMasterId = item.AssetMasterId,
+                    Quantity = replaceItem.Quantity,
+                    DeltaQuantity = 0,
+                    Type = TransactionType.Adjustment,
+                    TransactionDate = DateTime.UtcNow,
+                    Remarks = $"Damaged asset received back from Branch {intake.BranchId} (SI: {intake.IntakeNumber}, Item: {item.Id})",
                     UnitCost = asset?.WeightedAverageCost ?? 0,
                     UnitPrice = 0,
                     CreatedById = adminUserId
