@@ -3070,6 +3070,9 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Property<string>("DamageDescription")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("DamagedAssetUnitId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("DamagedQuantity")
                         .HasColumnType("INTEGER");
 
@@ -3110,6 +3113,8 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.HasIndex("AssetMasterId");
 
                     b.HasIndex("CompanyId");
+
+                    b.HasIndex("DamagedAssetUnitId");
 
                     b.HasIndex("ServiceIntakeId");
 
@@ -5097,6 +5102,11 @@ namespace AssetManagement.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("AssetManagement.Domain.Entities.AssetUnit", "DamagedAssetUnit")
+                        .WithMany()
+                        .HasForeignKey("DamagedAssetUnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AssetManagement.Domain.Entities.ServiceIntake", "ServiceIntake")
                         .WithMany("Items")
                         .HasForeignKey("ServiceIntakeId")
@@ -5106,6 +5116,8 @@ namespace AssetManagement.Infrastructure.Migrations
                     b.Navigation("AssetMaster");
 
                     b.Navigation("Company");
+
+                    b.Navigation("DamagedAssetUnit");
 
                     b.Navigation("ServiceIntake");
                 });

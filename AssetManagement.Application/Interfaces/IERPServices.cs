@@ -26,7 +26,7 @@ namespace AssetManagement.Application.Interfaces
         Task<VendorContractDto?> ReviewContractAsync(int id, ReviewVendorContractDto dto, int reviewedByUserId);
         Task<bool> DeleteContractAsync(int id);
         Task<IEnumerable<VendorContractPaymentScheduleDto>> GetContractPaymentSchedulesAsync(int contractId);
-        Task<IEnumerable<VendorContractPaymentScheduleDto>> GenerateContractPaymentScheduleAsync(int contractId, GenerateContractScheduleDto dto);
+        Task<IEnumerable<VendorContractPaymentScheduleDto>> GenerateContractPaymentScheduleAsync(int contractId);
         Task<VendorContractPaymentScheduleDto?> MarkContractPaymentPaidAsync(int scheduleId);
         Task<IEnumerable<VendorContractPaymentScheduleDto>> GetUpcomingContractPaymentsAsync(int daysAhead = 30);
         Task<IEnumerable<VendorContractPaymentScheduleDto>> GetContractPaymentHistoryAsync(int? vendorId = null, string? status = null, DateTime? fromDate = null, DateTime? toDate = null);
@@ -61,7 +61,7 @@ namespace AssetManagement.Application.Interfaces
         Task<IEnumerable<AmcPaymentScheduleDto>> GenerateAmcPaymentScheduleAsync(int amcContractId);
         Task<AmcPaymentScheduleDto?> MarkAmcPaymentPaidAsync(int scheduleId);
         Task<IEnumerable<AmcPaymentScheduleDto>> GetUpcomingAmcPaymentsAsync(int daysAhead = 30);
-        Task<IEnumerable<AmcPaymentScheduleDto>> GetAmcPaymentHistoryAsync(int? vendorId = null, int? assetUnitId = null, DateTime? fromDate = null, DateTime? toDate = null);
+        Task<IEnumerable<AmcPaymentScheduleDto>> GetAmcPaymentHistoryAsync(int? vendorId = null, int? assetUnitId = null, string? status = null, DateTime? fromDate = null, DateTime? toDate = null);
     }
 
     public interface IMaintenanceService
@@ -73,6 +73,7 @@ namespace AssetManagement.Application.Interfaces
         Task<bool> DeleteScheduleAsync(int id);
         Task<MaintenanceHistoryDto> CompleteMaintenanceAsync(int scheduleId, CompleteMaintenanceDto dto, int recordedByUserId);
         Task<IEnumerable<MaintenanceHistoryDto>> GetMaintenanceHistoryAsync(int? assetUnitId = null);
+        Task<MaintenanceHistoryDto?> GetMaintenanceHistoryByIdAsync(int id);
         Task<IEnumerable<PreventiveMaintenanceScheduleDto>> GetOverdueSchedulesAsync();
         Task<IEnumerable<PreventiveMaintenanceScheduleDto>> GetUpcomingSchedulesAsync(int daysAhead = 15);
         Task<IEnumerable<MaintenanceDashboardAlertDto>> GetDashboardAlertsAsync();
@@ -81,6 +82,7 @@ namespace AssetManagement.Application.Interfaces
         Task<IEnumerable<MaintenanceBillingScheduleDto>> GenerateBillingScheduleAsync(int maintenanceScheduleId, GenerateMaintenanceBillingDto dto);
         Task<MaintenanceBillingScheduleDto?> MarkBillingPaidAsync(int billingId);
         Task<IEnumerable<MaintenanceBillingScheduleDto>> GetUpcomingBillingsAsync(int daysAhead = 30);
+        Task<MaintenanceReportDto> GetMaintenanceReportAsync(int month, int year);
     }
 
     public interface IDepreciationService
@@ -88,6 +90,7 @@ namespace AssetManagement.Application.Interfaces
         Task<IEnumerable<AssetDepreciationDto>> GetAllDepreciationsAsync(int? assetUnitId = null);
         Task<AssetDepreciationDto?> GetDepreciationByIdAsync(int id);
         Task<AssetDepreciationDto> CreateDepreciationAsync(CreateDepreciationDto dto, int createdByUserId);
+        Task<AssetDepreciationDto?> UpdateDepreciationAsync(int id, CreateDepreciationDto dto);
         Task<AssetDepreciationDto?> RecalculateDepreciationAsync(int id);
         Task<bool> DeleteDepreciationAsync(int id);
     }
@@ -97,6 +100,7 @@ namespace AssetManagement.Application.Interfaces
         Task<IEnumerable<AssetAuditRecordDto>> GetAuditHistoryAsync(int? assetUnitId = null);
         Task<AssetAuditRecordDto?> GetAuditRecordByIdAsync(int id);
         Task<AssetAuditRecordDto> CreateAuditRecordAsync(CreateAuditRecordDto dto, int auditedByUserId);
+        Task<AssetAuditRecordDto?> UpdateAuditRecordAsync(int id, CreateAuditRecordDto dto);
         Task<bool> DeleteAuditRecordAsync(int id);
     }
 }

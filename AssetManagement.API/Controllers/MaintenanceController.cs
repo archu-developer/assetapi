@@ -91,12 +91,32 @@ namespace AssetManagement.API.Controllers
             return Ok(list);
         }
 
+        [HttpGet("history/{id}")]
+        public async Task<IActionResult> GetHistoryById(int id)
+        {
+            var item = await _maintenanceService.GetMaintenanceHistoryByIdAsync(id);
+            if (item == null) return NotFound();
+            return Ok(item);
+        }
+
         // ── Dashboard Alerts ───────────────────────────────────────────────────
         [HttpGet("dashboard-alerts")]
         public async Task<IActionResult> GetDashboardAlerts()
         {
             var alerts = await _maintenanceService.GetDashboardAlertsAsync();
             return Ok(alerts);
+        }
+
+        [HttpGet("alerts")]
+        public async Task<IActionResult> GetAlerts()
+        {
+            var alerts = (await _maintenanceService.GetDashboardAlertsAsync()).ToList();
+            return Ok(new
+            {
+                overdueCount = alerts.Count(a => a.AlertType == "Overdue"),
+                dueTodayCount = alerts.Count(a => a.AlertType == "DueToday"),
+                upcoming15DaysCount = alerts.Count(a => a.AlertType == "DueSoon"),
+            });
         }
 
         // ── Billing Schedules ──────────────────────────────────────────────────
@@ -135,6 +155,16 @@ namespace AssetManagement.API.Controllers
         {
             var list = await _maintenanceService.GetUpcomingBillingsAsync(daysAhead);
             return Ok(list);
+        }
+
+        [HttpGet("report")]
+        public async Task<IActionResult> GetReport([FromQuery] int? month, [FromQuery] int? year)
+        {
+            var today = DateTime.UtcNow;
+            var report = await _maintenanceService.GetMaintenanceReportAsync(
+                month ?? today.Month,
+                year ?? today.Year);
+            return Ok(report);
         }
 
         private int GetUserId()

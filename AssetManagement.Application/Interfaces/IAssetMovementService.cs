@@ -18,7 +18,7 @@ namespace AssetManagement.Application.Interfaces
         Task<List<TransferDto>> CreateAdminTransferAsync(int adminUserId, CreateTransferDto dto);
         Task<IEnumerable<TransferDto>> GetAllTransfersAsync();
         Task<IEnumerable<TransferDto>> GetBranchTransfersAsync(int branchId);
-        Task<IEnumerable<StockTransaction>> GetBranchTransferHistoryAsync(int branchId);
+        Task<IEnumerable<TransferDto>> GetBranchTransferHistoryAsync(int branchId);
 
         // Transfer Condition Images
         Task<List<TransferImageDto>> SaveTransferImagesAsync(int transferId, List<string> imageUrls, int uploadedById, int? assetUnitId = null);

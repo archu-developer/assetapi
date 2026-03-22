@@ -195,6 +195,7 @@ namespace AssetManagement.Application.DTOs
     public class CreateServiceIntakeItemDto
     {
         public int AssetMasterId { get; set; }
+        public int? DamagedAssetUnitId { get; set; }
         public int DamagedQuantity { get; set; }
         public string FailureCategory { get; set; } = "Other";
         public string? DamageDescription { get; set; }
@@ -261,6 +262,8 @@ namespace AssetManagement.Application.DTOs
         public int AssetMasterId { get; set; }
         public string AssetNumber { get; set; } = string.Empty;
         public string AssetName { get; set; } = string.Empty;
+        public int? DamagedAssetUnitId { get; set; }
+        public string? DamagedSerialNumber { get; set; }
         public int DamagedQuantity { get; set; }
         public int ApprovedQuantity { get; set; }
         public int ReplacedQuantity { get; set; }
@@ -272,5 +275,25 @@ namespace AssetManagement.Application.DTOs
         public bool? InsuranceCovered { get; set; }
         public string? AdminRemarks { get; set; }
         public List<TransferImageDto> TransferImages { get; set; } = new();
+    }
+
+    public class ReplacedAssetDto
+    {
+        public int ServiceIntakeItemId { get; set; }
+        public int ServiceIntakeId { get; set; }
+        public string IntakeNumber { get; set; } = string.Empty;
+        public string BranchName { get; set; } = string.Empty;
+        public int AssetMasterId { get; set; }
+        public string AssetName { get; set; } = string.Empty;
+        public string AssetNumber { get; set; } = string.Empty;
+        public int? DamagedAssetUnitId { get; set; }
+        public string? DamagedSerialNumber { get; set; }
+        public string FailureCategory { get; set; } = string.Empty;
+        public string? DamageDescription { get; set; }
+        public string? InspectionNotes { get; set; }
+        public bool? WarrantyCovered { get; set; }
+        public bool? InsuranceCovered { get; set; }
+        public string? AdminRemarks { get; set; }
+        public DateTime ReplacedAt { get; set; }
     }
 }

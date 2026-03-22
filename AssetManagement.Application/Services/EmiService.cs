@@ -185,6 +185,28 @@ namespace AssetManagement.Application.Services
             }).ToList();
         }
 
+        public async Task<IEnumerable<UpcomingEmiPaymentDto>> GetUpcomingEmiPaymentsAsync(int daysAhead = 60)
+        {
+            var today = DateTime.UtcNow;
+            var cutoff = today.AddDays(daysAhead + 1);
+            var payments = await _unitOfWork.Repository<EmiPayment>()
+                .GetAsync(p => p.Status == "Pending" && p.DueDate < cutoff,
+                    false, "EmiSchedule,EmiSchedule.AssetUnit,EmiSchedule.AssetUnit.AssetMaster,EmiSchedule.Vendor");
+            return payments.OrderBy(p => p.DueDate).Select(p => new UpcomingEmiPaymentDto
+            {
+                Id = p.Id,
+                EmiScheduleId = p.EmiScheduleId,
+                InstallmentNumber = p.InstallmentNumber,
+                DueDate = p.DueDate,
+                Amount = p.Amount,
+                PenaltyAmount = p.PenaltyAmount,
+                Status = p.DueDate < today ? "Overdue" : "Pending",
+                AssetName = p.EmiSchedule?.AssetUnit?.AssetMaster?.AssetName ?? string.Empty,
+                SerialNumber = p.EmiSchedule?.AssetUnit?.SerialNumber ?? string.Empty,
+                VendorName = p.EmiSchedule?.Vendor?.VendorName ?? string.Empty,
+            }).ToList();
+        }
+
         private async Task<EmiScheduleDto> MapToDto(EmiSchedule schedule)
         {
             var units = await _unitOfWork.Repository<AssetUnit>().GetAsync(

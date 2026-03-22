@@ -18,5 +18,6 @@ namespace AssetManagement.Application.Interfaces
         Task<IEnumerable<ServiceIntakeDto>> GetAllIntakesAsync(string? status = null, int? branchId = null);
         Task<ServiceIntakeDto?> ReviewIntakeAsync(int intakeId, int adminUserId, ReviewServiceIntakeDto dto);
         Task<ServiceIntakeDto?> ReplaceIntakeItemsAsync(int intakeId, int adminUserId, ReplaceServiceIntakeDto dto);
+        Task<IEnumerable<ReplacedAssetDto>> GetReplacedAssetsAsync();
     }
 }
