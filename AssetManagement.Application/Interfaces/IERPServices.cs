@@ -90,6 +90,7 @@ namespace AssetManagement.Application.Interfaces
         Task<IEnumerable<AssetDepreciationDto>> GetAllDepreciationsAsync(int? assetUnitId = null);
         Task<AssetDepreciationDto?> GetDepreciationByIdAsync(int id);
         Task<AssetDepreciationDto> CreateDepreciationAsync(CreateDepreciationDto dto, int createdByUserId);
+        Task<AssetDepreciationDto?> UpdateDepreciationAsync(int id, CreateDepreciationDto dto);
         Task<AssetDepreciationDto?> RecalculateDepreciationAsync(int id);
         Task<bool> DeleteDepreciationAsync(int id);
     }
@@ -99,6 +100,7 @@ namespace AssetManagement.Application.Interfaces
         Task<IEnumerable<AssetAuditRecordDto>> GetAuditHistoryAsync(int? assetUnitId = null);
         Task<AssetAuditRecordDto?> GetAuditRecordByIdAsync(int id);
         Task<AssetAuditRecordDto> CreateAuditRecordAsync(CreateAuditRecordDto dto, int auditedByUserId);
+        Task<AssetAuditRecordDto?> UpdateAuditRecordAsync(int id, CreateAuditRecordDto dto);
         Task<bool> DeleteAuditRecordAsync(int id);
     }
 }

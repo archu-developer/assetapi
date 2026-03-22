@@ -1642,6 +1642,27 @@ namespace AssetManagement.Application.Services
             return MapToDto(dep);
         }
 
+        public async Task<AssetDepreciationDto?> UpdateDepreciationAsync(int id, CreateDepreciationDto dto)
+        {
+            var list = await _uow.Repository<AssetDepreciation>().GetAsync(d => d.Id == id, false, "AssetUnit,AssetUnit.AssetMaster");
+            var dep = list.FirstOrDefault();
+            if (dep == null) return null;
+
+            dep.AssetUnitId = dto.AssetUnitId;
+            dep.PurchaseValue = dto.PurchaseValue;
+            dep.ResidualValue = dto.ResidualValue;
+            dep.UsefulLifeYears = dto.UsefulLifeYears;
+            dep.DepreciationMethod = dto.DepreciationMethod;
+            dep.DepreciationRate = dto.DepreciationRate;
+            dep.Notes = dto.Notes;
+            dep.LastModifiedAt = DateTime.UtcNow;
+
+            await _uow.Repository<AssetDepreciation>().UpdateAsync(dep);
+            await _uow.CompleteAsync();
+
+            return await GetDepreciationByIdAsync(id);
+        }
+
         public async Task<AssetDepreciationDto?> RecalculateDepreciationAsync(int id)
         {
             // Load without navigation properties to avoid tracking conflicts on save
@@ -1760,6 +1781,27 @@ namespace AssetManagement.Application.Services
             await _uow.Repository<AssetAuditRecord>().AddAsync(record);
             await _uow.CompleteAsync();
             return MapToDto(record);
+        }
+
+        public async Task<AssetAuditRecordDto?> UpdateAuditRecordAsync(int id, CreateAuditRecordDto dto)
+        {
+            var list = await _uow.Repository<AssetAuditRecord>().GetAsync(r => r.Id == id, false, "AssetUnit,AssetUnit.AssetMaster");
+            var record = list.FirstOrDefault();
+            if (record == null) return null;
+
+            record.AssetUnitId = dto.AssetUnitId;
+            record.AuditDate = dto.AuditDate;
+            record.VerifiedBy = dto.VerifiedBy;
+            record.ConditionStatus = dto.ConditionStatus;
+            record.Remarks = dto.Remarks;
+            record.LastModifiedAt = DateTime.UtcNow;
+
+            await _uow.Repository<AssetAuditRecord>().UpdateAsync(record);
+            await _uow.CompleteAsync();
+
+            // Re-fetch with includes for proper mapping
+            var updated = await _uow.Repository<AssetAuditRecord>().GetAsync(r => r.Id == id, false, "AssetUnit,AssetUnit.AssetMaster");
+            return MapToDto(updated.First());
         }
 
         public async Task<bool> DeleteAuditRecordAsync(int id)

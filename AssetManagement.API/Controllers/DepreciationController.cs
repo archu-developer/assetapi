@@ -43,6 +43,15 @@ namespace AssetManagement.API.Controllers
             return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
         }
 
+        [HttpPut("{id}")]
+        public async Task<IActionResult> Update(int id, [FromBody] CreateDepreciationDto dto)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+            var result = await _depreciationService.UpdateDepreciationAsync(id, dto);
+            if (result == null) return NotFound();
+            return Ok(result);
+        }
+
         [HttpPost("{id}/recalculate")]
         public async Task<IActionResult> Recalculate(int id)
         {
