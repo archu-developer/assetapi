@@ -280,7 +280,7 @@ namespace AssetManagement.Application.Services
                     foreach (var unit in units)
                     {
                         unit.BranchId = intake.BranchId;
-                        unit.Status = "Available"; // New replacement unit is available at the sub-branch
+                        unit.Status = "Transferred"; // Transferred to sub-branch as replacement
                         await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
 
                         await _unitOfWork.Repository<AssetLifecycleEvent>().AddAsync(new AssetLifecycleEvent
@@ -307,63 +307,80 @@ namespace AssetManagement.Application.Services
                     }
                 }
 
-                // Retire the damaged/old asset unit — clear insurance & warranty, move back to admin
+                // Retire the damaged/old asset units — clear insurance & warranty, move back to admin
+                var damagedUnitsToRetire = new List<AssetUnit>();
+
                 if (item.DamagedAssetUnitId.HasValue)
                 {
                     var damagedUnit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(item.DamagedAssetUnitId.Value);
                     if (damagedUnit != null)
+                        damagedUnitsToRetire.Add(damagedUnit);
+                }
+                else
+                {
+                    // Fallback: find old units at the sub-branch for this asset type (exclude the new replacement units we just sent)
+                    var newUnitIds = replaceItem.AssetUnitIds ?? new List<int>();
+                    var branchUnits = await _unitOfWork.Repository<AssetUnit>()
+                        .GetAsync(u => u.AssetMasterId == item.AssetMasterId
+                            && u.BranchId == intake.BranchId
+                            && u.Status != "Replaced"
+                            && !newUnitIds.Contains(u.Id));
+                    // Take only the number we're replacing
+                    damagedUnitsToRetire.AddRange(branchUnits.Take(replaceItem.Quantity));
+                }
+
+                foreach (var damagedUnit in damagedUnitsToRetire)
+                {
+                    // Archive current insurance before clearing
+                    if (damagedUnit.InsurancePolicyNumber != null || damagedUnit.InsuranceEndDate != null)
                     {
-                        // Archive current insurance before clearing
-                        if (damagedUnit.InsurancePolicyNumber != null || damagedUnit.InsuranceEndDate != null)
-                        {
-                            await _unitOfWork.Repository<AssetUnitInsuranceHistory>().AddAsync(new AssetUnitInsuranceHistory
-                            {
-                                CompanyId = companyId,
-                                AssetUnitId = damagedUnit.Id,
-                                InsuranceProvider = damagedUnit.InsuranceProvider,
-                                InsurancePolicyNumber = damagedUnit.InsurancePolicyNumber,
-                                InsuranceStartDate = damagedUnit.InsuranceStartDate,
-                                InsuranceEndDate = damagedUnit.InsuranceEndDate,
-                                Remarks = $"Archived on asset replacement (SI: {intake.IntakeNumber})"
-                            });
-                        }
-
-                        // Archive current warranty before clearing
-                        if (damagedUnit.WarrantyEndDate != null)
-                        {
-                            await _unitOfWork.Repository<AssetUnitWarrantyHistory>().AddAsync(new AssetUnitWarrantyHistory
-                            {
-                                CompanyId = companyId,
-                                AssetUnitId = damagedUnit.Id,
-                                WarrantyProvider = damagedUnit.WarrantyProvider,
-                                WarrantyStartDate = damagedUnit.WarrantyStartDate,
-                                WarrantyEndDate = damagedUnit.WarrantyEndDate,
-                                Remarks = $"Archived on asset replacement (SI: {intake.IntakeNumber})"
-                            });
-                        }
-
-                        // Move damaged unit back to admin (source branch) and mark as Replaced
-                        damagedUnit.Status = "Replaced";
-                        damagedUnit.BranchId = dto.SourceBranchId;
-                        damagedUnit.InsuranceProvider = null;
-                        damagedUnit.InsurancePolicyNumber = null;
-                        damagedUnit.InsuranceStartDate = null;
-                        damagedUnit.InsuranceEndDate = null;
-                        damagedUnit.WarrantyProvider = null;
-                        damagedUnit.WarrantyStartDate = null;
-                        damagedUnit.WarrantyEndDate = null;
-                        await _unitOfWork.Repository<AssetUnit>().UpdateAsync(damagedUnit);
-
-                        await _unitOfWork.Repository<AssetLifecycleEvent>().AddAsync(new AssetLifecycleEvent
+                        await _unitOfWork.Repository<AssetUnitInsuranceHistory>().AddAsync(new AssetUnitInsuranceHistory
                         {
                             CompanyId = companyId,
                             AssetUnitId = damagedUnit.Id,
-                            EventType = "Retired",
-                            Description = $"Damaged asset returned to admin inventory (SI: {intake.IntakeNumber}). Insurance & warranty cleared.",
-                            BranchId = dto.SourceBranchId,
-                            PerformedById = adminUserId
+                            InsuranceProvider = damagedUnit.InsuranceProvider,
+                            InsurancePolicyNumber = damagedUnit.InsurancePolicyNumber,
+                            InsuranceStartDate = damagedUnit.InsuranceStartDate,
+                            InsuranceEndDate = damagedUnit.InsuranceEndDate,
+                            Remarks = $"Archived on asset replacement (SI: {intake.IntakeNumber})"
                         });
                     }
+
+                    // Archive current warranty before clearing
+                    if (damagedUnit.WarrantyEndDate != null)
+                    {
+                        await _unitOfWork.Repository<AssetUnitWarrantyHistory>().AddAsync(new AssetUnitWarrantyHistory
+                        {
+                            CompanyId = companyId,
+                            AssetUnitId = damagedUnit.Id,
+                            WarrantyProvider = damagedUnit.WarrantyProvider,
+                            WarrantyStartDate = damagedUnit.WarrantyStartDate,
+                            WarrantyEndDate = damagedUnit.WarrantyEndDate,
+                            Remarks = $"Archived on asset replacement (SI: {intake.IntakeNumber})"
+                        });
+                    }
+
+                    // Move damaged unit back to admin (source branch) and mark as Replaced
+                    damagedUnit.Status = "Replaced";
+                    damagedUnit.BranchId = dto.SourceBranchId;
+                    damagedUnit.InsuranceProvider = null;
+                    damagedUnit.InsurancePolicyNumber = null;
+                    damagedUnit.InsuranceStartDate = null;
+                    damagedUnit.InsuranceEndDate = null;
+                    damagedUnit.WarrantyProvider = null;
+                    damagedUnit.WarrantyStartDate = null;
+                    damagedUnit.WarrantyEndDate = null;
+                    await _unitOfWork.Repository<AssetUnit>().UpdateAsync(damagedUnit);
+
+                    await _unitOfWork.Repository<AssetLifecycleEvent>().AddAsync(new AssetLifecycleEvent
+                    {
+                        CompanyId = companyId,
+                        AssetUnitId = damagedUnit.Id,
+                        EventType = "Retired",
+                        Description = $"Damaged asset returned to admin inventory (SI: {intake.IntakeNumber}). Insurance & warranty cleared.",
+                        BranchId = dto.SourceBranchId,
+                        PerformedById = adminUserId
+                    });
                 }
 
                 // 2. Sub-branch stock: net change = 0 (old damaged unit removed, new replacement added)
