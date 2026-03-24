@@ -62,7 +62,7 @@ namespace AssetManagement.Application.Services
             var rental = await _unitOfWork.Repository<RentalAgreement>().GetByIdAsync(rentalId);
             if (rental == null) return null;
 
-            // Get the main warehouse branch (RK BAJAJ)
+            // Get the main warehouse branch (RK GROUPS)
             var branches = await _unitOfWork.Repository<Branch>().GetAsync(
                 b => b.OrganizationType != null &&
                      (b.OrganizationType.Equals("MainBranch", StringComparison.OrdinalIgnoreCase) ||

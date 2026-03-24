@@ -550,7 +550,7 @@ namespace AssetManagement.Application.Services
             var companyId = proc.CompanyId;
             var assetMaster = proc.AssetMaster;
 
-            // Find main branch (RK BAJAJ)
+            // Find main branch (RK GROUPS)
             var allBranches = await _uow.Repository<Branch>().GetAsync(b => b.CompanyId == companyId);
             var mainBranch = allBranches.FirstOrDefault(b =>
                 b.OrganizationType != null &&

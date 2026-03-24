@@ -10,7 +10,7 @@ using AssetManagement.Domain.Interfaces;
 namespace AssetManagement.Application.Services
 {
     /// <summary>
-    /// Roles assigned to main-branch (RK BAJAJ) users — they receive GLOBAL scope.
+    /// Roles assigned to main-branch (RK GROUPS) users — they receive GLOBAL scope.
     /// Sub-branch users (SubBranchManager) receive BRANCH scope.
     /// </summary>
     public static class RoleConstants

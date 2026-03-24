@@ -220,10 +220,10 @@ namespace AssetManagement.Application.Services
                 }
             }
 
-            // 2. Handle BranchStock — ALWAYS target RK BAJAJ main warehouse
+            // 2. Handle BranchStock — ALWAYS target RK GROUPS main warehouse
             int targetBranchId = 0;
 
-            // Find the main warehouse branch (RK BAJAJ)
+            // Find the main warehouse branch (RK GROUPS)
             var allBranches = await _unitOfWork.Repository<Branch>().GetAsync(b => b.CompanyId == companyId);
             var mainBranch = allBranches.FirstOrDefault(b =>
                 b.OrganizationType != null &&
