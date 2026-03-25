@@ -82,6 +82,30 @@ namespace AssetManagement.API.Controllers
             return Ok(docs);
         }
 
+        [HttpGet("types")]
+        public async Task<IActionResult> GetDocumentTypes()
+        {
+            var types = await _documentService.GetDocumentTypesAsync();
+            return Ok(types);
+        }
+
+        [HttpPost("types")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> CreateDocumentType([FromBody] CreateDocumentTypeDto dto)
+        {
+            var result = await _documentService.CreateDocumentTypeAsync(dto.Name);
+            return Ok(result);
+        }
+
+        [HttpDelete("types/{id}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> DeleteDocumentType(int id)
+        {
+            var result = await _documentService.DeleteDocumentTypeAsync(id);
+            if (!result) return BadRequest(new { error = "Cannot delete system types" });
+            return Ok(new { message = "Document type deleted" });
+        }
+
         [HttpDelete("{id}")]
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Delete(int id)

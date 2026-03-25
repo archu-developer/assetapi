@@ -96,6 +96,7 @@ namespace AssetManagement.Infrastructure.Data
 
         // Document Management
         public DbSet<BranchDocument> BranchDocuments { get; set; }
+        public DbSet<DocumentType> DocumentTypes { get; set; }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
@@ -129,6 +130,7 @@ namespace AssetManagement.Infrastructure.Data
             modelBuilder.Entity<HandoverDocument>().HasQueryFilter(h => (int?)h.CompanyId == _tenantService.GetCompanyId() && !h.IsDeleted);
             modelBuilder.Entity<AssetUnit>().HasQueryFilter(u => (_tenantService.GetCompanyId() == null || u.CompanyId == _tenantService.GetCompanyId()) && !u.IsDeleted);
             modelBuilder.Entity<BranchDocument>().HasQueryFilter(d => (_tenantService.GetCompanyId() == null || d.CompanyId == _tenantService.GetCompanyId()) && !d.IsDeleted);
+            modelBuilder.Entity<DocumentType>().HasQueryFilter(d => (_tenantService.GetCompanyId() == null || d.CompanyId == _tenantService.GetCompanyId()) && !d.IsDeleted);
             modelBuilder.Entity<BranchDocument>()
                 .HasOne(d => d.UploadedBy)
                 .WithMany()

@@ -394,4 +394,15 @@ namespace AssetManagement.Domain.Entities
 
         public string? Description { get; set; }
     }
+
+    // ─── Document Type Management ────────────────────────────────────────────
+    public class DocumentType : BaseEntity
+    {
+        public int CompanyId { get; set; }
+
+        [Required][MaxLength(100)]
+        public string Name { get; set; } = string.Empty;
+
+        public bool IsSystem { get; set; } = false; // true for default types
+    }
 }

@@ -40,4 +40,16 @@ namespace AssetManagement.Application.DTOs
         public DateTime? ToDate { get; set; }
         public string? Search { get; set; }
     }
+
+    public class CreateDocumentTypeDto
+    {
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public class DocumentTypeDto
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public bool IsSystem { get; set; }
+    }
 }

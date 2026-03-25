@@ -78,7 +78,7 @@ namespace AssetManagement.Application.Services
         public async Task<IEnumerable<DocumentResponseDto>> GetMyDocumentsAsync(int branchId)
         {
             var docs = await _uow.Repository<BranchDocument>()
-                .GetAsync(d => d.BranchId == branchId);
+                .GetAsync(d => d.BranchId == branchId && d.RelatedEntityType == "Branch");
             var result = new List<DocumentResponseDto>();
             foreach (var d in docs.OrderByDescending(d => d.CreatedAt))
                 result.Add(await MapToDto(d));
@@ -90,12 +90,16 @@ namespace AssetManagement.Application.Services
             var docs = await _uow.Repository<BranchDocument>().GetAllAsync();
             var query = docs.AsEnumerable();
 
+            // By default only show branch documents; procurement/asset docs are accessed via their own pages
+            if (!string.IsNullOrEmpty(filter.RelatedEntityType))
+                query = query.Where(d => d.RelatedEntityType == filter.RelatedEntityType);
+            else
+                query = query.Where(d => d.RelatedEntityType == "Branch");
+
             if (filter.BranchId.HasValue)
                 query = query.Where(d => d.BranchId == filter.BranchId.Value);
             if (!string.IsNullOrEmpty(filter.DocumentType))
                 query = query.Where(d => d.FileType == filter.DocumentType);
-            if (!string.IsNullOrEmpty(filter.RelatedEntityType))
-                query = query.Where(d => d.RelatedEntityType == filter.RelatedEntityType);
             if (filter.RelatedEntityId.HasValue)
                 query = query.Where(d => d.RelatedEntityId == filter.RelatedEntityId.Value);
             if (filter.FromDate.HasValue)
@@ -143,6 +147,75 @@ namespace AssetManagement.Application.Services
             foreach (var d in docs.OrderByDescending(d => d.CreatedAt))
                 result.Add(await MapToDto(d));
             return result;
+        }
+
+        public async Task<IEnumerable<DocumentTypeDto>> GetDocumentTypesAsync()
+        {
+            var types = await _uow.Repository<DocumentType>().GetAllAsync();
+
+            if (!types.Any())
+            {
+                // Seed default system types
+                var companyId = _tenantService.GetCompanyId() ?? 0;
+                var defaults = new[]
+                {
+                    "Water Bill", "Electricity Bill", "Rental Agreement",
+                    "Insurance Document", "AMC Document", "Miscellaneous"
+                };
+
+                foreach (var name in defaults)
+                {
+                    var dt = new DocumentType
+                    {
+                        CompanyId = companyId,
+                        Name = name,
+                        IsSystem = true
+                    };
+                    await _uow.Repository<DocumentType>().AddAsync(dt);
+                }
+                await _uow.CompleteAsync();
+
+                types = await _uow.Repository<DocumentType>().GetAllAsync();
+            }
+
+            return types.OrderBy(t => t.Name).Select(t => new DocumentTypeDto
+            {
+                Id = t.Id,
+                Name = t.Name,
+                IsSystem = t.IsSystem
+            });
+        }
+
+        public async Task<DocumentTypeDto> CreateDocumentTypeAsync(string name)
+        {
+            var companyId = _tenantService.GetCompanyId() ?? 0;
+            var docType = new DocumentType
+            {
+                CompanyId = companyId,
+                Name = name.Trim(),
+                IsSystem = false
+            };
+
+            await _uow.Repository<DocumentType>().AddAsync(docType);
+            await _uow.CompleteAsync();
+
+            return new DocumentTypeDto
+            {
+                Id = docType.Id,
+                Name = docType.Name,
+                IsSystem = docType.IsSystem
+            };
+        }
+
+        public async Task<bool> DeleteDocumentTypeAsync(int id)
+        {
+            var docType = await _uow.Repository<DocumentType>().GetByIdAsync(id);
+            if (docType == null || docType.IsSystem) return false;
+
+            docType.IsDeleted = true;
+            await _uow.Repository<DocumentType>().UpdateAsync(docType);
+            await _uow.CompleteAsync();
+            return true;
         }
 
         private async Task<DocumentResponseDto> MapToDto(BranchDocument doc)

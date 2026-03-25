@@ -10,5 +10,8 @@ namespace AssetManagement.Application.Interfaces
         Task<DocumentResponseDto?> GetDocumentByIdAsync(int id);
         Task<bool> DeleteDocumentAsync(int id);
         Task<IEnumerable<DocumentResponseDto>> GetDocumentsByEntityAsync(string entityType, int entityId);
+        Task<IEnumerable<DocumentTypeDto>> GetDocumentTypesAsync();
+        Task<DocumentTypeDto> CreateDocumentTypeAsync(string name);
+        Task<bool> DeleteDocumentTypeAsync(int id);
     }
 }
