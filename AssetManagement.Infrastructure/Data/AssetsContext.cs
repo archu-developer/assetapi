@@ -94,6 +94,9 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<MaintenanceBillingSchedule> MaintenanceBillingSchedules { get; set; }
         public DbSet<AmcPaymentSchedule> AmcPaymentSchedules { get; set; }
 
+        // Document Management
+        public DbSet<BranchDocument> BranchDocuments { get; set; }
+
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             optionsBuilder.ConfigureWarnings(warnings => 
@@ -125,6 +128,7 @@ namespace AssetManagement.Infrastructure.Data
             modelBuilder.Entity<InsurancePolicy>().HasQueryFilter(i => (int?)i.CompanyId == _tenantService.GetCompanyId() && !i.IsDeleted);
             modelBuilder.Entity<HandoverDocument>().HasQueryFilter(h => (int?)h.CompanyId == _tenantService.GetCompanyId() && !h.IsDeleted);
             modelBuilder.Entity<AssetUnit>().HasQueryFilter(u => (_tenantService.GetCompanyId() == null || u.CompanyId == _tenantService.GetCompanyId()) && !u.IsDeleted);
+            modelBuilder.Entity<BranchDocument>().HasQueryFilter(d => (_tenantService.GetCompanyId() == null || d.CompanyId == _tenantService.GetCompanyId()) && !d.IsDeleted);
 
             // Asset Request Filters & Config
             modelBuilder.Entity<AssetRequest>().HasQueryFilter(r => (int?)r.CompanyId == _tenantService.GetCompanyId() && !r.IsDeleted);
