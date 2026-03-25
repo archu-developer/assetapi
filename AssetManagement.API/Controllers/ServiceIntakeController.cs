@@ -164,6 +164,105 @@ namespace AssetManagement.API.Controllers
             }
         }
 
+        // ── Repair & On-Site Repair Endpoints ──
+
+        [HttpPost("{id}/repair-status")]
+        public async Task<IActionResult> UpdateRepairStatus(int id, [FromBody] UpdateRepairStatusDto dto)
+        {
+            EnsureGlobalScope();
+            try
+            {
+                var result = await _intakeService.UpdateRepairStatusAsync(id, dto);
+                if (result == null) return NotFound();
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpPost("{id}/assign-technician")]
+        public async Task<IActionResult> AssignTechnician(int id, [FromBody] AssignTechnicianDto dto)
+        {
+            EnsureGlobalScope();
+            try
+            {
+                var result = await _intakeService.AssignTechnicianAsync(id, dto);
+                if (result == null) return NotFound();
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpPost("{id}/onsite-repair")]
+        public async Task<IActionResult> UpdateOnSiteRepair(int id, [FromBody] UpdateOnSiteRepairDto dto)
+        {
+            EnsureGlobalScope();
+            try
+            {
+                var result = await _intakeService.UpdateOnSiteRepairAsync(id, dto);
+                if (result == null) return NotFound();
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        // ── Technician Endpoints ──
+
+        [HttpGet("technicians")]
+        public async Task<IActionResult> GetTechnicians()
+        {
+            var result = await _intakeService.GetTechniciansAsync();
+            return Ok(result);
+        }
+
+        [HttpPost("technicians")]
+        public async Task<IActionResult> CreateTechnician([FromBody] CreateTechnicianDto dto)
+        {
+            EnsureGlobalScope();
+            try
+            {
+                var result = await _intakeService.CreateTechnicianAsync(dto);
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpPut("technicians/{id}")]
+        public async Task<IActionResult> UpdateTechnician(int id, [FromBody] CreateTechnicianDto dto)
+        {
+            EnsureGlobalScope();
+            try
+            {
+                var result = await _intakeService.UpdateTechnicianAsync(id, dto);
+                if (result == null) return NotFound();
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpDelete("technicians/{id}")]
+        public async Task<IActionResult> DeleteTechnician(int id)
+        {
+            EnsureGlobalScope();
+            var result = await _intakeService.DeleteTechnicianAsync(id);
+            if (!result) return NotFound();
+            return Ok(new { message = "Technician deactivated." });
+        }
+
         // ── Helpers ──
 
         private void EnsureGlobalScope()

@@ -94,6 +94,13 @@ namespace AssetManagement.Infrastructure.Data
         public DbSet<MaintenanceBillingSchedule> MaintenanceBillingSchedules { get; set; }
         public DbSet<AmcPaymentSchedule> AmcPaymentSchedules { get; set; }
 
+        // Technician Management
+        public DbSet<Technician> Technicians { get; set; }
+
+        // Branch Audit
+        public DbSet<BranchAudit> BranchAudits { get; set; }
+        public DbSet<BranchAuditItem> BranchAuditItems { get; set; }
+
         // Document Management
         public DbSet<BranchDocument> BranchDocuments { get; set; }
         public DbSet<DocumentType> DocumentTypes { get; set; }
@@ -131,6 +138,7 @@ namespace AssetManagement.Infrastructure.Data
             modelBuilder.Entity<AssetUnit>().HasQueryFilter(u => (_tenantService.GetCompanyId() == null || u.CompanyId == _tenantService.GetCompanyId()) && !u.IsDeleted);
             modelBuilder.Entity<BranchDocument>().HasQueryFilter(d => (_tenantService.GetCompanyId() == null || d.CompanyId == _tenantService.GetCompanyId()) && !d.IsDeleted);
             modelBuilder.Entity<DocumentType>().HasQueryFilter(d => (_tenantService.GetCompanyId() == null || d.CompanyId == _tenantService.GetCompanyId()) && !d.IsDeleted);
+            modelBuilder.Entity<Technician>().HasQueryFilter(t => (_tenantService.GetCompanyId() == null || t.CompanyId == _tenantService.GetCompanyId()) && !t.IsDeleted);
             modelBuilder.Entity<BranchDocument>()
                 .HasOne(d => d.UploadedBy)
                 .WithMany()
@@ -585,6 +593,40 @@ namespace AssetManagement.Infrastructure.Data
                 .WithMany(a => a.PaymentSchedules)
                 .HasForeignKey(s => s.AMCContractId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // ── Branch Audit ──
+            modelBuilder.Entity<BranchAudit>().HasQueryFilter(d => (_tenantService.GetCompanyId() == null || d.CompanyId == _tenantService.GetCompanyId()) && !d.IsDeleted);
+            modelBuilder.Entity<BranchAuditItem>().HasQueryFilter(d => (_tenantService.GetCompanyId() == null || d.CompanyId == _tenantService.GetCompanyId()) && !d.IsDeleted);
+
+            modelBuilder.Entity<BranchAudit>()
+                .HasOne(a => a.Branch)
+                .WithMany()
+                .HasForeignKey(a => a.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<BranchAudit>()
+                .HasOne(a => a.AuditedBy)
+                .WithMany()
+                .HasForeignKey(a => a.AuditedById)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<BranchAudit>()
+                .HasOne(a => a.ReviewedBy)
+                .WithMany()
+                .HasForeignKey(a => a.ReviewedById)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<BranchAuditItem>()
+                .HasOne(i => i.BranchAudit)
+                .WithMany(a => a.Items)
+                .HasForeignKey(i => i.BranchAuditId);
+
+            modelBuilder.Entity<BranchAuditItem>()
+                .HasOne(i => i.AssetMaster)
+                .WithMany()
+                .HasForeignKey(i => i.AssetMasterId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

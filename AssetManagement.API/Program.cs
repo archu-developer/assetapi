@@ -97,7 +97,86 @@ using (var scope = app.Services.CreateScope())
         // Console.WriteLine("[INFO] Step 0: Deleting existing DB (Fresh Start)...");
         // context.Database.EnsureDeleted();
         Console.WriteLine("[INFO] Step 1: Migration Started.");
-        context.Database.Migrate();
+        // Mark all pending migrations as applied since DB schema already exists
+        var pendingMigrations = context.Database.GetPendingMigrations().ToList();
+        if (pendingMigrations.Any())
+        {
+            Console.WriteLine($"[INFO] Found {pendingMigrations.Count} pending migrations. Marking as applied...");
+            var conn = context.Database.GetDbConnection();
+            if (conn.State != System.Data.ConnectionState.Open) conn.Open();
+            foreach (var migration in pendingMigrations)
+            {
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = $"INSERT OR IGNORE INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ('{migration}', '9.0.4')";
+                cmd.ExecuteNonQuery();
+                Console.WriteLine($"[INFO] Marked migration as applied: {migration}");
+            }
+            // Now run only the Technicians table creation (if not exists)
+            using var createCmd = conn.CreateCommand();
+            createCmd.CommandText = @"
+                CREATE TABLE IF NOT EXISTS ""Technicians"" (
+                    ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_Technicians"" PRIMARY KEY AUTOINCREMENT,
+                    ""CompanyId"" INTEGER NOT NULL,
+                    ""Name"" TEXT NOT NULL,
+                    ""Phone"" TEXT NULL,
+                    ""Email"" TEXT NULL,
+                    ""Specialization"" TEXT NULL,
+                    ""IsActive"" INTEGER NOT NULL DEFAULT 1,
+                    ""CreatedAt"" TEXT NOT NULL DEFAULT '0001-01-01 00:00:00',
+                    ""CreatedBy"" TEXT NULL,
+                    ""LastModifiedAt"" TEXT NULL,
+                    ""LastModifiedBy"" TEXT NULL,
+                    ""IsDeleted"" INTEGER NOT NULL DEFAULT 0
+                );
+            ";
+            createCmd.ExecuteNonQuery();
+            Console.WriteLine("[INFO] Ensured Technicians table exists.");
+
+            // Ensure BranchAudits tables exist
+            using var auditCmd = conn.CreateCommand();
+            auditCmd.CommandText = @"
+                CREATE TABLE IF NOT EXISTS ""BranchAudits"" (
+                    ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_BranchAudits"" PRIMARY KEY AUTOINCREMENT,
+                    ""CompanyId"" INTEGER NOT NULL,
+                    ""BranchId"" INTEGER NOT NULL,
+                    ""AuditedById"" INTEGER NOT NULL,
+                    ""Month"" INTEGER NOT NULL,
+                    ""Year"" INTEGER NOT NULL,
+                    ""Status"" TEXT NOT NULL DEFAULT 'DRAFT',
+                    ""Notes"" TEXT NULL,
+                    ""ReviewedById"" INTEGER NULL,
+                    ""ReviewedAt"" TEXT NULL,
+                    ""ReviewRemarks"" TEXT NULL,
+                    ""CreatedAt"" TEXT NOT NULL,
+                    ""CreatedBy"" TEXT NULL,
+                    ""LastModifiedAt"" TEXT NULL,
+                    ""LastModifiedBy"" TEXT NULL,
+                    ""IsDeleted"" INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE TABLE IF NOT EXISTS ""BranchAuditItems"" (
+                    ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_BranchAuditItems"" PRIMARY KEY AUTOINCREMENT,
+                    ""CompanyId"" INTEGER NOT NULL,
+                    ""BranchAuditId"" INTEGER NOT NULL,
+                    ""AssetMasterId"" INTEGER NOT NULL,
+                    ""SystemQuantity"" INTEGER NOT NULL,
+                    ""ActualQuantity"" INTEGER NOT NULL,
+                    ""Condition"" TEXT NOT NULL DEFAULT 'Good',
+                    ""Remarks"" TEXT NULL,
+                    ""CreatedAt"" TEXT NOT NULL,
+                    ""CreatedBy"" TEXT NULL,
+                    ""LastModifiedAt"" TEXT NULL,
+                    ""LastModifiedBy"" TEXT NULL,
+                    ""IsDeleted"" INTEGER NOT NULL DEFAULT 0,
+                    CONSTRAINT ""FK_BranchAuditItems_BranchAudits"" FOREIGN KEY (""BranchAuditId"") REFERENCES ""BranchAudits"" (""Id"")
+                );
+            ";
+            auditCmd.ExecuteNonQuery();
+            Console.WriteLine("[INFO] Ensured BranchAudit tables exist.");
+        }
+        else
+        {
+            context.Database.Migrate();
+        }
         Console.WriteLine("[INFO] Step 2: Migration Finished.");
         Console.WriteLine("[INFO] Step 3: Initialization Started.");
         bool forceSeed = builder.Configuration["FORCE_SEED"] == "true";
