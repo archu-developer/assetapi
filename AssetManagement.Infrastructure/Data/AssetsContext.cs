@@ -129,6 +129,21 @@ namespace AssetManagement.Infrastructure.Data
             modelBuilder.Entity<HandoverDocument>().HasQueryFilter(h => (int?)h.CompanyId == _tenantService.GetCompanyId() && !h.IsDeleted);
             modelBuilder.Entity<AssetUnit>().HasQueryFilter(u => (_tenantService.GetCompanyId() == null || u.CompanyId == _tenantService.GetCompanyId()) && !u.IsDeleted);
             modelBuilder.Entity<BranchDocument>().HasQueryFilter(d => (_tenantService.GetCompanyId() == null || d.CompanyId == _tenantService.GetCompanyId()) && !d.IsDeleted);
+            modelBuilder.Entity<BranchDocument>()
+                .HasOne(d => d.UploadedBy)
+                .WithMany()
+                .HasForeignKey(d => d.UploadedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<BranchDocument>()
+                .HasOne(d => d.Branch)
+                .WithMany()
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<BranchDocument>()
+                .HasOne(d => d.Company)
+                .WithMany()
+                .HasForeignKey(d => d.CompanyId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             // Asset Request Filters & Config
             modelBuilder.Entity<AssetRequest>().HasQueryFilter(r => (int?)r.CompanyId == _tenantService.GetCompanyId() && !r.IsDeleted);

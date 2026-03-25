@@ -1583,9 +1583,6 @@ namespace AssetManagement.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("UploadedById")
-                        .HasColumnType("INTEGER");
-
                     b.Property<int>("UploadedByUserId")
                         .HasColumnType("INTEGER");
 
@@ -1595,7 +1592,7 @@ namespace AssetManagement.Infrastructure.Migrations
 
                     b.HasIndex("CompanyId");
 
-                    b.HasIndex("UploadedById");
+                    b.HasIndex("UploadedByUserId");
 
                     b.ToTable("BranchDocuments");
                 });
@@ -4602,18 +4599,19 @@ namespace AssetManagement.Infrastructure.Migrations
                 {
                     b.HasOne("AssetManagement.Domain.Entities.Branch", "Branch")
                         .WithMany()
-                        .HasForeignKey("BranchId");
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("AssetManagement.Domain.Entities.Company", "Company")
                         .WithMany()
                         .HasForeignKey("CompanyId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("AssetManagement.Domain.Entities.User", "UploadedBy")
                         .WithMany()
-                        .HasForeignKey("UploadedById")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("UploadedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Branch");

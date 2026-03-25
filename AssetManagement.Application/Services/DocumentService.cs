@@ -40,7 +40,8 @@ namespace AssetManagement.Application.Services
                 _ => "branch"
             };
 
-            var uploadRoot = Path.Combine(_env.WebRootPath ?? "wwwroot", "uploads", "documents", subfolder);
+            var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
+            var uploadRoot = Path.Combine(webRoot, "uploads", "documents", subfolder);
             Directory.CreateDirectory(uploadRoot);
 
             var uniqueName = $"{Guid.NewGuid()}{ext}";
@@ -123,7 +124,8 @@ namespace AssetManagement.Application.Services
             var doc = await _uow.Repository<BranchDocument>().GetByIdAsync(id);
             if (doc == null) return false;
 
-            var physicalPath = Path.Combine(_env.WebRootPath ?? "wwwroot", doc.FileUrl.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+            var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
+            var physicalPath = Path.Combine(webRoot, doc.FileUrl.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
             if (File.Exists(physicalPath))
                 File.Delete(physicalPath);
 
