@@ -628,7 +628,7 @@ namespace AssetManagement.Application.Services
                         var unit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(item.DamagedAssetUnitId.Value);
                         if (unit != null)
                         {
-                            unit.Status = "Available";
+                            unit.Status = "Transferred";
                             unit.BranchId = intake.BranchId;
                             await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
 
