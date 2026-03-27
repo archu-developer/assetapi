@@ -13,11 +13,13 @@ namespace AssetManagement.Application.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ITenantService _tenantService;
+        private readonly INotificationService _notificationService;
 
-        public ServiceIntakeService(IUnitOfWork unitOfWork, ITenantService tenantService)
+        public ServiceIntakeService(IUnitOfWork unitOfWork, ITenantService tenantService, INotificationService notificationService)
         {
             _unitOfWork = unitOfWork;
             _tenantService = tenantService;
+            _notificationService = notificationService;
         }
 
         // ── Branch User Operations ──
@@ -193,6 +195,7 @@ namespace AssetManagement.Application.Services
                 item.WarrantyCovered = reviewItem.WarrantyCovered;
                 item.InsuranceCovered = reviewItem.InsuranceCovered;
                 item.AdminRemarks = reviewItem.AdminRemarks;
+                item.ServiceType = reviewItem.ServiceType ?? ServiceTypes.Replacement;
 
                 if (dto.Decision == "REJECTED")
                     item.ItemStatus = ServiceIntakeItemStatuses.Rejected;
@@ -520,6 +523,13 @@ namespace AssetManagement.Application.Services
                     var damagedUnit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(item.DamagedAssetUnitId.Value);
                     damagedSerial = damagedUnit?.SerialNumber;
                 }
+                string? technicianName = null;
+                if (item.TechnicianId.HasValue)
+                {
+                    var tech = await _unitOfWork.Repository<Technician>().GetByIdAsync(item.TechnicianId.Value);
+                    technicianName = tech?.Name;
+                }
+
                 itemDtos.Add(new ServiceIntakeItemDto
                 {
                     Id = item.Id,
@@ -538,6 +548,16 @@ namespace AssetManagement.Application.Services
                     WarrantyCovered = item.WarrantyCovered,
                     InsuranceCovered = item.InsuranceCovered,
                     AdminRemarks = item.AdminRemarks,
+                    ServiceType = item.ServiceType,
+                    RepairNotes = item.RepairNotes,
+                    SentForRepairDate = item.SentForRepairDate,
+                    RepairCompletedDate = item.RepairCompletedDate,
+                    ReturnedDate = item.ReturnedDate,
+                    TechnicianId = item.TechnicianId,
+                    TechnicianName = technicianName,
+                    ScheduledVisitDate = item.ScheduledVisitDate,
+                    ActualVisitDate = item.ActualVisitDate,
+                    TechnicianNotes = item.TechnicianNotes,
                     TransferImages = await GetFirstShareImages(intake.BranchId, item.AssetMasterId)
                 });
             }
@@ -559,6 +579,305 @@ namespace AssetManagement.Application.Services
                 CreatedAt = intake.CreatedAt,
                 Items = itemDtos
             };
+        }
+
+        // ── Repair & Return ──
+
+        public async Task<ServiceIntakeDto?> UpdateRepairStatusAsync(int intakeId, UpdateRepairStatusDto dto)
+        {
+            var intake = await _unitOfWork.Repository<ServiceIntake>().GetByIdAsync(intakeId);
+            if (intake == null) return null;
+
+            var item = await _unitOfWork.Repository<ServiceIntakeItem>().GetByIdAsync(dto.ItemId);
+            if (item == null || item.ServiceIntakeId != intakeId)
+                throw new InvalidOperationException("Item not found in this intake.");
+            if (item.ServiceType != ServiceTypes.RepairReturn)
+                throw new InvalidOperationException("Item is not a Repair & Return type.");
+
+            var companyId = _tenantService.GetCompanyId() ?? throw new InvalidOperationException("Company not found");
+
+            switch (dto.Status)
+            {
+                case "IN_REPAIR":
+                    item.ItemStatus = ServiceIntakeItemStatuses.InRepair;
+                    item.SentForRepairDate = DateTime.UtcNow;
+                    item.RepairNotes = dto.RepairNotes;
+                    if (item.DamagedAssetUnitId.HasValue)
+                    {
+                        var unit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(item.DamagedAssetUnitId.Value);
+                        if (unit != null)
+                        {
+                            unit.Status = "InRepair";
+                            await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
+                        }
+                    }
+                    break;
+
+                case "REPAIRED":
+                    item.ItemStatus = ServiceIntakeItemStatuses.Repaired;
+                    item.RepairCompletedDate = DateTime.UtcNow;
+                    if (dto.RepairNotes != null) item.RepairNotes = dto.RepairNotes;
+                    break;
+
+                case "RETURNED":
+                    item.ItemStatus = ServiceIntakeItemStatuses.Returned;
+                    item.ReturnedDate = DateTime.UtcNow;
+                    if (dto.RepairNotes != null) item.RepairNotes = dto.RepairNotes;
+                    if (item.DamagedAssetUnitId.HasValue)
+                    {
+                        var unit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(item.DamagedAssetUnitId.Value);
+                        if (unit != null)
+                        {
+                            unit.Status = "Transferred";
+                            unit.BranchId = intake.BranchId;
+                            await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
+
+                            await _unitOfWork.Repository<AssetLifecycleEvent>().AddAsync(new AssetLifecycleEvent
+                            {
+                                CompanyId = companyId,
+                                AssetUnitId = unit.Id,
+                                EventType = "RepairReturned",
+                                Description = $"Repaired and returned to Branch {intake.BranchId} (SI: {intake.IntakeNumber})",
+                                BranchId = intake.BranchId
+                            });
+                        }
+                    }
+                    break;
+
+                default:
+                    throw new InvalidOperationException($"Invalid repair status: {dto.Status}");
+            }
+
+            await _unitOfWork.Repository<ServiceIntakeItem>().UpdateAsync(item);
+            UpdateIntakeCompletionStatus(intake, await _unitOfWork.Repository<ServiceIntakeItem>().GetAsync(i => i.ServiceIntakeId == intakeId));
+            await _unitOfWork.Repository<ServiceIntake>().UpdateAsync(intake);
+            await _unitOfWork.CompleteAsync();
+
+            // Notify branch on status changes
+            var asset = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(item.AssetMasterId);
+            var assetName = asset?.AssetName ?? "asset";
+            if (dto.Status == "RETURNED")
+            {
+                await _notificationService.CreateNotificationAsync(
+                    $"Asset Repaired & Returned — {intake.IntakeNumber}",
+                    $"{assetName} has been repaired and returned to your branch.",
+                    "ServiceIntake", "BRANCH",
+                    targetBranchId: intake.BranchId,
+                    referenceId: intake.Id, referenceType: "ServiceIntake");
+            }
+            else if (dto.Status == "IN_REPAIR")
+            {
+                await _notificationService.CreateNotificationAsync(
+                    $"Asset Sent for Repair — {intake.IntakeNumber}",
+                    $"{assetName} is now being repaired. Status: In Repair.",
+                    "ServiceIntake", "BRANCH",
+                    targetBranchId: intake.BranchId,
+                    referenceId: intake.Id, referenceType: "ServiceIntake");
+            }
+
+            return await GetIntakeByIdAsync(intakeId);
+        }
+
+        // ── On-Site Repair ──
+
+        public async Task<ServiceIntakeDto?> AssignTechnicianAsync(int intakeId, AssignTechnicianDto dto)
+        {
+            var intake = await _unitOfWork.Repository<ServiceIntake>().GetByIdAsync(intakeId);
+            if (intake == null) return null;
+
+            var item = await _unitOfWork.Repository<ServiceIntakeItem>().GetByIdAsync(dto.ItemId);
+            if (item == null || item.ServiceIntakeId != intakeId)
+                throw new InvalidOperationException("Item not found in this intake.");
+            if (item.ServiceType != ServiceTypes.OnSiteRepair)
+                throw new InvalidOperationException("Item is not an On-Site Repair type.");
+
+            var tech = await _unitOfWork.Repository<Technician>().GetByIdAsync(dto.TechnicianId);
+            if (tech == null) throw new InvalidOperationException("Technician not found.");
+
+            item.TechnicianId = dto.TechnicianId;
+            item.ScheduledVisitDate = dto.ScheduledVisitDate;
+            item.ItemStatus = ServiceIntakeItemStatuses.TechnicianAssigned;
+
+            // Mark the damaged asset unit as InRepair
+            if (item.DamagedAssetUnitId.HasValue)
+            {
+                var unit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(item.DamagedAssetUnitId.Value);
+                if (unit != null)
+                {
+                    unit.Status = "InRepair";
+                    await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
+                }
+            }
+
+            await _unitOfWork.Repository<ServiceIntakeItem>().UpdateAsync(item);
+
+            if (intake.Status == ServiceIntakeStatuses.Approved || intake.Status == ServiceIntakeStatuses.PartiallyApproved)
+                intake.Status = ServiceIntakeStatuses.InProgress;
+            await _unitOfWork.Repository<ServiceIntake>().UpdateAsync(intake);
+            await _unitOfWork.CompleteAsync();
+
+            // Notify the sub-branch about technician visit
+            var asset = await _unitOfWork.Repository<AssetMaster>().GetByIdAsync(item.AssetMasterId);
+            var visitDateStr = dto.ScheduledVisitDate?.ToString("dd MMM yyyy") ?? "TBD";
+            await _notificationService.CreateNotificationAsync(
+                $"Technician Assigned — {intake.IntakeNumber}",
+                $"Technician {tech.Name} ({tech.Phone ?? "N/A"}) assigned for on-site repair of {asset?.AssetName ?? "asset"}. Scheduled visit: {visitDateStr}.",
+                "ServiceIntake",
+                "BRANCH",
+                targetBranchId: intake.BranchId,
+                referenceId: intake.Id,
+                referenceType: "ServiceIntake"
+            );
+
+            return await GetIntakeByIdAsync(intakeId);
+        }
+
+        public async Task<ServiceIntakeDto?> UpdateOnSiteRepairAsync(int intakeId, UpdateOnSiteRepairDto dto)
+        {
+            var intake = await _unitOfWork.Repository<ServiceIntake>().GetByIdAsync(intakeId);
+            if (intake == null) return null;
+
+            var item = await _unitOfWork.Repository<ServiceIntakeItem>().GetByIdAsync(dto.ItemId);
+            if (item == null || item.ServiceIntakeId != intakeId)
+                throw new InvalidOperationException("Item not found in this intake.");
+            if (item.ServiceType != ServiceTypes.OnSiteRepair)
+                throw new InvalidOperationException("Item is not an On-Site Repair type.");
+
+            var companyId = _tenantService.GetCompanyId() ?? throw new InvalidOperationException("Company not found");
+
+            switch (dto.Status)
+            {
+                case "ONSITE_IN_PROGRESS":
+                    item.ItemStatus = ServiceIntakeItemStatuses.OnSiteInProgress;
+                    item.ActualVisitDate = dto.ActualVisitDate ?? DateTime.UtcNow;
+                    if (dto.TechnicianNotes != null) item.TechnicianNotes = dto.TechnicianNotes;
+                    break;
+
+                case "ONSITE_COMPLETED":
+                    item.ItemStatus = ServiceIntakeItemStatuses.OnSiteCompleted;
+                    if (dto.TechnicianNotes != null) item.TechnicianNotes = dto.TechnicianNotes;
+                    if (item.DamagedAssetUnitId.HasValue)
+                    {
+                        var unit = await _unitOfWork.Repository<AssetUnit>().GetByIdAsync(item.DamagedAssetUnitId.Value);
+                        if (unit != null)
+                        {
+                            unit.Status = "Available";
+                            await _unitOfWork.Repository<AssetUnit>().UpdateAsync(unit);
+
+                            await _unitOfWork.Repository<AssetLifecycleEvent>().AddAsync(new AssetLifecycleEvent
+                            {
+                                CompanyId = companyId,
+                                AssetUnitId = unit.Id,
+                                EventType = "OnSiteRepairCompleted",
+                                Description = $"On-site repair completed at Branch {intake.BranchId} (SI: {intake.IntakeNumber})",
+                                BranchId = intake.BranchId
+                            });
+                        }
+                    }
+                    break;
+
+                default:
+                    throw new InvalidOperationException($"Invalid on-site repair status: {dto.Status}");
+            }
+
+            await _unitOfWork.Repository<ServiceIntakeItem>().UpdateAsync(item);
+            UpdateIntakeCompletionStatus(intake, await _unitOfWork.Repository<ServiceIntakeItem>().GetAsync(i => i.ServiceIntakeId == intakeId));
+            await _unitOfWork.Repository<ServiceIntake>().UpdateAsync(intake);
+            await _unitOfWork.CompleteAsync();
+
+            return await GetIntakeByIdAsync(intakeId);
+        }
+
+        // ── Technician CRUD ──
+
+        public async Task<IEnumerable<TechnicianDto>> GetTechniciansAsync()
+        {
+            var technicians = await _unitOfWork.Repository<Technician>().GetAsync(t => t.IsActive);
+            return technicians.Select(t => new TechnicianDto
+            {
+                Id = t.Id,
+                Name = t.Name,
+                Phone = t.Phone,
+                Email = t.Email,
+                Specialization = t.Specialization,
+                IsActive = t.IsActive
+            });
+        }
+
+        public async Task<TechnicianDto> CreateTechnicianAsync(CreateTechnicianDto dto)
+        {
+            var companyId = _tenantService.GetCompanyId() ?? throw new InvalidOperationException("Company not found");
+            var technician = new Technician
+            {
+                CompanyId = companyId,
+                Name = dto.Name,
+                Phone = dto.Phone,
+                Email = dto.Email,
+                Specialization = dto.Specialization,
+                IsActive = true
+            };
+            await _unitOfWork.Repository<Technician>().AddAsync(technician);
+            await _unitOfWork.CompleteAsync();
+
+            return new TechnicianDto
+            {
+                Id = technician.Id,
+                Name = technician.Name,
+                Phone = technician.Phone,
+                Email = technician.Email,
+                Specialization = technician.Specialization,
+                IsActive = technician.IsActive
+            };
+        }
+
+        public async Task<TechnicianDto?> UpdateTechnicianAsync(int id, CreateTechnicianDto dto)
+        {
+            var technician = await _unitOfWork.Repository<Technician>().GetByIdAsync(id);
+            if (technician == null) return null;
+
+            technician.Name = dto.Name;
+            technician.Phone = dto.Phone;
+            technician.Email = dto.Email;
+            technician.Specialization = dto.Specialization;
+            await _unitOfWork.Repository<Technician>().UpdateAsync(technician);
+            await _unitOfWork.CompleteAsync();
+
+            return new TechnicianDto
+            {
+                Id = technician.Id,
+                Name = technician.Name,
+                Phone = technician.Phone,
+                Email = technician.Email,
+                Specialization = technician.Specialization,
+                IsActive = technician.IsActive
+            };
+        }
+
+        public async Task<bool> DeleteTechnicianAsync(int id)
+        {
+            var technician = await _unitOfWork.Repository<Technician>().GetByIdAsync(id);
+            if (technician == null) return false;
+
+            technician.IsActive = false;
+            await _unitOfWork.Repository<Technician>().UpdateAsync(technician);
+            await _unitOfWork.CompleteAsync();
+            return true;
+        }
+
+        // ── Helper: Check Intake Completion ──
+
+        private void UpdateIntakeCompletionStatus(ServiceIntake intake, IEnumerable<ServiceIntakeItem> items)
+        {
+            var allTerminal = items.All(i =>
+                i.ItemStatus == ServiceIntakeItemStatuses.Replaced ||
+                i.ItemStatus == ServiceIntakeItemStatuses.Rejected ||
+                i.ItemStatus == ServiceIntakeItemStatuses.Returned ||
+                i.ItemStatus == ServiceIntakeItemStatuses.OnSiteCompleted);
+
+            if (allTerminal)
+                intake.Status = ServiceIntakeStatuses.Completed;
+            else if (intake.Status != ServiceIntakeStatuses.InProgress)
+                intake.Status = ServiceIntakeStatuses.InProgress;
         }
 
         private async Task<List<TransferImageDto>> GetFirstShareImages(int branchId, int assetMasterId)

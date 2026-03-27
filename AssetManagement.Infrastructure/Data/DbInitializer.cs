@@ -16,7 +16,7 @@ namespace AssetManagement.Infrastructure.Data
             context.Database.Migrate();
 
             // Check if our specific seed data exists or if forced
-            bool companyExists = context.Companies.Any(c => c.Name == "RK Bajaj Enterprise Group");
+            bool companyExists = context.Companies.Any(c => c.Name == "RK Groups Enterprise Group");
             if (!force && companyExists)
             {
                 // Even if company exists, ensure new roles and main branch are seeded
@@ -57,7 +57,7 @@ namespace AssetManagement.Infrastructure.Data
             // 2. Company
             var company = new Company
             {
-                Name = "RK Bajaj Enterprise Group",
+                Name = "RK Groups Enterprise Group",
                 RegistrationNumber = "BAJAJ-IND-001",
                 Industry = "Automotive",
                 Domain = "rkbajaj.com"
@@ -85,10 +85,10 @@ namespace AssetManagement.Infrastructure.Data
             context.Districts.Add(district);
             context.SaveChanges();
 
-            // 4. RK BAJAJ Main Branch (pre-seeded, cannot be deleted)
+            // 4. RK GROUPS Main Branch (pre-seeded, cannot be deleted)
             var mainBranch = new Branch
             {
-                Name = "RK BAJAJ",
+                Name = "RK GROUPS",
                 Code = "RKBAJAJ-HQ",
                 Location = "Central Warehouse — Headquarters",
                 DistrictId = district.Id,
@@ -148,7 +148,7 @@ namespace AssetManagement.Infrastructure.Data
         }
 
         /// <summary>
-        /// Ensures the RK BAJAJ main branch exists. Uses OrganizationType = "MAIN" as marker.
+        /// Ensures the RK GROUPS main branch exists. Uses OrganizationType = "MAIN" as marker.
         /// </summary>
         private static void EnsureMainBranchSeeded(AssetsContext context)
         {
@@ -160,7 +160,7 @@ namespace AssetManagement.Infrastructure.Data
 
             var company = context.Companies
                 .IgnoreQueryFilters()
-                .FirstOrDefault(c => c.Name == "RK Bajaj Enterprise Group");
+                .FirstOrDefault(c => c.Name == "RK Groups Enterprise Group");
             if (company == null) return;
 
             // Get or create district
@@ -171,7 +171,7 @@ namespace AssetManagement.Infrastructure.Data
 
             var mainBranch = new Branch
             {
-                Name = "RK BAJAJ",
+                Name = "RK GROUPS",
                 Code = "RKBAJAJ-HQ",
                 Location = "Central Warehouse — Headquarters",
                 DistrictId = district.Id,

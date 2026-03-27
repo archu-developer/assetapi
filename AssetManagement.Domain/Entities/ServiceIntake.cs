@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
@@ -15,6 +15,8 @@ namespace AssetManagement.Domain.Entities
         public const string Replaced = "REPLACED";
         public const string PartiallyReplaced = "PARTIALLY_REPLACED";
         public const string Cancelled = "CANCELLED";
+        public const string InProgress = "IN_PROGRESS";
+        public const string Completed = "COMPLETED";
     }
 
     public static class ServiceIntakeItemStatuses
@@ -24,6 +26,21 @@ namespace AssetManagement.Domain.Entities
         public const string Rejected = "REJECTED";
         public const string Replaced = "REPLACED";
         public const string PartiallyReplaced = "PARTIALLY_REPLACED";
+        // Repair & Return
+        public const string InRepair = "IN_REPAIR";
+        public const string Repaired = "REPAIRED";
+        public const string Returned = "RETURNED";
+        // On-Site Repair
+        public const string TechnicianAssigned = "TECHNICIAN_ASSIGNED";
+        public const string OnSiteInProgress = "ONSITE_IN_PROGRESS";
+        public const string OnSiteCompleted = "ONSITE_COMPLETED";
+    }
+
+    public static class ServiceTypes
+    {
+        public const string Replacement = "REPLACEMENT";
+        public const string RepairReturn = "REPAIR_RETURN";
+        public const string OnSiteRepair = "ONSITE_REPAIR";
     }
 
     public class ServiceIntake : BaseEntity
@@ -80,5 +97,40 @@ namespace AssetManagement.Domain.Entities
         public bool? WarrantyCovered { get; set; }
         public bool? InsuranceCovered { get; set; }
         public string? AdminRemarks { get; set; }
+
+        // Service Type (defaults to REPLACEMENT for backward compat)
+        public string ServiceType { get; set; } = ServiceTypes.Replacement;
+
+        // Repair & Return fields
+        public string? RepairNotes { get; set; }
+        public DateTime? SentForRepairDate { get; set; }
+        public DateTime? RepairCompletedDate { get; set; }
+        public DateTime? ReturnedDate { get; set; }
+
+        // On-Site Repair fields
+        public int? TechnicianId { get; set; }
+        public Technician? Technician { get; set; }
+        public DateTime? ScheduledVisitDate { get; set; }
+        public DateTime? ActualVisitDate { get; set; }
+        public string? TechnicianNotes { get; set; }
+    }
+
+    public class Technician : BaseEntity
+    {
+        public int CompanyId { get; set; }
+
+        [Required][MaxLength(150)]
+        public string Name { get; set; } = string.Empty;
+
+        [MaxLength(20)]
+        public string? Phone { get; set; }
+
+        [MaxLength(150)]
+        public string? Email { get; set; }
+
+        [MaxLength(200)]
+        public string? Specialization { get; set; }
+
+        public bool IsActive { get; set; } = true;
     }
 }

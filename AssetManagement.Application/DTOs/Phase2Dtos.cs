@@ -223,6 +223,7 @@ namespace AssetManagement.Application.DTOs
         public bool WarrantyCovered { get; set; }
         public bool InsuranceCovered { get; set; }
         public string? AdminRemarks { get; set; }
+        public string ServiceType { get; set; } = "REPLACEMENT";
     }
 
     public class ReplaceServiceIntakeDto
@@ -274,6 +275,16 @@ namespace AssetManagement.Application.DTOs
         public bool? WarrantyCovered { get; set; }
         public bool? InsuranceCovered { get; set; }
         public string? AdminRemarks { get; set; }
+        public string ServiceType { get; set; } = "REPLACEMENT";
+        public string? RepairNotes { get; set; }
+        public DateTime? SentForRepairDate { get; set; }
+        public DateTime? RepairCompletedDate { get; set; }
+        public DateTime? ReturnedDate { get; set; }
+        public int? TechnicianId { get; set; }
+        public string? TechnicianName { get; set; }
+        public DateTime? ScheduledVisitDate { get; set; }
+        public DateTime? ActualVisitDate { get; set; }
+        public string? TechnicianNotes { get; set; }
         public List<TransferImageDto> TransferImages { get; set; } = new();
     }
 
@@ -295,5 +306,47 @@ namespace AssetManagement.Application.DTOs
         public bool? InsuranceCovered { get; set; }
         public string? AdminRemarks { get; set; }
         public DateTime ReplacedAt { get; set; }
+    }
+
+    // ── Repair & On-Site Repair DTOs ──
+
+    public class UpdateRepairStatusDto
+    {
+        public int ItemId { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public string? RepairNotes { get; set; }
+    }
+
+    public class AssignTechnicianDto
+    {
+        public int ItemId { get; set; }
+        public int TechnicianId { get; set; }
+        public DateTime? ScheduledVisitDate { get; set; }
+    }
+
+    public class UpdateOnSiteRepairDto
+    {
+        public int ItemId { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public string? TechnicianNotes { get; set; }
+        public DateTime? ActualVisitDate { get; set; }
+    }
+
+    public class CreateTechnicianDto
+    {
+        public string Name { get; set; } = string.Empty;
+        public string? Phone { get; set; }
+        public string? Email { get; set; }
+        public string? Specialization { get; set; }
+    }
+
+    public class TechnicianDto
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string? Phone { get; set; }
+        public string? Email { get; set; }
+        public string? Specialization { get; set; }
+        public bool IsActive { get; set; }
     }
 }

@@ -19,5 +19,18 @@ namespace AssetManagement.Application.Interfaces
         Task<ServiceIntakeDto?> ReviewIntakeAsync(int intakeId, int adminUserId, ReviewServiceIntakeDto dto);
         Task<ServiceIntakeDto?> ReplaceIntakeItemsAsync(int intakeId, int adminUserId, ReplaceServiceIntakeDto dto);
         Task<IEnumerable<ReplacedAssetDto>> GetReplacedAssetsAsync();
+
+        // Repair & Return
+        Task<ServiceIntakeDto?> UpdateRepairStatusAsync(int intakeId, UpdateRepairStatusDto dto);
+
+        // On-Site Repair
+        Task<ServiceIntakeDto?> AssignTechnicianAsync(int intakeId, AssignTechnicianDto dto);
+        Task<ServiceIntakeDto?> UpdateOnSiteRepairAsync(int intakeId, UpdateOnSiteRepairDto dto);
+
+        // Technician CRUD
+        Task<IEnumerable<TechnicianDto>> GetTechniciansAsync();
+        Task<TechnicianDto> CreateTechnicianAsync(CreateTechnicianDto dto);
+        Task<TechnicianDto?> UpdateTechnicianAsync(int id, CreateTechnicianDto dto);
+        Task<bool> DeleteTechnicianAsync(int id);
     }
 }

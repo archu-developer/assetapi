@@ -43,6 +43,9 @@ namespace AssetManagement.Infrastructure
             services.AddScoped<IDepreciationService, Application.Services.DepreciationService>();
             services.AddScoped<IAuditService, Application.Services.AuditRecordService>();
 
+            services.AddScoped<IDocumentService, Application.Services.DocumentService>();
+            services.AddScoped<IBranchAuditService, Application.Services.BranchAuditService>();
+
             services.AddHttpContextAccessor();
         }
     }

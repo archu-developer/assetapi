@@ -155,7 +155,7 @@ namespace AssetManagement.API.Controllers
         public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateAssetUnitStatusDto dto)
         {
             EnsureGlobalScope();
-            var validStatuses = new[] { "Available", "Assigned", "InService", "Returned", "Retired" };
+            var validStatuses = new[] { "Available", "Assigned", "InService", "Returned", "Retired", "Transferred" };
             if (!Array.Exists(validStatuses, s => s == dto.Status))
                 return BadRequest(new { message = $"Invalid status '{dto.Status}'. Allowed: {string.Join(", ", validStatuses)}" });
 

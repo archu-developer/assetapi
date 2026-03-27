@@ -360,4 +360,49 @@ namespace AssetManagement.Domain.Entities
         public int RecordedById { get; set; }
         public User RecordedBy { get; set; } = null!;
     }
+
+    // ─── Document Management ─────────────────────────────────────────────────
+    public class BranchDocument : BaseEntity
+    {
+        public int CompanyId { get; set; }
+        public Company Company { get; set; } = null!;
+
+        [Required][MaxLength(255)]
+        public string FileName { get; set; } = string.Empty;
+
+        [Required][MaxLength(500)]
+        public string FileUrl { get; set; } = string.Empty;
+
+        [Required][MaxLength(100)]
+        public string FileType { get; set; } = string.Empty; // Water Bill, Electricity Bill, Rental Agreement, etc.
+
+        [MaxLength(10)]
+        public string FileExtension { get; set; } = string.Empty; // pdf, jpg, png
+
+        public long FileSize { get; set; } // in bytes
+
+        public int? BranchId { get; set; }
+        public Branch? Branch { get; set; }
+
+        public int UploadedByUserId { get; set; }
+        public User UploadedBy { get; set; } = null!;
+
+        [MaxLength(50)]
+        public string RelatedEntityType { get; set; } = "Branch"; // Branch, Procurement, Asset
+
+        public int? RelatedEntityId { get; set; } // ProcurementId or AssetId
+
+        public string? Description { get; set; }
+    }
+
+    // ─── Document Type Management ────────────────────────────────────────────
+    public class DocumentType : BaseEntity
+    {
+        public int CompanyId { get; set; }
+
+        [Required][MaxLength(100)]
+        public string Name { get; set; } = string.Empty;
+
+        public bool IsSystem { get; set; } = false; // true for default types
+    }
 }

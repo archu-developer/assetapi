@@ -550,7 +550,7 @@ namespace AssetManagement.Application.Services
             var companyId = proc.CompanyId;
             var assetMaster = proc.AssetMaster;
 
-            // Find main branch (RK BAJAJ)
+            // Find main branch (RK GROUPS)
             var allBranches = await _uow.Repository<Branch>().GetAsync(b => b.CompanyId == companyId);
             var mainBranch = allBranches.FirstOrDefault(b =>
                 b.OrganizationType != null &&
@@ -793,6 +793,37 @@ namespace AssetManagement.Application.Services
             schedule.PaidDate = DateTime.UtcNow;
             schedule.LastModifiedAt = DateTime.UtcNow;
             await _uow.Repository<ProcurementPaymentSchedule>().UpdateAsync(schedule);
+
+            // Update procurement payment summary
+            var procurement = await _uow.Repository<AssetProcurement>().GetByIdAsync(schedule.ProcurementId);
+            if (procurement != null)
+            {
+                procurement.PaidAmount += schedule.Amount;
+                procurement.RemainingAmount = procurement.TotalAmount - procurement.PaidAmount;
+
+                if (procurement.PaidAmount >= procurement.TotalAmount)
+                    procurement.PaymentStatus = "FullyPaid";
+                else if (procurement.PaidAmount > 0)
+                    procurement.PaymentStatus = "PartiallyPaid";
+
+                await _uow.Repository<AssetProcurement>().UpdateAsync(procurement);
+
+                // Record payment history
+                var companyId = _tenantService.GetCompanyId() ?? 0;
+                var userId = _tenantService.GetUserId();
+                await _uow.Repository<ProcurementPaymentHistory>().AddAsync(new ProcurementPaymentHistory
+                {
+                    CompanyId = companyId,
+                    ProcurementId = procurement.Id,
+                    AmountPaid = schedule.Amount,
+                    TotalPaidAfter = procurement.PaidAmount,
+                    RemainingAfter = procurement.RemainingAmount,
+                    PaymentStatus = procurement.PaymentStatus,
+                    Notes = $"Installment #{schedule.InstallmentNumber} paid",
+                    RecordedByUserId = int.TryParse(userId, out var uid) ? uid : 0
+                });
+            }
+
             await _uow.CompleteAsync();
 
             return MapScheduleToDto(schedule);
