@@ -2,8 +2,8 @@ using System.Text;
 using AssetManagement.API.Middleware;
 using AssetManagement.Infrastructure;
 using AssetManagement.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -62,7 +62,6 @@ if (app.Environment.IsDevelopment())
 
 app.UseMiddleware<ExceptionMiddleware>();
 app.UseMiddleware<LifecycleMiddleware>();
-
 app.UseCors("CorsPolicy");
 
 var wwwrootPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
@@ -71,7 +70,6 @@ app.UseStaticFiles();
 
 app.UseAuthentication();
 app.UseAuthorization();
-
 app.MapControllers();
 
 using (var scope = app.Services.CreateScope())
@@ -80,7 +78,77 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var context = services.GetRequiredService<AssetsContext>();
-        context.Database.Migrate();
+        var conn = context.Database.GetDbConnection();
+        if (conn.State != System.Data.ConnectionState.Open) conn.Open();
+
+        // Mark all pending migrations as applied without running DDL
+        // (live DB tables already exist from before EF migrations were set up)
+        var pendingMigrations = context.Database.GetPendingMigrations().ToList();
+        foreach (var migration in pendingMigrations)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"INSERT OR IGNORE INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ('{migration}', '9.0.4')";
+            cmd.ExecuteNonQuery();
+        }
+
+        // Ensure new tables that genuinely did not exist before
+        ExecuteSafe(conn, @"CREATE TABLE IF NOT EXISTS ""Technicians"" (
+            ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            ""CompanyId"" INTEGER NOT NULL,
+            ""Name"" TEXT NOT NULL,
+            ""Phone"" TEXT NULL,
+            ""Email"" TEXT NULL,
+            ""Specialization"" TEXT NULL,
+            ""IsActive"" INTEGER NOT NULL DEFAULT 1,
+            ""CreatedAt"" TEXT NOT NULL DEFAULT '0001-01-01 00:00:00',
+            ""CreatedBy"" TEXT NULL,
+            ""LastModifiedAt"" TEXT NULL,
+            ""LastModifiedBy"" TEXT NULL,
+            ""IsDeleted"" INTEGER NOT NULL DEFAULT 0
+        )");
+
+        ExecuteSafe(conn, @"CREATE TABLE IF NOT EXISTS ""BranchAudits"" (
+            ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            ""CompanyId"" INTEGER NOT NULL,
+            ""BranchId"" INTEGER NOT NULL,
+            ""AuditedById"" INTEGER NOT NULL,
+            ""Month"" INTEGER NOT NULL,
+            ""Year"" INTEGER NOT NULL,
+            ""Status"" TEXT NOT NULL DEFAULT 'DRAFT',
+            ""Notes"" TEXT NULL,
+            ""ReviewedById"" INTEGER NULL,
+            ""ReviewedAt"" TEXT NULL,
+            ""ReviewRemarks"" TEXT NULL,
+            ""CreatedAt"" TEXT NOT NULL,
+            ""CreatedBy"" TEXT NULL,
+            ""LastModifiedAt"" TEXT NULL,
+            ""LastModifiedBy"" TEXT NULL,
+            ""IsDeleted"" INTEGER NOT NULL DEFAULT 0
+        )");
+
+        ExecuteSafe(conn, @"CREATE TABLE IF NOT EXISTS ""BranchAuditItems"" (
+            ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            ""CompanyId"" INTEGER NOT NULL,
+            ""BranchAuditId"" INTEGER NOT NULL,
+            ""AssetMasterId"" INTEGER NOT NULL,
+            ""SystemQuantity"" INTEGER NOT NULL,
+            ""ActualQuantity"" INTEGER NOT NULL,
+            ""Condition"" TEXT NOT NULL DEFAULT 'Good',
+            ""Remarks"" TEXT NULL,
+            ""CreatedAt"" TEXT NOT NULL,
+            ""CreatedBy"" TEXT NULL,
+            ""LastModifiedAt"" TEXT NULL,
+            ""LastModifiedBy"" TEXT NULL,
+            ""IsDeleted"" INTEGER NOT NULL DEFAULT 0,
+            FOREIGN KEY (""BranchAuditId"") REFERENCES ""BranchAudits"" (""Id"")
+        )");
+
+        // Add new columns (safe — silently ignored if column already exists)
+        ExecuteSafe(conn, "ALTER TABLE \"ServiceIntakeItems\" ADD COLUMN \"RecoveryRepairStatus\" TEXT NULL", ignoreDuplicate: true);
+        ExecuteSafe(conn, "ALTER TABLE \"ServiceIntakeItems\" ADD COLUMN \"IsReturnedToInventory\" INTEGER NOT NULL DEFAULT 0", ignoreDuplicate: true);
+        ExecuteSafe(conn, "ALTER TABLE \"ServiceIntakeItems\" ADD COLUMN \"RecoveryReturnedDate\" TEXT NULL", ignoreDuplicate: true);
+        ExecuteSafe(conn, "ALTER TABLE \"ServiceIntakeItems\" ADD COLUMN \"RecoveryRepairNotes\" TEXT NULL", ignoreDuplicate: true);
+
         bool forceSeed = builder.Configuration["FORCE_SEED"] == "true";
         DbInitializer.Initialize(context, forceSeed);
     }
@@ -92,3 +160,17 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.Run();
+
+static void ExecuteSafe(System.Data.Common.DbConnection conn, string sql, bool ignoreDuplicate = false)
+{
+    try
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.ExecuteNonQuery();
+    }
+    catch (Exception ex) when (ignoreDuplicate && ex.Message.Contains("duplicate column"))
+    {
+        // Column already exists — safe to ignore
+    }
+}
