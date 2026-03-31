@@ -12,6 +12,34 @@ namespace AssetManagement.Infrastructure.Data
 
         public static void Initialize(AssetsContext context, bool force = false)
         {
+            // Smart Migration Fallback for Local Transition
+            var conn = context.Database.GetDbConnection();
+            if (conn.State != System.Data.ConnectionState.Open) conn.Open();
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='Users';";
+                var tableExists = (long)cmd.ExecuteScalar() > 0;
+
+                cmd.CommandText = "CREATE TABLE IF NOT EXISTS \"__EFMigrationsHistory\" (\"MigrationId\" TEXT NOT NULL CONSTRAINT \"PK___EFMigrationsHistory\" PRIMARY KEY, \"ProductVersion\" TEXT NOT NULL);";
+                cmd.ExecuteNonQuery();
+
+                cmd.CommandText = "SELECT COUNT(*) FROM \"__EFMigrationsHistory\";";
+                var historyCount = (long)cmd.ExecuteScalar();
+
+                // If it's the local organically built DB, skip InitialCreate DDL. 
+                // If it's a completely new DB (no Users table), Migrate() will build it cleanly!
+                if (tableExists && historyCount == 0)
+                {
+                    var pending = context.Database.GetPendingMigrations().ToList();
+                    var initialMigration = pending.FirstOrDefault(m => m.Contains("InitialCreate"));
+                    if (initialMigration != null)
+                    {
+                        cmd.CommandText = $"INSERT INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ('{initialMigration}', '9.0.4')";
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+            }
+
             // Apply any pending migrations
             context.Database.Migrate();
 
